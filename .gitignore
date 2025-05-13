@@ -1,2 +1,5 @@
 venv/
 *transcript*
+.env
+__pycache__/
+interview_data/

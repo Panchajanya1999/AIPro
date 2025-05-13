@@ -1,0 +1,26 @@
+Job Title: Python Developer (Fresher)
+
+Job Description:
+We are seeking a motivated Python Developer (Fresher) to join our team. This entry-level role is ideal for candidates who have a strong foundation in basic Python programming and are eager to grow their skills in a professional environment. You will work on simple Python projects, collaborate with senior developers, and contribute to building efficient solutions.
+
+Responsibilities:
+- Write clean and maintainable Python code for small-scale projects.
+- Debug and fix basic errors in Python scripts.
+- Work on tasks involving data manipulation and file handling.
+- Collaborate with team members to learn and implement best coding practices.
+- Participate in code reviews to improve programming skills.
+
+Required Skills:
+- Proficiency in core Python concepts (variables, data types, loops, conditionals, functions).
+- Understanding of basic data structures (lists, dictionaries, tuples, sets).
+- Familiarity with basic file input/output operations in Python.
+- Problem-solving skills and eagerness to learn.
+- Knowledge of Python libraries like math or random is a plus.
+
+Qualifications:
+- B.E./B.Tech in Computer Science, IT, or related fields, or equivalent certification.
+- Academic projects or internships involving Python are a plus.
+- No prior professional experience required.
+
+Location: Remote/Hybrid
+Employment Type: Full-time

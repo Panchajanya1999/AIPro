@@ -11,6 +11,7 @@ from datetime import datetime
 import pdfplumber
 import re
 import unique_identifier
+from dotenv import load_dotenv
 from unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
 
 
@@ -22,6 +23,7 @@ NUM_QUESTIONS = 2 # Number of interview questions (configurable)
 OPENAI_MODEL = "gpt-4o"
 
 # Initialize OpenAI client
+load_dotenv()  # Load environment variables from .env file
 openai.api_key = os.getenv("OPENAI_API_KEY")
 if not openai.api_key:
     raise ValueError("Please set the OPENAI_API_KEY environment variable.")

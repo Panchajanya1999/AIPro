@@ -10,6 +10,9 @@ import time
 from datetime import datetime
 import pdfplumber
 import re
+import unique_identifier
+from unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
+
 
 # Configuration
 SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
@@ -219,8 +222,15 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
 def main():
     try:
         # Read JD and resume
-        jd, job_title = read_file("jd.txt")
-        resume, candidate_name = read_pdf("resume.pdf")
+        jd, job_title = read_file("tests/jd.txt")
+        resume, candidate_name = read_pdf("tests/resume.pdf")
+        
+        # Generate a unique ID for the candidate
+        candidate_id = generate_candidate_id()
+        print(f"Candidate ID: {candidate_id}")
+        
+        # Create candidate directory
+        candidate_dir = create_candidate_directory(candidate_id, candidate_name)
         
         # Generate interview questions
         print(f"Generating {NUM_QUESTIONS} interview questions...")
@@ -241,7 +251,9 @@ def main():
             audio_file = record_audio()
             candidate_response = transcribe_audio(audio_file)
             print(f"Candidate Response: {candidate_response}")
-            os.remove(audio_file)
+            
+            # Save the audio file to candidate directory
+            saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
             
             # Generate and ask follow-up question
             follow_up = generate_follow_up_response(question, candidate_response, jd, resume)
@@ -249,10 +261,12 @@ def main():
             text_to_speech(follow_up)
             
             # Record and transcribe follow-up response
-            audio_file = record_audio()
-            follow_up_response = transcribe_audio(audio_file)
+            audio_file_follow_up = record_audio()
+            follow_up_response = transcribe_audio(audio_file_follow_up)
             print(f"Follow-up Response: {follow_up_response}")
-            os.remove(audio_file)
+            
+            # Save the follow-up audio file
+            saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
             
             # Grade the response
             grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
@@ -267,16 +281,28 @@ def main():
         # Generate candidate comment
         candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
         
-        # Save transcript
-        save_transcript(candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment)
+        # Save transcript and metadata
+        saved_paths = save_interview_session(
+            candidate_id, 
+            candidate_name, 
+            job_title, 
+            question_response_pairs, 
+            grades, 
+            average_grade, 
+            candidate_comment
+        )
+        
+        print(f"Interview data saved to: {saved_paths['candidate_dir']}")
         
         # Final message
-        final_message = "Thank you for participating in the interview. The transcript has been saved."
+        final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
         print(final_message)
         text_to_speech(final_message)
         
     except Exception as e:
         print(f"An error occurred: {e}")
+        import traceback
+        traceback.print_exc()
     finally:
         pygame.mixer.quit()
 

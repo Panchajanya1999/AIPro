@@ -10,10 +10,10 @@ import time
 from datetime import datetime
 import pdfplumber
 import re
-import unique_identifier
+import system.unique_identifier
 from dotenv import load_dotenv
-from unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
-from chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
+from system.unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
+from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
 
 # Configuration
 SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
@@ -246,8 +246,8 @@ def main():
             print(f"Database health check warning: {e}")
         
         # Read JD and resume
-        jd, job_title = read_file("tests/jd.txt")
-        resume, candidate_name = read_pdf("tests/resume.pdf")
+        jd, job_title = read_file("resources/jd.txt")
+        resume, candidate_name = read_pdf("resources/resume.pdf")
         
         # Store job description in ChromaDB for future context
         _, questions_collection, _ = setup_chromadb()

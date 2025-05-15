@@ -13,7 +13,7 @@ import re
 import unique_identifier
 from dotenv import load_dotenv
 from unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
-
+from chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
 
 # Configuration
 SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
@@ -67,26 +67,41 @@ def read_pdf(file_path):
         raise ValueError(f"Error reading PDF: {e}")
 
 def generate_interview_questions(jd, resume):
-    """Generate interview questions using GPT-4o based on JD and resume."""
-    prompt = f"""
-    You are an AI interviewer named AIPPro. Your task is to generate exactly {NUM_QUESTIONS} relevant interview questions for a candidate based on the following job description and candidate resume. Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
+    """Generate interview questions using GPT-4o and ChromaDB based on JD and resume."""
+    
+    # First check if we have relevant questions in the database
+    client, questions_collection, _ = setup_chromadb()
+    standard_questions = find_relevant_questions(questions_collection, jd, resume, n=NUM_QUESTIONS)
+    
+    # Validate standard questions (make sure they're not just the JD itself)
+    valid_questions = []
+    for q in standard_questions:
+        # Check if it's a proper question (contains a question mark or starts with common question words)
+        if '?' in q or any(q.strip().lower().startswith(word) for word in ["what", "how", "why", "when", "where", "tell", "explain", "describe"]):
+            if len(q) < 1000:  # Also ensure it's not too long (like a full JD)
+                valid_questions.append(q)
+    
+    # Generate additional questions if needed
+    remaining_questions = NUM_QUESTIONS - len(valid_questions)
+    if remaining_questions > 0:
+        prompt = f"""
+        You are an AI interviewer named AIPPro. Your task is to generate exactly {remaining_questions} relevant interview questions for a candidate based on the following job description and candidate resume. Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
 
-    **Job Description**:
-    {jd}
+        **Job Description**:
+        {jd}
 
-    **Candidate Resume**:
-    {resume}
-    """
-    response = openai.chat.completions.create(
-        model=OPENAI_MODEL,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=500
-    )
-    questions = response.choices[0].message.content.strip().split("\n")
-    questions = [q.strip() for q in questions if q.strip()]
-    if len(questions) < NUM_QUESTIONS:
-        print(f"Warning: Only {len(questions)} questions generated instead of {NUM_QUESTIONS}.")
-    return questions[:NUM_QUESTIONS]
+        **Candidate Resume**:
+        {resume}
+        """
+        response = openai.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=500
+        )
+        additional_questions = response.choices[0].message.content.strip().split("\n")
+        additional_questions = [q.strip() for q in additional_questions if q.strip()]
+        
+    return valid_questions + additional_questions[:remaining_questions]
 
 def record_audio():
     """Record audio from microphone until Enter is pressed."""
@@ -223,9 +238,30 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
 
 def main():
     try:
+        # Start database health check
+        try:
+            stats = get_chromadb_stats()
+            print(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
+        except Exception as e:
+            print(f"Database health check warning: {e}")
+        
         # Read JD and resume
         jd, job_title = read_file("tests/jd.txt")
         resume, candidate_name = read_pdf("tests/resume.pdf")
+        
+        # Store job description in ChromaDB for future context
+        _, questions_collection, _ = setup_chromadb()
+        try:
+            # Create a unique ID for the job description
+            jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
+            questions_collection.upsert(
+                documents=[jd],
+                ids=[jd_id],
+                metadatas=[{"job_title": job_title, "type": "job_description"}]
+            )
+            print(f"Job description stored with ID: {jd_id}")
+        except Exception as e:
+            print(f"Failed to store job description: {e}")
         
         # Generate a unique ID for the candidate
         candidate_id = generate_candidate_id()
@@ -243,29 +279,57 @@ def main():
         # Initialize lists for transcript
         question_response_pairs = []
         grades = []
+        response_times = []
         
         # Conduct interview
         for i, question in enumerate(questions, 1):
             print(f"\nQuestion {i}: {question}")
             text_to_speech(question)
             
-            # Record and transcribe initial response
+            # Record and transcribe initial response with timing
+            start_time = time.time()
             audio_file = record_audio()
+            end_time = time.time()
+            response_time = round(end_time - start_time, 2)
+            response_times.append(response_time)
+            
             candidate_response = transcribe_audio(audio_file)
             print(f"Candidate Response: {candidate_response}")
+            print(f"Response time: {response_time} seconds")
             
             # Save the audio file to candidate directory
             saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
+            
+            # Look for similar high-quality responses for this question
+            _, _, candidate_responses_collection = setup_chromadb()
+            try:
+                similar_responses, similar_metadata = find_similar_responses(
+                    candidate_responses_collection, 
+                    candidate_response, 
+                    min_grade=8, 
+                    n=2
+                )
+                if similar_responses and len(similar_responses) > 0:
+                    print(f"Found {len(similar_responses)} similar high-quality responses for reference")
+            except Exception as e:
+                print(f"Error finding similar responses: {e}")
+                similar_responses = []
+                similar_metadata = []
             
             # Generate and ask follow-up question
             follow_up = generate_follow_up_response(question, candidate_response, jd, resume)
             print(f"Follow-up Question: {follow_up}")
             text_to_speech(follow_up)
             
-            # Record and transcribe follow-up response
+            # Record and transcribe follow-up response with timing
+            start_time_follow_up = time.time()
             audio_file_follow_up = record_audio()
+            end_time_follow_up = time.time()
+            follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
+            
             follow_up_response = transcribe_audio(audio_file_follow_up)
             print(f"Follow-up Response: {follow_up_response}")
+            print(f"Follow-up response time: {follow_up_response_time} seconds")
             
             # Save the follow-up audio file
             saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
@@ -274,14 +338,50 @@ def main():
             grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
             grades.append(grade)
             
+            # Store initial response in ChromaDB
+            try:
+                store_candidate_response(
+                    candidate_responses_collection, 
+                    question, 
+                    candidate_response, 
+                    grade, 
+                    candidate_id
+                )
+                print(f"Stored response in database with grade: {grade}/10")
+            except Exception as e:
+                print(f"Failed to store response in database: {e}")
+            
+            # Store follow-up response in ChromaDB
+            try:
+                store_candidate_response(
+                    candidate_responses_collection, 
+                    follow_up,  # The follow-up question
+                    follow_up_response,  # The candidate's response to the follow-up
+                    grade,  # Using same grade for simplicity
+                    candidate_id
+                )
+                print(f"Stored follow-up response in database")
+            except Exception as e:
+                print(f"Failed to store follow-up response in database: {e}")
+            
             # Store question, responses, and follow-up
             question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
         
         # Calculate average grade
         average_grade = calculate_average_grade(grades)
         
+        # Calculate average response time
+        average_response_time = round(sum(response_times) / len(response_times), 2) if response_times else 0
+        print(f"Average response time: {average_response_time} seconds")
+        
         # Generate candidate comment
         candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
+        
+        # Add response time information to the session metadata
+        response_time_data = {
+            "response_times": response_times,
+            "average_response_time": average_response_time
+        }
         
         # Save transcript and metadata
         saved_paths = save_interview_session(
@@ -291,8 +391,34 @@ def main():
             question_response_pairs, 
             grades, 
             average_grade, 
-            candidate_comment
+            candidate_comment,
+            extra_metadata=response_time_data  # You'll need to modify save_interview_session to accept this
         )
+        
+        # Add interview questions to the standard question database
+        try:
+            added = add_standard_questions(
+                questions_collection, 
+                job_title, 
+                [q[0] for q in question_response_pairs]
+            )
+            if added:
+                print(f"Added {len(question_response_pairs)} questions to the database for future use")
+        except Exception as e:
+            print(f"Failed to add questions to database: {e}")
+        
+        # Find similar candidates based on performance
+        try:
+            similar_candidates = find_similar_candidates(
+                candidate_responses_collection,
+                " ".join([pair[1] for pair in question_response_pairs]),  # Combining all responses
+                n=3
+            )
+            if similar_candidates and len(similar_candidates) > 0:
+                print(f"Found {len(similar_candidates)} candidates with similar response patterns")
+        except Exception as e:
+            print(f"Error finding similar candidates: {e}")
+            similar_candidates = []
         
         print(f"Interview data saved to: {saved_paths['candidate_dir']}")
         

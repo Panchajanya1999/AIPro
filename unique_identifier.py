@@ -53,7 +53,7 @@ def save_interview_data(candidate_dir, data_type, data):
     
     return file_path
 
-def save_interview_session(candidate_id, candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment):
+def save_interview_session(candidate_id, candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment, extra_metadata=None):
     """Save a complete interview session."""
     # Create candidate directory
     candidate_dir = create_candidate_directory(candidate_id, candidate_name)
@@ -67,6 +67,10 @@ def save_interview_session(candidate_id, candidate_name, job_title, question_res
         "average_grade": average_grade,
         "questions": []
     }
+    
+    # Add any extra metadata if provided
+    if extra_metadata:
+        session_metadata.update(extra_metadata)
     
     # Add each question and response to metadata
     for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):

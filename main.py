@@ -12,18 +12,24 @@ import pdfplumber
 import re
 import system.unique_identifier
 from dotenv import load_dotenv
+
+# import existing modules
 from system.unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
 from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
+from system.visual_analysis import VisualAnalyzer
 
 # Configuration
 SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
 TEMP_WAV = "temp_recording.wav"
 TRANSCRIPT_FILE = "interview_transcript.txt"
 NUM_QUESTIONS = 2 # Number of interview questions (configurable)
+ENABLE_VISUAL_ANALYSIS = True  # Set to False to disable visual analysis
 OPENAI_MODEL = "gpt-4o"
 
 # Initialize OpenAI client
 load_dotenv()  # Load environment variables from .env file
+
+# look for openai key in env if exported
 openai.api_key = os.getenv("OPENAI_API_KEY")
 if not openai.api_key:
     raise ValueError("Please set the OPENAI_API_KEY environment variable.")
@@ -236,7 +242,74 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
         f.write(f"{candidate_comment}\n")
     print(f"Transcript saved to {TRANSCRIPT_FILE}")
 
+# use VisualAnalyzer
+def enrich_grade_with_visual_analysis(grade, question, candidate_response, visual_data, jd, resume):
+    """Enrich the interview grade with visual analysis data."""
+    if not visual_data or not ENABLE_VISUAL_ANALYSIS:
+        return grade
+    
+    prompt = f"""
+    You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
+    The candidate responded: "{candidate_response}"
+    
+    During this response, the visual analysis system observed the following about the candidate's behavior:
+    {visual_data}
+    
+    Based on both the verbal response and the non-verbal cues, and considering the job description and resume below, 
+    adjust the original grade of {grade}/10. Consider confidence, engagement, and body language.
+    Return only the numerical adjusted grade (e.g., 8).
+
+    **Job Description**:
+    {jd}
+
+    **Candidate Resume**:
+    {resume}
+    """
+    response = openai.chat.completions.create(
+        model=OPENAI_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=10
+    )
+    try:
+        adjusted_grade = int(response.choices[0].message.content.strip())
+        return min(max(adjusted_grade, 0), 10)
+    except ValueError:
+        return grade  # Return original grade if parsing fails
+
+def generate_visual_summary(visual_analyzer, jd):
+    """Generate a summary of the candidate's visual cues during the interview."""
+    if not visual_analyzer or not ENABLE_VISUAL_ANALYSIS:
+        return "Visual analysis was not enabled for this interview."
+    
+    report = visual_analyzer.generate_interview_report()
+    
+    # Use GPT-4o to generate a summary
+    observations = report["sample_observations"]
+    observations_text = "\n".join(observations)
+    
+    prompt = f"""
+    As AIPPro, summarize the following visual observations from an interview candidate. 
+    Focus on body language, engagement, confidence, and other non-verbal cues that might 
+    be relevant for the job described below. Keep your summary concise (3-4 sentences).
+
+    **Visual Observations**:
+    {observations_text}
+
+    **Job Description**:
+    {jd}
+    """
+    
+    response = openai.chat.completions.create(
+        model=OPENAI_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=150
+    )
+    
+    return response.choices[0].message.content.strip()
+
 def main():
+    global ENABLE_VISUAL_ANALYSIS
+    
     try:
         # Start database health check
         try:
@@ -276,15 +349,36 @@ def main():
         if len(questions) < NUM_QUESTIONS:
             print(f"Warning: Only {len(questions)} questions generated instead of {NUM_QUESTIONS}.")
         
+        # Initialize the visual analyzer if enabled
+        visual_analyzer = None
+        if ENABLE_VISUAL_ANALYSIS:
+            try:
+                visual_analyzer = VisualAnalyzer(
+                    instruction="Describe the candidate's body language, facial expressions, and any visible emotions or reactions."
+                )
+                visual_analyzer.start()
+                print("Visual analysis started")
+            except Exception as e:
+                print(f"Warning: Could not start visual analysis: {e}")
+                ENABLE_VISUAL_ANALYSIS = False
+        
         # Initialize lists for transcript
         question_response_pairs = []
         grades = []
         response_times = []
+        # Initialize visual observations list
+        visual_observations = []
         
         # Conduct interview
         for i, question in enumerate(questions, 1):
             print(f"\nQuestion {i}: {question}")
             text_to_speech(question)
+            
+            # If visual analysis is enabled, set a specific instruction for this question
+            if visual_analyzer and ENABLE_VISUAL_ANALYSIS:
+                visual_analyzer.set_instruction(
+                    f"Observe the candidate while they answer question: {question}. Describe their body language, facial expressions, and confidence level."
+                )
             
             # Record and transcribe initial response with timing
             start_time = time.time()
@@ -296,6 +390,13 @@ def main():
             candidate_response = transcribe_audio(audio_file)
             print(f"Candidate Response: {candidate_response}")
             print(f"Response time: {response_time} seconds")
+            
+            # Get visual analysis if available
+            visual_data = None
+            if visual_analyzer and ENABLE_VISUAL_ANALYSIS:
+                visual_data = visual_analyzer.get_latest_analysis()
+                visual_observations.append(visual_data)
+                print(f"Visual analysis: {visual_data}")
             
             # Save the audio file to candidate directory
             saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
@@ -331,12 +432,28 @@ def main():
             print(f"Follow-up Response: {follow_up_response}")
             print(f"Follow-up response time: {follow_up_response_time} seconds")
             
+            # Get visual analysis for follow-up if available
+            follow_up_visual_data = None
+            if visual_analyzer and ENABLE_VISUAL_ANALYSIS:
+                follow_up_visual_data = visual_analyzer.get_latest_analysis()
+                visual_observations.append(follow_up_visual_data)
+                print(f"Follow-up visual analysis: {follow_up_visual_data}")
+            
             # Save the follow-up audio file
             saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
             
             # Grade the response
-            grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
-            grades.append(grade)
+            base_grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
+            
+            # Enrich grade with visual data if available
+            final_grade = base_grade
+            if visual_data and ENABLE_VISUAL_ANALYSIS:
+                final_grade = enrich_grade_with_visual_analysis(
+                    base_grade, question, candidate_response, visual_data, jd, resume
+                )
+                print(f"Grade adjusted from {base_grade} to {final_grade} based on visual analysis")
+            
+            grades.append(final_grade)
             
             # Store initial response in ChromaDB
             try:
@@ -367,6 +484,11 @@ def main():
             # Store question, responses, and follow-up
             question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
         
+        # Stop visual analysis if it was running
+        if visual_analyzer and ENABLE_VISUAL_ANALYSIS:
+            visual_analyzer.stop()
+            print("Visual analysis stopped")
+        
         # Calculate average grade
         average_grade = calculate_average_grade(grades)
         
@@ -376,6 +498,16 @@ def main():
         
         # Generate candidate comment
         candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
+        
+        # Generate visual analysis summary if available
+        visual_summary = None
+        if ENABLE_VISUAL_ANALYSIS and visual_analyzer:
+            visual_summary = generate_visual_summary(visual_analyzer, jd)
+            print(f"Visual analysis summary: {visual_summary}")
+        
+        # Combine verbal and visual observations in final assessment
+        if visual_summary:
+            candidate_comment += f"\n\nVisual Assessment: {visual_summary}"
         
         # Add response time information to the session metadata
         response_time_data = {
@@ -392,7 +524,10 @@ def main():
             grades, 
             average_grade, 
             candidate_comment,
-            extra_metadata=response_time_data  # You'll need to modify save_interview_session to accept this
+            extra_metadata=response_time_data,
+            visual_summary=visual_summary,
+            enable_visual_analysis=ENABLE_VISUAL_ANALYSIS,
+            visual_observations=visual_observations
         )
         
         # Add interview questions to the standard question database
@@ -432,6 +567,10 @@ def main():
         import traceback
         traceback.print_exc()
     finally:
+        # Ensure visual analyzer is stopped
+        if 'visual_analyzer' in locals() and visual_analyzer and ENABLE_VISUAL_ANALYSIS:
+            visual_analyzer.stop()
+        
         pygame.mixer.quit()
 
 if __name__ == "__main__":

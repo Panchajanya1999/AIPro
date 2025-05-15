@@ -53,35 +53,47 @@ def save_interview_data(candidate_dir, data_type, data):
     
     return file_path
 
-def save_interview_session(candidate_id, candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment, extra_metadata=None):
+def save_interview_session(candidate_id, candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment, extra_metadata=None, visual_summary=None, enable_visual_analysis=False, visual_observations=None):
+
     """Save a complete interview session."""
     # Create candidate directory
     candidate_dir = create_candidate_directory(candidate_id, candidate_name)
     
     # Prepare session metadata
     session_metadata = {
+        # Existing fields
         "candidate_id": candidate_id,
         "candidate_name": candidate_name,
         "job_title": job_title,
         "interview_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "average_grade": average_grade,
+        
+        # New visual analysis fields (if available)
+        "visual_analysis_enabled": enable_visual_analysis,
+        "visual_summary": visual_summary,
         "questions": []
     }
-    
+
     # Add any extra metadata if provided
     if extra_metadata:
         session_metadata.update(extra_metadata)
     
     # Add each question and response to metadata
     for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):
-        session_metadata["questions"].append({
+        question_data = {
             "question_number": i,
             "question": question,
             "response": response,
             "follow_up_question": follow_up,
             "follow_up_response": follow_up_response,
-            "grade": grades[i-1]
-        })
+            "grade": grades[i-1],
+        }
+        
+        # Add visual data if available
+        if enable_visual_analysis and visual_observations and i <= len(visual_observations):
+            question_data["visual_observation"] = visual_observations[i-1]
+        
+        session_metadata["questions"].append(question_data)
     
     # Add final comment
     session_metadata["overall_comment"] = candidate_comment

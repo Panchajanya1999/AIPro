@@ -11,7 +11,7 @@ if [ ! -d "llama.cpp" ]; then
     echo "Building llama.cpp with CMake..."
     mkdir -p build
     cd build
-    cmake ..
+    cmake .. -DGGML_CUDA=ON
     cmake --build . --config Release
     
     cd ../..
@@ -24,14 +24,14 @@ else
     echo "Rebuilding llama.cpp with CMake..."
     mkdir -p build
     cd build
-    cmake ..
+    cmake .. -DGGML_CUDA=ON
     cmake --build . --config Release
     
     cd ../..
 fi
 
 echo "Starting SmolVLM server..."
-echo "The server will be available at http://localhost:8080"
+echo "The server will be available at http://localhost:8081"
 echo "Press Ctrl+C to stop the server"
 
 # Starting the server - try to find the server executable in multiple possible locations
@@ -56,4 +56,4 @@ echo "Found server executable at: $SERVER_EXEC"
 echo "Starting server..."
 
 # Run the server with SmolVLM model
-$SERVER_EXEC -hf ggml-org/SmolVLM-500M-Instruct-GGUF -ngl 99 --port 8081
+$SERVER_EXEC -hf ggml-org/SmolVLM-500M-Instruct-GGUF -ngl 20 --port 8081

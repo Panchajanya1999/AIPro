@@ -18,29 +18,29 @@ class MultiVoiceEdgeTTS:
         Initialize Multi-Voice EdgeTTS for panel interview simulation
         """
         # Define multiple interviewers with different personalities
-        # Using only supported parameters: voice, rate, volume
+        # Using only VALID voices that actually exist in EdgeTTS
         self.interviewers = {
             "lead": {
                 "voice": "en-US-AriaNeural",
-                "rate": "+5%",
+                "rate": "+0%",
                 "volume": "+10%",
                 "description": "Lead Interviewer"
             },
             "technical": {
                 "voice": "en-US-JennyNeural", 
-                "rate": "+15%",
+                "rate": "+5%",
                 "volume": "+5%",
                 "description": "Technical Interviewer"
             },
             "senior": {
-                "voice": "en-US-AmberNeural",
+                "voice": "en-US-AriaNeural",  # Using Aria with different settings
                 "rate": "-5%",
                 "volume": "+15%",
                 "description": "Senior Interviewer"
             },
             "hr": {
-                "voice": "en-US-MichelleNeural",
-                "rate": "+10%",
+                "voice": "en-US-JennyNeural",  # Using Jenny with different settings
+                "rate": "+5%",
                 "volume": "+0%",
                 "description": "HR Representative"
             },
@@ -95,8 +95,15 @@ class MultiVoiceEdgeTTS:
             )
             await communicate.save(self.temp_audio_file)
         except Exception as e:
-            print(f"Error generating speech: {e}")
-            raise
+            # If this voice fails, try with default voice
+            print(f"Error with {speaker_config['voice']}, trying default voice...")
+            communicate = edge_tts.Communicate(
+                text,
+                "en-US-JennyNeural",  # Fallback to Jenny
+                rate="+0%",
+                volume="+0%"
+            )
+            await communicate.save(self.temp_audio_file)
     
     def speak(self, text, force_speaker=None):
         """
@@ -141,7 +148,7 @@ class MultiVoiceEdgeTTS:
                 os.remove(self.temp_audio_file)
             
         except Exception as e:
-            print(f"Error in speak method: {e}")
+            print(f"TTS skipped due to error: {type(e).__name__}")
             # Clean up if needed
             if os.path.exists(self.temp_audio_file):
                 try:
@@ -193,7 +200,7 @@ class MultiVoiceEdgeTTS:
                 self.speak(text, force_speaker=speaker)
                 time.sleep(0.5)  # Pause between speakers for effect
             except Exception as e:
-                print(f"Error in panel introduction: {e}")
+                print(f"Skipping intro line due to error")
                 # Continue with next speaker even if one fails
                 continue
     

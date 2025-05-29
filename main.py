@@ -5,6 +5,7 @@ import scipy.io.wavfile as wavfile
 import os
 import openai
 from voice.edgeTTS import EdgeTTSVoice
+from voice.multiedgeTTS import MultiVoiceEdgeTTS
 import pygame
 import time
 from datetime import datetime
@@ -21,13 +22,21 @@ TEMP_WAV = "temp_recording.wav"
 TRANSCRIPT_FILE = "interview_transcript.txt"
 NUM_QUESTIONS = 2 # Number of interview questions (configurable)
 OPENAI_MODEL = "gpt-4o"
+MULTI = True # use a multi-voice TTS
 
-# Create and configure the TTS instance
-edge_tts_voice = EdgeTTSVoice(
-    voice="en-US-JennyNeural",  # or "en-US-GuyNeural" for male voice
-    rate="+15%",  # 15% faster than normal
-    volume="+0%"  # Normal volume
-)
+if not MULTI:
+    # Create and configure the TTS instance
+    edge_tts_voice = EdgeTTSVoice(
+        voice="en-US-JennyNeural",  # or "en-US-GuyNeural" for male voice
+        rate="+15%",  # 15% faster than normal
+        volume="+0%"  # Normal volume
+    )
+else:
+    # Create multi-voice instance
+    multi_voice_tts = MultiVoiceEdgeTTS()
+
+    # Optional: Set interview mode for overall tone
+    multi_voice_tts.set_interview_mode("challenging")  # Options: "friendly", "normal", "challenging", "intimidating"
 
 # Initialize OpenAI client
 load_dotenv()  # Load environment variables from .env file
@@ -134,8 +143,12 @@ def transcribe_audio(audio_path):
     return result["text"].strip()
 
 def text_to_speech(text):
-    """Convert text to speech using EdgeTTS."""
-    edge_tts_voice.speak(text)
+    if MULTI:
+        """Convert text to speech using multi-voice panel."""
+        multi_voice_tts.speak(text)
+    else:
+        """Convert text to speech using EdgeTTS."""
+        edge_tts_voice.speak(text)
 
 def grade_response(question, candidate_response, follow_up_response, jd, resume):
     """Grade the candidate's response and follow-up using GPT-4o (0-10 scale)."""
@@ -277,7 +290,11 @@ def main():
         question_response_pairs = []
         grades = []
         response_times = []
-        
+        if MULTI:
+             # Optional: Add intimidating panel introduction after generating questions
+            print("\n=== Interview Panel Introduction ===")
+            multi_voice_tts.panel_introduction()
+            time.sleep(1)  # Dramatic pause
         # Conduct interview
         for i, question in enumerate(questions, 1):
             print(f"\nQuestion {i}: {question}")
@@ -422,7 +439,14 @@ def main():
         # Final message
         final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
         print(final_message)
-        text_to_speech(final_message)
+        if MULTI:
+            # Use strict voice for final evaluation
+            if average_grade < 7:
+                multi_voice_tts.speak_with_emotion(final_message, "serious")
+            else:
+                multi_voice_tts.speak_with_emotion(final_message, "neutral")
+        else:
+            text_to_speech(final_message)
         
     except Exception as e:
         print(f"An error occurred: {e}")

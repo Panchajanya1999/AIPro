@@ -2,19 +2,26 @@ import os
 import uuid
 import json
 from datetime import datetime
+from utils import sanitize_filename
+
 
 def generate_candidate_id():
     """Generate a unique identifier for each candidate."""
     return str(uuid.uuid4())[:8]  # Using first 8 characters of UUID for readability
 
+# In create_candidate_directory function:
 def create_candidate_directory(candidate_id, candidate_name):
     """Create a directory structure for storing candidate-specific files."""
+    
     # Create base output directory if it doesn't exist
     if not os.path.exists("out"):
         os.makedirs("out")
     
-    # Create candidate-specific directory with ID and name
-    candidate_dir = os.path.join("out", f"{candidate_id}_{candidate_name.replace(' ', '_')}")
+    # ADD SANITIZATION
+    safe_name = sanitize_filename(candidate_name.replace(' ', '_'))
+    
+    # Create candidate-specific directory with ID and sanitized name
+    candidate_dir = os.path.join("out", f"{candidate_id}_{safe_name}")
     if not os.path.exists(candidate_dir):
         os.makedirs(candidate_dir)
     

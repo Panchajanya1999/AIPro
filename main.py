@@ -30,6 +30,16 @@ from utils.resource_manager import interview_resources, managed_temp_file, clean
 from utils import setup_logging
 import logging
 
+# import utility for validation
+from utils import (
+    ValidationError, 
+    sanitize_filename, 
+    validate_job_description, 
+    validate_resume, 
+    validate_audio_quality,
+    validate_openai_response
+)
+
 # early setup logging
 logger = setup_logging(logging.INFO)
 
@@ -62,21 +72,32 @@ pygame.mixer.init()
 
 def read_file(file_path):
     """Read content from a text file."""
-    logger.debug(f"Reading file: {file_path}")
     try:
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read().strip()
-            # Extract job title (assuming it starts with "Job Title:")
+            
+            # ADD VALIDATION
+            is_valid, error_msg = validate_job_description(content)
+            if not is_valid:
+                raise ValidationError(f"Invalid job description: {error_msg}")
+            
+            # Extract job title (existing code)
             job_title_match = re.search(r"Job Title:\s*(.+)", content, re.IGNORECASE)
             job_title = job_title_match.group(1).strip() if job_title_match else "Unknown"
+            
+            # ADD SANITIZATION
+            job_title = sanitize_filename(job_title)
+            
             return content, job_title
     except FileNotFoundError:
         logger.error(f"File {file_path} not found")
-        raise FileNotFoundError(f"File {file_path} not found.")
+        raise
+    except ValidationError:
+        logger.error(f"Validation failed for {file_path}")
+        raise
 
 def read_pdf(file_path):
     """Read content from a PDF file using pdfplumber and extract candidate name."""
-    logger.debug(f"Reading PDF: {file_path}")
     try:
         with pdfplumber.open(file_path) as pdf:
             text = ""
@@ -84,21 +105,33 @@ def read_pdf(file_path):
                 text += page.extract_text() or ""
             if not text.strip():
                 raise ValueError("No text could be extracted from the PDF.")
-            # Extract candidate name (assuming "Name:" or first line)
+                
+            # Extract candidate name (existing code)
             name_match = re.search(r"Name:\s*([^\n]+)", text, re.IGNORECASE)
             if name_match:
                 candidate_name = name_match.group(1).strip()
             else:
-                # Fallback: Assume name is at the start of the resume
                 first_line = text.split("\n")[0].strip()
                 candidate_name = first_line if first_line else "Unknown"
+            
+            # ADD VALIDATION
+            is_valid, error_msg = validate_resume(text.strip(), candidate_name)
+            if not is_valid:
+                raise ValidationError(f"Invalid resume: {error_msg}")
+            
+            # ADD SANITIZATION
+            candidate_name = sanitize_filename(candidate_name)
+            
             return text.strip(), candidate_name
     except FileNotFoundError:
         logger.error(f"PDF file {file_path} not found")
-        raise FileNotFoundError(f"File {file_path} not found.")
+        raise
+    except ValidationError:
+        logger.error(f"Resume validation failed")
+        raise
     except Exception as e:
         logger.error(f"Error reading PDF: {e}")
-        raise ValueError(f"Error reading PDF: {e}")
+        raise
 
 def generate_interview_questions(jd, resume):
     """Generate interview questions using GPT-4o and ChromaDB based on JD and resume."""
@@ -140,7 +173,15 @@ def generate_interview_questions(jd, resume):
         except Exception as e:
             logger.error(f"Error generating additional questions: {e}", exc_info=True)
             raise
-        additional_questions = response.choices[0].message.content.strip().split("\n")
+
+        # ADD VALIDATION
+        response_text = response.choices[0].message.content.strip()
+        is_valid, error_msg = validate_openai_response(response_text, "questions")
+        if not is_valid:
+            logger.warning(f"Invalid questions from OpenAI: {error_msg}")
+            # Fallback to generating again or using defaults
+            
+        additional_questions = response_text.split("\n")
         additional_questions = [q.strip() for q in additional_questions if q.strip()]
         
     return valid_questions + additional_questions[:remaining_questions]
@@ -160,6 +201,16 @@ def record_audio(resource_manager=None):
     
     audio = np.concatenate(recording, axis=0)
     
+    # ADD VALIDATION
+    is_valid, error_msg = validate_audio_quality(audio, config.sample_rate)
+    if not is_valid:
+        logger.warning(f"Audio quality issue: {error_msg}")
+        # Optionally ask user to re-record
+        print(f"Warning: {error_msg}")
+        retry = input("Would you like to try recording again? (y/n): ")
+        if retry.lower() == 'y':
+            return record_audio(resource_manager)  # Recursive retry
+    
     # Use managed temp file if no resource manager provided
     if resource_manager:
         wavfile.write(config.temp_wav_file, config.sample_rate, audio)
@@ -172,11 +223,16 @@ def record_audio(resource_manager=None):
 
 def transcribe_audio(audio_path):
     """Transcribe audio using Whisper."""
-    logger.debug(f"Transcribing audio: {audio_path}")
-    model = whisper.load_model("base")
+    model = whisper.load_model(config.whisper_model)
     result = model.transcribe(audio_path)
-    logger.debug(f"Transcription complete: {len(result['text'])} characters")
-    return result["text"].strip()
+    transcribed_text = result["text"].strip()
+    
+    # ADD VALIDATION
+    if not transcribed_text or len(transcribed_text) < 5:
+        logger.warning("Transcription too short or empty")
+        return "[No audible response detected]"
+    
+    return transcribed_text
 
 def text_to_speech(text):
     if config.multi_voice_enabled:
@@ -206,18 +262,25 @@ def grade_response(question, candidate_response, follow_up_response, jd, resume)
     **Candidate Resume**:
     {resume}
     """
+
     logger.debug("Grading candidate response")
     response = openai.chat.completions.create(
         model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
         max_tokens=10
     )
-    try:
-        grade = int(response.choices[0].message.content.strip())
-        return min(max(grade, 0), 10)
-    except ValueError:
-        logger.warning(f"Failed to parse grade from response: {response.choices[0].message.content.strip()}, using default grade 5")
-        return 5  # Default to moderate grade if parsing fails
+
+    logger.debug("OpenAI response received for grading")
+
+    # ADD VALIDATION
+    grade_text = response.choices[0].message.content.strip()
+    is_valid, error_msg = validate_openai_response(grade_text, "grade")
+    
+    if is_valid:
+        return int(grade_text)
+    else:
+        logger.warning(f"Invalid grade format: {error_msg}, using default")
+        return config.default_grade
 
 def generate_follow_up_response(question, candidate_response, jd, resume):
     """Generate a follow-up question or feedback using GPT-4o."""

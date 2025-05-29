@@ -4,7 +4,7 @@ import whisper
 import scipy.io.wavfile as wavfile
 import os
 import openai
-from voice.edgeTTS import edge_tts_voice
+from voice.edgeTTS import EdgeTTSVoice
 import pygame
 import time
 from datetime import datetime
@@ -21,9 +21,13 @@ TEMP_WAV = "temp_recording.wav"
 TRANSCRIPT_FILE = "interview_transcript.txt"
 NUM_QUESTIONS = 2 # Number of interview questions (configurable)
 OPENAI_MODEL = "gpt-4o"
-# Optional: Configure voice settings
-edge_tts_voice.set_voice("en-US-JennyNeural")  # Female voice
-edge_tts_voice.set_rate("+15%")  # Slightly faster speech
+
+# Create and configure the TTS instance
+edge_tts_voice = EdgeTTSVoice(
+    voice="en-US-JennyNeural",  # or "en-US-GuyNeural" for male voice
+    rate="+15%",  # 15% faster than normal
+    volume="+0%"  # Normal volume
+)
 
 # Initialize OpenAI client
 load_dotenv()  # Load environment variables from .env file
@@ -130,7 +134,7 @@ def transcribe_audio(audio_path):
     return result["text"].strip()
 
 def text_to_speech(text):
-    """Convert text to speech using gTTS and play it faster."""
+    """Convert text to speech using EdgeTTS."""
     edge_tts_voice.speak(text)
 
 def grade_response(question, candidate_response, follow_up_response, jd, resume):

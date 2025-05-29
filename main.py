@@ -21,7 +21,7 @@ SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
 TEMP_WAV = "temp_recording.wav"
 TRANSCRIPT_FILE = "interview_transcript.txt"
 NUM_QUESTIONS = 2 # Number of interview questions (configurable)
-OPENAI_MODEL = "gpt-4o"
+OPENAI_MODEL = "gpt-4.1"
 MULTI = True # use a multi-voice TTS
 
 if not MULTI:

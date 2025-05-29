@@ -15,31 +15,36 @@ import contextlib
 import tempfile
 import shutil
 from dotenv import load_dotenv
+
+# import the config module from config/
+from config import config
+
+# import the unique identifier and file management functions
 from system.unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
+
+# import ChromaDB functions for question and response management
 from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
+
+# import utility functions for managing resources and temporary files
 from utils.resource_manager import interview_resources, managed_temp_file, cleanup_audio_files
 
-# Configuration
-SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
-TEMP_WAV = "temp_recording.wav"
-TRANSCRIPT_FILE = "interview_transcript.txt"
-NUM_QUESTIONS = 2 # Number of interview questions (configurable)
-OPENAI_MODEL = "gpt-4.1"
-MULTI = True # use a multi-voice TTS
+# Validate configuration on startup
+if not config.validate():
+    raise ValueError("Invalid configuration. Please check the settings.")
 
-if not MULTI:
+
+if not config.multi_voice_enabled:
     # Create and configure the TTS instance
     edge_tts_voice = EdgeTTSVoice(
-        voice="en-US-JennyNeural",  # or "en-US-GuyNeural" for male voice
-        rate="+15%",  # 15% faster than normal
-        volume="+0%"  # Normal volume
+        voice=config.default_voice,
+        rate=config.voice_rate,
+        volume=config.voice_volume
     )
 else:
     # Create multi-voice instance
     multi_voice_tts = MultiVoiceEdgeTTS()
-
-    # Optional: Set interview mode for overall tone
-    multi_voice_tts.set_interview_mode("challenging")  # Options: "friendly", "normal", "challenging", "intimidating"
+    # Set interview mode from config
+    multi_voice_tts.set_interview_mode(config.interview_mode)
 
 # Initialize OpenAI client
 load_dotenv()  # Load environment variables from .env file
@@ -90,7 +95,7 @@ def generate_interview_questions(jd, resume):
     
     # First check if we have relevant questions in the database
     client, questions_collection, _ = setup_chromadb()
-    standard_questions = find_relevant_questions(questions_collection, jd, resume, n=NUM_QUESTIONS)
+    standard_questions = find_relevant_questions(questions_collection, jd, resume, n=config.num_questions)
     
     # Validate standard questions (make sure they're not just the JD itself)
     valid_questions = []
@@ -101,7 +106,7 @@ def generate_interview_questions(jd, resume):
                 valid_questions.append(q)
     
     # Generate additional questions if needed
-    remaining_questions = NUM_QUESTIONS - len(valid_questions)
+    remaining_questions = config.num_questions - len(valid_questions)
     if remaining_questions > 0:
         prompt = f"""
         You are an AI interviewer named AIPPro. Your task is to generate exactly {remaining_questions} relevant interview questions for a candidate based on the following job description and candidate resume. Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
@@ -113,7 +118,7 @@ def generate_interview_questions(jd, resume):
         {resume}
         """
         response = openai.chat.completions.create(
-            model=OPENAI_MODEL,
+            model=config.openai_model,
             messages=[{"role": "user", "content": prompt}],
             max_tokens=500
         )
@@ -132,19 +137,19 @@ def record_audio(resource_manager=None):
     def callback(indata, frames, time, status):
         recording.append(indata.copy())
     
-    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, callback=callback):
+    with sd.InputStream(samplerate=config.sample_rate, channels=1, callback=callback):
         input()
     
     audio = np.concatenate(recording, axis=0)
     
     # Use managed temp file if no resource manager provided
     if resource_manager:
-        wavfile.write(TEMP_WAV, SAMPLE_RATE, audio)
-        resource_manager.add_temp_file(TEMP_WAV)
-        return TEMP_WAV
+        wavfile.write(config.temp_wav_file, config.sample_rate, audio)
+        resource_manager.add_temp_file(config.temp_wav_file)
+        return config.temp_wav_file
     else:
         with managed_temp_file(suffix='.wav') as temp_wav:
-            wavfile.write(temp_wav, SAMPLE_RATE, audio)
+            wavfile.write(temp_wav, config.sample_rate, audio)
             return temp_wav
 
 def transcribe_audio(audio_path):
@@ -154,7 +159,7 @@ def transcribe_audio(audio_path):
     return result["text"].strip()
 
 def text_to_speech(text):
-    if MULTI:
+    if config.multi_voice_enabled:
         """Convert text to speech using multi-voice panel."""
         multi_voice_tts.speak(text)
     else:
@@ -180,7 +185,7 @@ def grade_response(question, candidate_response, follow_up_response, jd, resume)
     {resume}
     """
     response = openai.chat.completions.create(
-        model=OPENAI_MODEL,
+        model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
         max_tokens=10
     )
@@ -204,7 +209,7 @@ def generate_follow_up_response(question, candidate_response, jd, resume):
     {resume}
     """
     response = openai.chat.completions.create(
-        model=OPENAI_MODEL,
+        model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
         max_tokens=100
     )
@@ -232,7 +237,7 @@ def generate_candidate_comment(question_response_pairs, grades, jd, resume):
     {resume}
     """
     response = openai.chat.completions.create(
-        model=OPENAI_MODEL,
+        model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
         max_tokens=100
     )
@@ -240,7 +245,7 @@ def generate_candidate_comment(question_response_pairs, grades, jd, resume):
 
 def save_transcript(candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment):
     """Save the interview transcript to a file."""
-    with open(TRANSCRIPT_FILE, "w", encoding="utf-8") as f:
+    with open(config.transcript_file, "w", encoding="utf-8") as f:
         f.write(f"AIPPro Interview Transcript\n")
         f.write(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
         f.write(f"Candidate: {candidate_name}\n")
@@ -255,7 +260,7 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
         f.write(f"Average Grade: {average_grade}/10\n\n")
         f.write("Overall Comment:\n")
         f.write(f"{candidate_comment}\n")
-    print(f"Transcript saved to {TRANSCRIPT_FILE}")
+    print(f"Transcript saved to {config.transcript_file}")
 
 def main():
     # Clean up any old temporary files from previous runs
@@ -296,17 +301,17 @@ def main():
             candidate_dir = create_candidate_directory(candidate_id, candidate_name)
             
             # Generate interview questions
-            print(f"Generating {NUM_QUESTIONS} interview questions...")
+            print(f"Generating {config.num_questions} interview questions...")
             questions = generate_interview_questions(jd, resume)
-            if len(questions) < NUM_QUESTIONS:
-                print(f"Warning: Only {len(questions)} questions generated instead of {NUM_QUESTIONS}.")
+            if len(questions) < config.num_questions:
+                print(f"Warning: Only {len(questions)} questions generated instead of {config.num_questions}.")
             
             # Initialize lists for transcript
             question_response_pairs = []
             grades = []
             response_times = []
             
-            if MULTI:
+            if config.multi_voice_enabled:
                 # Optional: Add intimidating panel introduction after generating questions
                 print("\n=== Interview Panel Introduction ===")
                 multi_voice_tts.panel_introduction()
@@ -423,8 +428,8 @@ def main():
             )
             
             # Register the transcript file for cleanup if needed
-            if TRANSCRIPT_FILE and os.path.exists(TRANSCRIPT_FILE):
-                resource_manager.add_temp_file(TRANSCRIPT_FILE)
+            if config.transcript_file and os.path.exists(config.transcript_file):
+                resource_manager.add_temp_file(config.transcript_file)
             
             # Add interview questions to the standard question database
             try:
@@ -456,7 +461,7 @@ def main():
             # Final message
             final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
             print(final_message)
-            if MULTI:
+            if config.multi_voice_enabled:
                 # Use strict voice for final evaluation
                 if average_grade < 7:
                     multi_voice_tts.speak_with_emotion(final_message, "serious")

@@ -29,7 +29,8 @@ def validate_job_description(jd_content: str) -> Tuple[bool, Optional[str]]:
         return False, "Job description is too long (maximum 50,000 characters)"
     
     # Check for required sections
-    required_keywords = ["responsibilities", "requirements", "skills"]
+    required_keywords = ["responsibilities", "required", "skills"]
+    # required_keywords = []
     jd_lower = jd_content.lower()
     
     missing_sections = []

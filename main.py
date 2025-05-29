@@ -50,6 +50,9 @@ from utils import (
     quiet_edge_tts
 )
 
+# import utitlity for memeory manangement
+from utils.memory_utils import MemoryManager
+
 # early setup logging
 logger = setup_logging(logging.INFO)
 
@@ -369,6 +372,9 @@ def main():
     # Clean up any old temporary files from previous runs
     cleanup_audio_files(max_age_hours=1)
     
+    # call memory management context manager to handle temporary files
+    memory_manager = MemoryManager(threshold_mb=500)
+    
     with interview_resources() as resource_manager:
         try:
             # Start database health check
@@ -506,6 +512,14 @@ def main():
                 
                 # Store question, responses, and follow-up
                 question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
+                
+                # ============= ADD MEMORY CHECK HERE =============
+                # Check memory every 3 questions (for longer interviews)
+                # Since you're using 1-based indexing (i starts at 1), check when i is divisible by 3
+                if i % 3 == 0 and memory_manager.check_memory():
+                    logger.info("High memory usage detected, performing cleanup...")
+                    memory_manager.cleanup()
+                # =================================================
             
             # Calculate average grade
             average_grade = calculate_average_grade(grades)

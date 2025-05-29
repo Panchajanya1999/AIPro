@@ -11,9 +11,7 @@ import time
 from datetime import datetime
 import pdfplumber
 import re
-import contextlib
-import tempfile
-import shutil
+import sys
 from dotenv import load_dotenv
 
 # import the config module from config/
@@ -27,6 +25,13 @@ from system.chromaDB import setup_chromadb, find_relevant_questions, add_standar
 
 # import utility functions for managing resources and temporary files
 from utils.resource_manager import interview_resources, managed_temp_file, cleanup_audio_files
+
+# import utility for logging
+from utils import setup_logging
+import logging
+
+# early setup logging
+logger = setup_logging(logging.INFO)
 
 # Validate configuration on startup
 if not config.validate():
@@ -57,6 +62,7 @@ pygame.mixer.init()
 
 def read_file(file_path):
     """Read content from a text file."""
+    logger.debug(f"Reading file: {file_path}")
     try:
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read().strip()
@@ -65,10 +71,12 @@ def read_file(file_path):
             job_title = job_title_match.group(1).strip() if job_title_match else "Unknown"
             return content, job_title
     except FileNotFoundError:
+        logger.error(f"File {file_path} not found")
         raise FileNotFoundError(f"File {file_path} not found.")
 
 def read_pdf(file_path):
     """Read content from a PDF file using pdfplumber and extract candidate name."""
+    logger.debug(f"Reading PDF: {file_path}")
     try:
         with pdfplumber.open(file_path) as pdf:
             text = ""
@@ -86,17 +94,21 @@ def read_pdf(file_path):
                 candidate_name = first_line if first_line else "Unknown"
             return text.strip(), candidate_name
     except FileNotFoundError:
+        logger.error(f"PDF file {file_path} not found")
         raise FileNotFoundError(f"File {file_path} not found.")
     except Exception as e:
+        logger.error(f"Error reading PDF: {e}")
         raise ValueError(f"Error reading PDF: {e}")
 
 def generate_interview_questions(jd, resume):
     """Generate interview questions using GPT-4o and ChromaDB based on JD and resume."""
     
+    logger.debug("Generating interview questions")
     # First check if we have relevant questions in the database
     client, questions_collection, _ = setup_chromadb()
     standard_questions = find_relevant_questions(questions_collection, jd, resume, n=config.num_questions)
-    
+    logger.debug(f"Found {len(standard_questions)} questions from database")
+
     # Validate standard questions (make sure they're not just the JD itself)
     valid_questions = []
     for q in standard_questions:
@@ -104,6 +116,7 @@ def generate_interview_questions(jd, resume):
         if '?' in q or any(q.strip().lower().startswith(word) for word in ["what", "how", "why", "when", "where", "tell", "explain", "describe"]):
             if len(q) < 1000:  # Also ensure it's not too long (like a full JD)
                 valid_questions.append(q)
+    logger.debug(f"Validated {len(valid_questions)} questions from database")
     
     # Generate additional questions if needed
     remaining_questions = config.num_questions - len(valid_questions)
@@ -117,11 +130,16 @@ def generate_interview_questions(jd, resume):
         **Candidate Resume**:
         {resume}
         """
-        response = openai.chat.completions.create(
-            model=config.openai_model,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=500
-        )
+        try:
+            response = openai.chat.completions.create(
+                model=config.openai_model,
+                messages=[{"role": "user", "content": prompt}],
+                max_tokens=500
+            )
+            logger.debug("OpenAI response received for additional questions")
+        except Exception as e:
+            logger.error(f"Error generating additional questions: {e}", exc_info=True)
+            raise
         additional_questions = response.choices[0].message.content.strip().split("\n")
         additional_questions = [q.strip() for q in additional_questions if q.strip()]
         
@@ -154,16 +172,20 @@ def record_audio(resource_manager=None):
 
 def transcribe_audio(audio_path):
     """Transcribe audio using Whisper."""
+    logger.debug(f"Transcribing audio: {audio_path}")
     model = whisper.load_model("base")
     result = model.transcribe(audio_path)
+    logger.debug(f"Transcription complete: {len(result['text'])} characters")
     return result["text"].strip()
 
 def text_to_speech(text):
     if config.multi_voice_enabled:
         """Convert text to speech using multi-voice panel."""
+        logger.debug(f"Speaking with multi-voice TTS: {text}")
         multi_voice_tts.speak(text)
     else:
         """Convert text to speech using EdgeTTS."""
+        logger.debug(f"Speaking with EdgeTTS: {text}")
         edge_tts_voice.speak(text)
 
 def grade_response(question, candidate_response, follow_up_response, jd, resume):
@@ -184,6 +206,7 @@ def grade_response(question, candidate_response, follow_up_response, jd, resume)
     **Candidate Resume**:
     {resume}
     """
+    logger.debug("Grading candidate response")
     response = openai.chat.completions.create(
         model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
@@ -193,6 +216,7 @@ def grade_response(question, candidate_response, follow_up_response, jd, resume)
         grade = int(response.choices[0].message.content.strip())
         return min(max(grade, 0), 10)
     except ValueError:
+        logger.warning(f"Failed to parse grade from response: {response.choices[0].message.content.strip()}, using default grade 5")
         return 5  # Default to moderate grade if parsing fails
 
 def generate_follow_up_response(question, candidate_response, jd, resume):
@@ -208,6 +232,7 @@ def generate_follow_up_response(question, candidate_response, jd, resume):
     **Candidate Resume**:
     {resume}
     """
+    logger.debug("Generating follow-up question")
     response = openai.chat.completions.create(
         model=config.openai_model,
         messages=[{"role": "user", "content": prompt}],
@@ -221,6 +246,7 @@ def calculate_average_grade(grades):
 
 def generate_candidate_comment(question_response_pairs, grades, jd, resume):
     """Generate a comment on the candidate's overall performance."""
+    logger.debug("Generating overall performance comment")
     summary = ""
     for i, (question, response, follow_up, _) in enumerate(question_response_pairs, 1):
         summary += f"Question {i}: {question}\nResponse: {response}\nFollow-up Response: {follow_up}\nGrade: {grades[i-1]}/10\n\n"
@@ -260,7 +286,7 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
         f.write(f"Average Grade: {average_grade}/10\n\n")
         f.write("Overall Comment:\n")
         f.write(f"{candidate_comment}\n")
-    print(f"Transcript saved to {config.transcript_file}")
+    logger.info(f"Transcript saved to {config.transcript_file}")
 
 def main():
     # Clean up any old temporary files from previous runs
@@ -271,9 +297,9 @@ def main():
             # Start database health check
             try:
                 stats = get_chromadb_stats()
-                print(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
+                logger.info(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
             except Exception as e:
-                print(f"Database health check warning: {e}")
+                logger.warning(f"Database health check warning: {e}")
             
             # Read JD and resume
             jd, job_title = read_file("resources/jd.txt")
@@ -289,22 +315,22 @@ def main():
                     ids=[jd_id],
                     metadatas=[{"job_title": job_title, "type": "job_description"}]
                 )
-                print(f"Job description stored with ID: {jd_id}")
+                logger.info(f"Job description stored with ID: {jd_id}")
             except Exception as e:
-                print(f"Failed to store job description: {e}")
+                logger.error(f"Failed to store job description: {e}")
             
             # Generate a unique ID for the candidate
             candidate_id = generate_candidate_id()
-            print(f"Candidate ID: {candidate_id}")
+            logger.info(f"Candidate ID: {candidate_id}")
             
             # Create candidate directory
             candidate_dir = create_candidate_directory(candidate_id, candidate_name)
             
             # Generate interview questions
-            print(f"Generating {config.num_questions} interview questions...")
+            logger.info(f"Generating {config.num_questions} interview questions...")
             questions = generate_interview_questions(jd, resume)
             if len(questions) < config.num_questions:
-                print(f"Warning: Only {len(questions)} questions generated instead of {config.num_questions}.")
+                logger.warning(f"Warning: Only {len(questions)} questions generated instead of {config.num_questions}.")
             
             # Initialize lists for transcript
             question_response_pairs = []
@@ -319,7 +345,7 @@ def main():
             
             # Conduct interview
             for i, question in enumerate(questions, 1):
-                print(f"\nQuestion {i}: {question}")
+                logger.info(f"\nQuestion {i}: {question}")
                 text_to_speech(question)
                 
                 # Record and transcribe initial response with timing
@@ -330,8 +356,8 @@ def main():
                 response_times.append(response_time)
                 
                 candidate_response = transcribe_audio(audio_file)
-                print(f"Candidate Response: {candidate_response}")
-                print(f"Response time: {response_time} seconds")
+                logger.info(f"Candidate Response: {candidate_response}")
+                logger.debug(f"Response time: {response_time} seconds")
                 
                 # Save the audio file to candidate directory
                 saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
@@ -346,9 +372,9 @@ def main():
                         n=2
                     )
                     if similar_responses and len(similar_responses) > 0:
-                        print(f"Found {len(similar_responses)} similar high-quality responses for reference")
+                        logger.info(f"Found {len(similar_responses)} similar high-quality responses for reference")
                 except Exception as e:
-                    print(f"Error finding similar responses: {e}")
+                    logger.error(f"Error finding similar responses: {e}")
                     similar_responses = []
                     similar_metadata = []
                 
@@ -364,8 +390,8 @@ def main():
                 follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
                 
                 follow_up_response = transcribe_audio(audio_file_follow_up)
-                print(f"Follow-up Response: {follow_up_response}")
-                print(f"Follow-up response time: {follow_up_response_time} seconds")
+                logger.info(f"Follow-up Response: {follow_up_response}")
+                logger.debug(f"Follow-up response time: {follow_up_response_time} seconds")
                 
                 # Save the follow-up audio file
                 saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
@@ -383,7 +409,7 @@ def main():
                         grade, 
                         candidate_id
                     )
-                    print(f"Stored response in database with grade: {grade}/10")
+                    logger.info(f"Stored response in database with grade: {grade}/10")
                     
                     store_candidate_response(
                         candidate_responses_collection, 
@@ -392,9 +418,9 @@ def main():
                         grade,
                         candidate_id
                     )
-                    print(f"Stored follow-up response in database")
+                    logger.info(f"Stored follow-up response in database")
                 except Exception as e:
-                    print(f"Failed to store responses in database: {e}")
+                    logger.warning(f"Failed to store responses in database: {e}")
                 
                 # Store question, responses, and follow-up
                 question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
@@ -471,10 +497,30 @@ def main():
                 text_to_speech(final_message)
             
         except Exception as e:
-            print(f"An error occurred: {e}")
+            logger.error(f"An error occurred: {e}")
             import traceback
             traceback.print_exc()
             raise  # Re-raise to ensure cleanup happens
 
 if __name__ == "__main__":
-    main()
+    try:
+        logger.info("Starting AIPPro Interview System")
+        logger.info(f"Configuration: {config.num_questions} questions, "
+                   f"{'multi-voice' if config.multi_voice_enabled else 'single-voice'} mode")
+        main()
+        logger.info("Interview completed successfully")
+    except KeyboardInterrupt:
+        logger.info("Interview interrupted by user")
+    except Exception as e:
+        logger.error(f"Interview failed: {e}", exc_info=True)
+        sys.exit(1)
+    finally:
+        # Cleanup temporary audio files
+        cleanup_audio_files(max_age_hours=1)
+        logger.info("Temporary audio files cleaned up")
+        pygame.mixer.quit()
+        logger.info("Pygame mixer quit")
+        logger.info("AIPPro Interview System shutdown complete")
+        sys.exit(0)
+# Ensure cleanup on exit
+

@@ -1,162 +1,126 @@
-# Improvements for system/chromaDB.py
-
 import os
 import chromadb
 from chromadb.utils import embedding_functions
-import logging
-from typing import Optional, List, Tuple, Dict
-import time
-from functools import wraps
 
-logger = logging.getLogger(__name__)
-
-def retry_on_error(max_retries=3, delay=1.0):
-    """Decorator for retrying database operations"""
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            last_error = None
-            for attempt in range(max_retries):
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    last_error = e
-                    logger.warning(f"{func.__name__} attempt {attempt + 1} failed: {e}")
-                    if attempt < max_retries - 1:
-                        time.sleep(delay * (attempt + 1))
-            logger.error(f"{func.__name__} failed after {max_retries} attempts")
-            raise last_error
-        return wrapper
-    return decorator
-
-class ChromaDBManager:
-    """Singleton manager for ChromaDB connections"""
-    _instance = None
-    _client = None
-    _collections = {}
-    
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
-    
-    def __init__(self):
-        if self._client is None:
-            self._initialize_client()
-    
-    def _initialize_client(self):
-        """Initialize ChromaDB client with error handling"""
-        try:
-            # Ensure directories exist
-            db_path = "./databases/chroma_db"
-            os.makedirs(db_path, exist_ok=True)
-            
-            self._client = chromadb.PersistentClient(path=db_path)
-            logger.info("ChromaDB client initialized successfully")
-        except Exception as e:
-            logger.error(f"Failed to initialize ChromaDB client: {e}")
-            raise
-    
-    @retry_on_error(max_retries=3)
-    def get_or_create_collection(self, name: str, embedding_function=None):
-        """Get or create a collection with caching"""
-        if name in self._collections:
-            return self._collections[name]
-        
-        if embedding_function is None:
-            embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
-                model_name="all-MiniLM-L6-v2"
-            )
-        
-        try:
-            collection = self._client.get_or_create_collection(
-                name=name,
-                embedding_function=embedding_function,
-                metadata={"hnsw:space": "cosine"}
-            )
-            self._collections[name] = collection
-            return collection
-        except Exception as e:
-            logger.error(f"Failed to get/create collection {name}: {e}")
-            raise
-    
-    def close(self):
-        """Close the ChromaDB client connection"""
-        if self._client:
-            try:
-                # ChromaDB doesn't have explicit close, but we can clear caches
-                self._collections.clear()
-                logger.info("ChromaDB manager closed")
-            except Exception as e:
-                logger.error(f"Error closing ChromaDB manager: {e}")
-
-# Update existing functions to use the manager
-db_manager = ChromaDBManager()
-
-@retry_on_error(max_retries=2)
 def setup_chromadb():
-    """Initialize ChromaDB client and collections using manager"""
-    try:
-        standard_questions_collection = db_manager.get_or_create_collection("standard_questions")
-        candidate_responses_collection = db_manager.get_or_create_collection("candidate_responses")
-        
-        return db_manager._client, standard_questions_collection, candidate_responses_collection
-    except Exception as e:
-        logger.error(f"Failed to setup ChromaDB: {e}")
-        # Return None values to allow graceful degradation
-        return None, None, None
-
-@retry_on_error(max_retries=2)
-def add_standard_questions(collection, job_title: str, questions: List[str]) -> bool:
-    """Add standard questions with better error handling"""
-    if not collection or not questions:
-        return False
+    """Initialize ChromaDB client and collections."""
+    # Ensure directories exist
+    if not os.path.exists("./databases"):
+        os.makedirs("./databases")
+    if not os.path.exists("./databases/chroma_db"):
+        os.makedirs("./databases/chroma_db")
     
+    # Initialize client
+    client = chromadb.PersistentClient(path="./databases/chroma_db")
+    
+    # Set up embedding function (uses sentence-transformers by default)
+    embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
+        model_name="all-MiniLM-L6-v2"  # You could use this or another model
+    )
+    
+    # Create collections for different types of data
+    standard_questions_collection = client.get_or_create_collection(
+        name="standard_questions",
+        embedding_function=embedding_function,
+        metadata={"hnsw:space": "cosine"}  # Using cosine similarity
+    )
+    
+    candidate_responses_collection = client.get_or_create_collection(
+        name="candidate_responses",
+        embedding_function=embedding_function
+    )
+    
+    return client, standard_questions_collection, candidate_responses_collection
+
+def add_standard_questions(collection, job_title, questions):
+    """Add standard questions for a job role to the database."""
+    if not questions:
+        return
+        
     try:
-        # Validate and clean questions
-        valid_questions = []
-        for q in questions:
-            if isinstance(q, str) and len(q.strip()) > 10:
-                valid_questions.append(q.strip())
-        
-        if not valid_questions:
-            logger.warning("No valid questions to add")
-            return False
-        
-        # Generate unique IDs
-        existing_count = collection.count()
-        ids = [f"q_{job_title}_{existing_count + i}" for i in range(len(valid_questions))]
-        
         collection.add(
-            documents=valid_questions,
-            ids=ids,
-            metadatas=[{"job_title": job_title, "timestamp": time.time()} for _ in valid_questions]
+            documents=questions,
+            ids=[f"q_{job_title}_{i}" for i in range(len(questions))],
+            metadatas=[{"job_title": job_title} for _ in questions]
         )
-        logger.info(f"Added {len(valid_questions)} questions for {job_title}")
         return True
     except Exception as e:
-        logger.error(f"Error adding questions to database: {e}")
+        print(f"Error adding questions to database: {e}")
         return False
 
-@retry_on_error(max_retries=2)
-def find_relevant_questions(collection, job_description: str, resume_text: str, n: int = 5) -> List[str]:
-    """Find relevant questions with fallback"""
-    if not collection:
-        logger.warning("No collection available for finding questions")
-        return []
-    
+def find_relevant_questions(collection, job_description, resume_text, n=5):
+    """Find relevant questions based on job description and resume."""
     try:
-        # Limit query text length to avoid issues
-        query = f"Job: {job_description[:500]}. Resume: {resume_text[:500]}"
-        
+        query = f"Job: {job_description}. Resume: {resume_text}"
         results = collection.query(
             query_texts=[query],
-            n_results=min(n, collection.count() or n)  # Don't query more than available
+            n_results=n
+        )
+        return results["documents"][0] if results["documents"] and len(results["documents"]) > 0 else []
+    except Exception as e:
+        print(f"Error finding relevant questions: {e}")
+        return []
+
+def store_candidate_response(collection, question, response, grade, candidate_id):
+    """Store a candidate's response and its grade."""
+    try:
+        collection.add(
+            documents=[response],
+            ids=[f"resp_{candidate_id}_{collection.count()}"],
+            metadatas=[{
+                "question": question,
+                "grade": grade,
+                "candidate_id": candidate_id
+            }]
+        )
+        return True
+    except Exception as e:
+        print(f"Error storing candidate response: {e}")
+        return False
+
+def find_similar_responses(collection, response, min_grade=8, n=3):
+    """Find high-quality responses similar to the given response."""
+    try:
+        results = collection.query(
+            query_texts=[response],
+            n_results=n,
+            where={"grade": {"$gte": min_grade}}
         )
         
-        if results and results.get("documents") and len(results["documents"]) > 0:
-            return results["documents"][0]
-        return []
+        if results["documents"] and len(results["documents"]) > 0:
+            return results["documents"][0], results["metadatas"][0]
+        else:
+            return [], []
     except Exception as e:
-        logger.error(f"Error finding relevant questions: {e}")
+        print(f"Error finding similar responses: {e}")
+        return [], []
+
+def get_chromadb_stats():
+    """Get statistics about ChromaDB collections."""
+    client, questions_collection, responses_collection = setup_chromadb()
+    stats = {
+        "standard_questions_count": questions_collection.count(),
+        "candidate_responses_count": responses_collection.count()
+    }
+    return stats
+
+def find_similar_candidates(collection, combined_responses, n=3):
+    """Find candidates with similar response patterns."""
+    try:
+        results = collection.query(
+            query_texts=[combined_responses],
+            n_results=n,
+            include=["metadatas"]
+        )
+        
+        # Extract unique candidate IDs
+        candidate_ids = set()
+        if results["metadatas"] and len(results["metadatas"]) > 0:
+            for metadata in results["metadatas"][0]:
+                if "candidate_id" in metadata:
+                    candidate_ids.add(metadata["candidate_id"])
+        
+        return list(candidate_ids)
+    except Exception as e:
+        print(f"Error finding similar candidates: {e}")
         return []

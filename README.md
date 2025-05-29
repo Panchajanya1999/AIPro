@@ -12,6 +12,9 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Response Evaluation**: AI-powered grading with contextual follow-up questions
 - **Vector Database**: ChromaDB for storing and retrieving questions and responses to improve over time
 - **Multi-Voice Panel**: Simulates a real interview panel with different interviewer personalities
+- **Advanced Logging**: Comprehensive logging system with noise suppression for clean console output
+- **Input Validation**: Robust validation for all inputs to ensure data quality
+- **Resource Management**: Automatic cleanup of temporary files and memory management
 
 ## Features
 
@@ -25,7 +28,10 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Learning System**: ChromaDB vector database that improves with each interview conducted
 - **Response Time Analysis**: Track how long candidates take to formulate responses
 - **Similar Response Recognition**: Find patterns across different candidates
-- **Configurable Interview Length**: Easily adjust the number of questions (NUM_QUESTIONS)
+- **Configurable System**: Centralized configuration management with environment variable support
+- **Clean Console Output**: Intelligent noise suppression showing only essential interview information
+- **Memory Management**: Automatic memory monitoring and cleanup for long interview sessions
+- **Validation System**: Comprehensive input validation for job descriptions, resumes, and audio quality
 
 ## System Architecture
 
@@ -39,13 +45,21 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 ┌──────────────────────────────────────────────────────────────────┐
 │                                                                  │
 │                       Core Interview Engine                      │
+│                     (with Resource Management)                   │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
                                  │
                                  ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │                                                                  │
-│                 GPT-4.1 Question & Grading Engine                 │
+│           Configuration & Validation Layer                       │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+                                 │
+                                 ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                                                                  │
+│                 GPT-4.1 Question & Grading Engine                │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
                                  │
@@ -65,7 +79,7 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
   - Multi-voice panel mode: MultiVoiceEdgeTTS class
   - Configurable speech rate and volume
   - Support for different interviewer personalities
-- **Speech-to-Text**: OpenAI Whisper for accurate transcription
+- **Speech-to-Text**: OpenAI Whisper for accurate transcription with quality validation
 
 ### AI Models
 - **GPT-4.1**: Powers question generation, response evaluation, and follow-up questions
@@ -76,7 +90,16 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
   - Standard questions collection
   - Candidate responses collection
   - Job descriptions storage
+  - Automatic retry logic for database operations
 - **File System**: Structured storage of interview sessions with unique identifiers
+
+### Utility Modules
+- **Configuration Management**: Centralized configuration with environment variable support
+- **Resource Manager**: Automatic cleanup of temporary files and resources
+- **Logger Configuration**: Advanced logging with noise suppression
+- **Validation Module**: Input validation and sanitization
+- **Memory Management**: Monitor and manage memory usage during interviews
+- **Noise Suppressor**: Suppress unnecessary warnings and errors from third-party libraries
 
 ### Libraries Used
 - `sounddevice`: Audio recording
@@ -89,6 +112,9 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - `chromadb`: Vector database
 - `python-dotenv`: Environment variables
 - `scipy`: Audio file handling
+- `psutil`: System resource monitoring
+- `aiohttp`: Async HTTP client for EdgeTTS
+- `urllib3`: HTTP client with SSL handling
 
 ## Installation & Setup
 
@@ -112,6 +138,12 @@ pip install -r requirements.txt
 4. Create a `.env` file with your OpenAI API key:
 ```
 OPENAI_API_KEY=your_api_key_here
+
+# Optional configuration overrides
+# AIPPRO_NUM_QUESTIONS=5
+# AIPPRO_MULTI_VOICE=true
+# AIPPRO_INTERVIEW_MODE=challenging
+# AIPPRO_OPENAI_MODEL=gpt-4
 ```
 
 5. Prepare interview files:
@@ -119,6 +151,11 @@ OPENAI_API_KEY=your_api_key_here
 mkdir -p resources
 # Add your job description (jd.txt) and candidate resume (resume.pdf) to the resources directory
 ```
+
+6. Ensure your job description includes required sections:
+   - Responsibilities or Duties
+   - Requirements or Required Skills
+   - Skills or Competencies
 
 ## Usage
 
@@ -129,19 +166,28 @@ Run the interview system:
 python main.py
 ```
 
+The system will:
+- Show only essential information in the console (questions, responses, grades)
+- Save detailed logs to the `logs/` directory
+- Automatically clean up temporary files
+- Validate all inputs before processing
+
 ### Configuration Options
 
-In `main.py`, you can configure:
-- `NUM_QUESTIONS`: Number of interview questions (default: 2)
-- `MULTI`: Enable/disable multi-voice panel (default: True)
-- `OPENAI_MODEL`: GPT model to use (default: "gpt-4.1")
+Configuration is managed through `config/config.py`. You can override defaults using environment variables:
+
+- `AIPPRO_NUM_QUESTIONS`: Number of interview questions (default: 2)
+- `AIPPRO_MULTI_VOICE`: Enable/disable multi-voice panel (default: true)
+- `AIPPRO_INTERVIEW_MODE`: Interview tone - "friendly", "normal", "challenging", "intimidating" (default: "normal")
+- `AIPPRO_OPENAI_MODEL`: GPT model to use (default: "gpt-4.1")
 
 ### Multi-Voice Panel Modes
 
-When using multi-voice mode, you can set different interview tones:
-```python
-multi_voice_tts.set_interview_mode("challenging")  # Options: "friendly", "normal", "challenging", "intimidating"
-```
+The multi-voice panel supports different interview atmospheres:
+- **Friendly**: Warm and encouraging tone
+- **Normal**: Professional and neutral
+- **Challenging**: More rigorous questioning
+- **Intimidating**: Strict evaluation approach
 
 ### Checking Database Status
 
@@ -156,30 +202,46 @@ python check_chromaDB.py
 ```
 aippro/
 ├── main.py                     # Main interview system
+├── config/                     # Configuration management
+│   ├── __init__.py
+│   └── config.py              # Centralized configuration
 ├── system/                     # System modules
 │   ├── chromaDB.py            # ChromaDB integration
 │   └── unique_identifier.py   # Candidate ID and file management
 ├── voice/                      # Voice modules
 │   ├── edgeTTS.py             # Single voice TTS
 │   └── multiedgeTTS.py        # Multi-voice panel TTS
+├── utils/                      # Utility modules
+│   ├── __init__.py
+│   ├── resource_manager.py    # Resource and temp file management
+│   ├── logger_config.py       # Logging configuration
+│   ├── validation.py          # Input validation
+│   ├── memory_utils.py        # Memory management
+│   └── noise_suppressor.py    # Suppress third-party noise
 ├── management/                 # Management tools
 │   └── check_chromaDB.py      # Database status checker
 ├── databases/                  # ChromaDB storage
 │   └── chroma_db/             # Vector database files
+├── logs/                       # Application logs (auto-created)
+│   ├── aippro_YYYYMMDD.log   # Detailed logs
+│   └── errors.log             # Error logs
 ├── out/                        # Interview output files
 │   └── [candidate_id_name]/   # Individual candidate directories
 ├── resources/                  # Input files
 │   ├── jd.txt                 # Job description
 │   └── resume.pdf             # Candidate resume
-└── .env                       # Environment variables
+├── .env                       # Environment variables
+└── .env.example               # Example environment file
 ```
 
 ## Interview Flow
 
 1. **Initialization**:
+   - Suppress third-party library warnings
+   - Validate configuration
    - Database health check
-   - Load job description and extract job title
-   - Load resume and extract candidate name
+   - Load and validate job description
+   - Load and validate resume
    - Generate unique candidate ID
    - Create candidate directory
    - Store job description in ChromaDB
@@ -188,21 +250,24 @@ aippro/
    - Check ChromaDB for relevant existing questions
    - Validate retrieved questions (ensure they're actual questions)
    - Generate additional questions using GPT-4.1 if needed
-   - Prepare exactly NUM_QUESTIONS for the interview
+   - Validate OpenAI responses
+   - Prepare exactly configured number of questions
 
 3. **Panel Introduction** (Multi-voice mode):
    - Multiple AI voices introduce themselves
-   - Set the tone for the interview
+   - Set the tone based on configured interview mode
 
 4. **Interview Process** (for each question):
    - Present question using appropriate voice/interviewer
-   - Record candidate response with timing
-   - Transcribe response using Whisper
+   - Record candidate response with audio quality validation
+   - Transcribe response using Whisper (with noise suppression)
+   - Validate transcription quality
    - Search for similar high-quality responses in database
    - Generate and ask follow-up question
-   - Record and transcribe follow-up response with timing
+   - Record and transcribe follow-up response
    - Grade combined responses (0-10 scale)
    - Store responses in ChromaDB with grades
+   - Monitor memory usage and cleanup if needed
 
 5. **Finalization**:
    - Calculate average grade and response time
@@ -211,6 +276,7 @@ aippro/
    - Store questions in database for future use
    - Find candidates with similar response patterns
    - Deliver final evaluation with appropriate tone
+   - Clean up all temporary resources
 
 ## Data Persistence
 
@@ -226,6 +292,22 @@ Each interview generates:
   - Overall performance metrics
 - **Vector Embeddings**: Questions and responses stored in ChromaDB
 
+## Input Validation
+
+The system validates:
+- **Job Descriptions**: Must contain required sections (responsibilities, requirements, skills)
+- **Resumes**: Must have extractable text and valid candidate name
+- **Audio Quality**: Checks for silence, clipping, and appropriate duration
+- **API Responses**: Validates question format and grade values
+- **File Names**: Sanitizes all file names to prevent security issues
+
+## Logging and Output
+
+- **Console Output**: Shows only essential information (questions, responses, grades)
+- **Log Files**: Detailed debugging information saved to `logs/` directory
+- **Error Handling**: Comprehensive error logging with stack traces
+- **Noise Suppression**: Filters out SSL errors, warnings, and third-party library messages
+
 ## ChromaDB Integration
 
 AIPPro uses ChromaDB to:
@@ -236,7 +318,11 @@ AIPPro uses ChromaDB to:
 4. **Find Similar Responses**: Compare candidate answers to high-performing responses
 5. **Find Similar Candidates**: Identify candidates with similar response patterns
 
-The system validates retrieved questions to ensure they are actual questions (containing "?" or starting with question words) and not job descriptions or other text.
+Features:
+- Automatic retry logic for database operations
+- Connection pooling for better performance
+- Graceful degradation if database is unavailable
+- Telemetry disabled for privacy
 
 ## Multi-Voice Panel Features
 
@@ -254,6 +340,14 @@ Voice selection is automatic based on content:
 - Evaluations use the strict voice
 - Welcoming content uses the HR voice
 
+## Resource Management
+
+- **Automatic Cleanup**: Temporary files are automatically deleted
+- **Memory Monitoring**: Tracks memory usage during interviews
+- **Garbage Collection**: Clears model caches when memory is high
+- **Emergency Cleanup**: Ensures cleanup even on unexpected exit
+- **Age-based Cleanup**: Removes old temporary files from previous sessions
+
 ## Future Enhancements
 
 - **Web Interface**: Browser-based interface for easier access
@@ -265,21 +359,49 @@ Voice selection is automatic based on content:
 - **Recruiter Portal**: Analytics and comparison tools for recruiters
 - **Multi-language Support**: Conduct interviews in different languages
 - **Integration APIs**: Connect with existing HR and ATS systems
+- **Batch Processing**: Interview multiple candidates sequentially
+- **Advanced Analytics**: Performance trends and insights across candidates
 
 ## Troubleshooting
 
 ### Common Issues
 
-1. **Audio Issues**: Ensure your microphone is properly connected and permissions are granted
-2. **Database Errors**: Check that the `databases/` directory has write permissions
-3. **API Errors**: Verify your OpenAI API key is valid and has sufficient credits
-4. **PDF Reading**: Ensure the resume PDF contains extractable text (not scanned images)
+1. **Audio Issues**: 
+   - Ensure your microphone is properly connected and permissions are granted
+   - Check audio levels aren't too loud (clipping) or too quiet
+   - The system will prompt to re-record if audio quality is poor
+
+2. **Database Errors**: 
+   - Check that the `databases/` directory has write permissions
+   - The system will continue without database if ChromaDB fails
+
+3. **API Errors**: 
+   - Verify your OpenAI API key is valid and has sufficient credits
+   - Check your internet connection
+   - The system validates all API responses
+
+4. **PDF Reading**: 
+   - Ensure the resume PDF contains extractable text (not scanned images)
+   - Check that candidate name is clearly mentioned in the resume
+
+5. **Validation Errors**:
+   - Job descriptions must include sections for responsibilities, requirements, and skills
+   - Resumes must be at least 100 characters and have a valid candidate name
 
 ### Performance Tips
 
 - Keep interviews to 2-5 questions for optimal experience
 - Ensure good microphone quality for accurate transcription
 - Test with different voice modes to find the best fit for your use case
+- Monitor the `logs/` directory size and clean up old logs periodically
+- For long interviews, the system automatically manages memory
+
+### Debugging
+
+- Check `logs/aippro_YYYYMMDD.log` for detailed execution logs
+- Check `logs/errors.log` for error stack traces
+- Enable DEBUG level logging by modifying `logger_config.py`
+- Use `check_chromaDB.py` to verify database state
 
 ## License
 
@@ -291,3 +413,19 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - Microsoft for Edge TTS
 - The ChromaDB team for their vector database
 - All contributors to the open-source libraries used in this project
+
+## Contributing
+
+Contributions are welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Open a Pull Request
+
+## Support
+
+For issues and questions:
+- Check the troubleshooting section
+- Review logs in the `logs/` directory
+- Open an issue on GitHub with relevant log excerpts

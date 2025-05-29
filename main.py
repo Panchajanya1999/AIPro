@@ -11,10 +11,13 @@ import time
 from datetime import datetime
 import pdfplumber
 import re
-import system.unique_identifier
+import contextlib
+import tempfile
+import shutil
 from dotenv import load_dotenv
 from system.unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
 from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
+from utils.resource_manager import interview_resources, managed_temp_file, cleanup_audio_files
 
 # Configuration
 SAMPLE_RATE = 16000  # For audio recording (Whisper expects 16kHz)
@@ -119,7 +122,7 @@ def generate_interview_questions(jd, resume):
         
     return valid_questions + additional_questions[:remaining_questions]
 
-def record_audio():
+def record_audio(resource_manager=None):
     """Record audio from microphone until Enter is pressed."""
     print("Press Enter to start answering...")
     input()
@@ -133,8 +136,16 @@ def record_audio():
         input()
     
     audio = np.concatenate(recording, axis=0)
-    wavfile.write(TEMP_WAV, SAMPLE_RATE, audio)
-    return TEMP_WAV
+    
+    # Use managed temp file if no resource manager provided
+    if resource_manager:
+        wavfile.write(TEMP_WAV, SAMPLE_RATE, audio)
+        resource_manager.add_temp_file(TEMP_WAV)
+        return TEMP_WAV
+    else:
+        with managed_temp_file(suffix='.wav') as temp_wav:
+            wavfile.write(temp_wav, SAMPLE_RATE, audio)
+            return temp_wav
 
 def transcribe_audio(audio_path):
     """Transcribe audio using Whisper."""
@@ -247,213 +258,218 @@ def save_transcript(candidate_name, job_title, question_response_pairs, grades, 
     print(f"Transcript saved to {TRANSCRIPT_FILE}")
 
 def main():
-    try:
-        # Start database health check
+    # Clean up any old temporary files from previous runs
+    cleanup_audio_files(max_age_hours=1)
+    
+    with interview_resources() as resource_manager:
         try:
-            stats = get_chromadb_stats()
-            print(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
-        except Exception as e:
-            print(f"Database health check warning: {e}")
-        
-        # Read JD and resume
-        jd, job_title = read_file("resources/jd.txt")
-        resume, candidate_name = read_pdf("resources/resume.pdf")
-        
-        # Store job description in ChromaDB for future context
-        _, questions_collection, _ = setup_chromadb()
-        try:
-            # Create a unique ID for the job description
-            jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
-            questions_collection.upsert(
-                documents=[jd],
-                ids=[jd_id],
-                metadatas=[{"job_title": job_title, "type": "job_description"}]
-            )
-            print(f"Job description stored with ID: {jd_id}")
-        except Exception as e:
-            print(f"Failed to store job description: {e}")
-        
-        # Generate a unique ID for the candidate
-        candidate_id = generate_candidate_id()
-        print(f"Candidate ID: {candidate_id}")
-        
-        # Create candidate directory
-        candidate_dir = create_candidate_directory(candidate_id, candidate_name)
-        
-        # Generate interview questions
-        print(f"Generating {NUM_QUESTIONS} interview questions...")
-        questions = generate_interview_questions(jd, resume)
-        if len(questions) < NUM_QUESTIONS:
-            print(f"Warning: Only {len(questions)} questions generated instead of {NUM_QUESTIONS}.")
-        
-        # Initialize lists for transcript
-        question_response_pairs = []
-        grades = []
-        response_times = []
-        if MULTI:
-             # Optional: Add intimidating panel introduction after generating questions
-            print("\n=== Interview Panel Introduction ===")
-            multi_voice_tts.panel_introduction()
-            time.sleep(1)  # Dramatic pause
-        # Conduct interview
-        for i, question in enumerate(questions, 1):
-            print(f"\nQuestion {i}: {question}")
-            text_to_speech(question)
-            
-            # Record and transcribe initial response with timing
-            start_time = time.time()
-            audio_file = record_audio()
-            end_time = time.time()
-            response_time = round(end_time - start_time, 2)
-            response_times.append(response_time)
-            
-            candidate_response = transcribe_audio(audio_file)
-            print(f"Candidate Response: {candidate_response}")
-            print(f"Response time: {response_time} seconds")
-            
-            # Save the audio file to candidate directory
-            saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
-            
-            # Look for similar high-quality responses for this question
-            _, _, candidate_responses_collection = setup_chromadb()
+            # Start database health check
             try:
-                similar_responses, similar_metadata = find_similar_responses(
-                    candidate_responses_collection, 
-                    candidate_response, 
-                    min_grade=8, 
-                    n=2
-                )
-                if similar_responses and len(similar_responses) > 0:
-                    print(f"Found {len(similar_responses)} similar high-quality responses for reference")
+                stats = get_chromadb_stats()
+                print(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
             except Exception as e:
-                print(f"Error finding similar responses: {e}")
-                similar_responses = []
-                similar_metadata = []
+                print(f"Database health check warning: {e}")
             
-            # Generate and ask follow-up question
-            follow_up = generate_follow_up_response(question, candidate_response, jd, resume)
-            print(f"Follow-up Question: {follow_up}")
-            text_to_speech(follow_up)
+            # Read JD and resume
+            jd, job_title = read_file("resources/jd.txt")
+            resume, candidate_name = read_pdf("resources/resume.pdf")
             
-            # Record and transcribe follow-up response with timing
-            start_time_follow_up = time.time()
-            audio_file_follow_up = record_audio()
-            end_time_follow_up = time.time()
-            follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
-            
-            follow_up_response = transcribe_audio(audio_file_follow_up)
-            print(f"Follow-up Response: {follow_up_response}")
-            print(f"Follow-up response time: {follow_up_response_time} seconds")
-            
-            # Save the follow-up audio file
-            saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
-            
-            # Grade the response
-            grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
-            grades.append(grade)
-            
-            # Store initial response in ChromaDB
+            # Store job description in ChromaDB for future context
+            _, questions_collection, _ = setup_chromadb()
             try:
-                store_candidate_response(
-                    candidate_responses_collection, 
-                    question, 
-                    candidate_response, 
-                    grade, 
-                    candidate_id
+                # Create a unique ID for the job description
+                jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
+                questions_collection.upsert(
+                    documents=[jd],
+                    ids=[jd_id],
+                    metadatas=[{"job_title": job_title, "type": "job_description"}]
                 )
-                print(f"Stored response in database with grade: {grade}/10")
+                print(f"Job description stored with ID: {jd_id}")
             except Exception as e:
-                print(f"Failed to store response in database: {e}")
+                print(f"Failed to store job description: {e}")
             
-            # Store follow-up response in ChromaDB
-            try:
-                store_candidate_response(
-                    candidate_responses_collection, 
-                    follow_up,  # The follow-up question
-                    follow_up_response,  # The candidate's response to the follow-up
-                    grade,  # Using same grade for simplicity
-                    candidate_id
-                )
-                print(f"Stored follow-up response in database")
-            except Exception as e:
-                print(f"Failed to store follow-up response in database: {e}")
+            # Generate a unique ID for the candidate
+            candidate_id = generate_candidate_id()
+            print(f"Candidate ID: {candidate_id}")
             
-            # Store question, responses, and follow-up
-            question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
-        
-        # Calculate average grade
-        average_grade = calculate_average_grade(grades)
-        
-        # Calculate average response time
-        average_response_time = round(sum(response_times) / len(response_times), 2) if response_times else 0
-        print(f"Average response time: {average_response_time} seconds")
-        
-        # Generate candidate comment
-        candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
-        
-        # Add response time information to the session metadata
-        response_time_data = {
-            "response_times": response_times,
-            "average_response_time": average_response_time
-        }
-        
-        # Save transcript and metadata
-        saved_paths = save_interview_session(
-            candidate_id, 
-            candidate_name, 
-            job_title, 
-            question_response_pairs, 
-            grades, 
-            average_grade, 
-            candidate_comment,
-            extra_metadata=response_time_data  # You'll need to modify save_interview_session to accept this
-        )
-        
-        # Add interview questions to the standard question database
-        try:
-            added = add_standard_questions(
-                questions_collection, 
+            # Create candidate directory
+            candidate_dir = create_candidate_directory(candidate_id, candidate_name)
+            
+            # Generate interview questions
+            print(f"Generating {NUM_QUESTIONS} interview questions...")
+            questions = generate_interview_questions(jd, resume)
+            if len(questions) < NUM_QUESTIONS:
+                print(f"Warning: Only {len(questions)} questions generated instead of {NUM_QUESTIONS}.")
+            
+            # Initialize lists for transcript
+            question_response_pairs = []
+            grades = []
+            response_times = []
+            
+            if MULTI:
+                # Optional: Add intimidating panel introduction after generating questions
+                print("\n=== Interview Panel Introduction ===")
+                multi_voice_tts.panel_introduction()
+                time.sleep(1)  # Dramatic pause
+            
+            # Conduct interview
+            for i, question in enumerate(questions, 1):
+                print(f"\nQuestion {i}: {question}")
+                text_to_speech(question)
+                
+                # Record and transcribe initial response with timing
+                start_time = time.time()
+                audio_file = record_audio(resource_manager)
+                end_time = time.time()
+                response_time = round(end_time - start_time, 2)
+                response_times.append(response_time)
+                
+                candidate_response = transcribe_audio(audio_file)
+                print(f"Candidate Response: {candidate_response}")
+                print(f"Response time: {response_time} seconds")
+                
+                # Save the audio file to candidate directory
+                saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
+                
+                # Look for similar high-quality responses for this question
+                _, _, candidate_responses_collection = setup_chromadb()
+                try:
+                    similar_responses, similar_metadata = find_similar_responses(
+                        candidate_responses_collection, 
+                        candidate_response, 
+                        min_grade=8, 
+                        n=2
+                    )
+                    if similar_responses and len(similar_responses) > 0:
+                        print(f"Found {len(similar_responses)} similar high-quality responses for reference")
+                except Exception as e:
+                    print(f"Error finding similar responses: {e}")
+                    similar_responses = []
+                    similar_metadata = []
+                
+                # Generate and ask follow-up question
+                follow_up = generate_follow_up_response(question, candidate_response, jd, resume)
+                print(f"Follow-up Question: {follow_up}")
+                text_to_speech(follow_up)
+                
+                # Record and transcribe follow-up response with timing
+                start_time_follow_up = time.time()
+                audio_file_follow_up = record_audio(resource_manager)
+                end_time_follow_up = time.time()
+                follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
+                
+                follow_up_response = transcribe_audio(audio_file_follow_up)
+                print(f"Follow-up Response: {follow_up_response}")
+                print(f"Follow-up response time: {follow_up_response_time} seconds")
+                
+                # Save the follow-up audio file
+                saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
+                
+                # Grade the response
+                grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
+                grades.append(grade)
+                
+                # Store responses in ChromaDB
+                try:
+                    store_candidate_response(
+                        candidate_responses_collection, 
+                        question, 
+                        candidate_response, 
+                        grade, 
+                        candidate_id
+                    )
+                    print(f"Stored response in database with grade: {grade}/10")
+                    
+                    store_candidate_response(
+                        candidate_responses_collection, 
+                        follow_up,
+                        follow_up_response,
+                        grade,
+                        candidate_id
+                    )
+                    print(f"Stored follow-up response in database")
+                except Exception as e:
+                    print(f"Failed to store responses in database: {e}")
+                
+                # Store question, responses, and follow-up
+                question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
+            
+            # Calculate average grade
+            average_grade = calculate_average_grade(grades)
+            
+            # Calculate average response time
+            average_response_time = round(sum(response_times) / len(response_times), 2) if response_times else 0
+            print(f"Average response time: {average_response_time} seconds")
+            
+            # Generate candidate comment
+            candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
+            
+            # Add response time information to the session metadata
+            response_time_data = {
+                "response_times": response_times,
+                "average_response_time": average_response_time
+            }
+            
+            # Save transcript and metadata
+            saved_paths = save_interview_session(
+                candidate_id, 
+                candidate_name, 
                 job_title, 
-                [q[0] for q in question_response_pairs]
+                question_response_pairs, 
+                grades, 
+                average_grade, 
+                candidate_comment,
+                extra_metadata=response_time_data
             )
-            if added:
-                print(f"Added {len(question_response_pairs)} questions to the database for future use")
-        except Exception as e:
-            print(f"Failed to add questions to database: {e}")
-        
-        # Find similar candidates based on performance
-        try:
-            similar_candidates = find_similar_candidates(
-                candidate_responses_collection,
-                " ".join([pair[1] for pair in question_response_pairs]),  # Combining all responses
-                n=3
-            )
-            if similar_candidates and len(similar_candidates) > 0:
-                print(f"Found {len(similar_candidates)} candidates with similar response patterns")
-        except Exception as e:
-            print(f"Error finding similar candidates: {e}")
-            similar_candidates = []
-        
-        print(f"Interview data saved to: {saved_paths['candidate_dir']}")
-        
-        # Final message
-        final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
-        print(final_message)
-        if MULTI:
-            # Use strict voice for final evaluation
-            if average_grade < 7:
-                multi_voice_tts.speak_with_emotion(final_message, "serious")
+            
+            # Register the transcript file for cleanup if needed
+            if TRANSCRIPT_FILE and os.path.exists(TRANSCRIPT_FILE):
+                resource_manager.add_temp_file(TRANSCRIPT_FILE)
+            
+            # Add interview questions to the standard question database
+            try:
+                added = add_standard_questions(
+                    questions_collection, 
+                    job_title, 
+                    [q[0] for q in question_response_pairs]
+                )
+                if added:
+                    print(f"Added {len(question_response_pairs)} questions to the database for future use")
+            except Exception as e:
+                print(f"Failed to add questions to database: {e}")
+            
+            # Find similar candidates based on performance
+            try:
+                similar_candidates = find_similar_candidates(
+                    candidate_responses_collection,
+                    " ".join([pair[1] for pair in question_response_pairs]),
+                    n=3
+                )
+                if similar_candidates and len(similar_candidates) > 0:
+                    print(f"Found {len(similar_candidates)} candidates with similar response patterns")
+            except Exception as e:
+                print(f"Error finding similar candidates: {e}")
+                similar_candidates = []
+            
+            print(f"Interview data saved to: {saved_paths['candidate_dir']}")
+            
+            # Final message
+            final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
+            print(final_message)
+            if MULTI:
+                # Use strict voice for final evaluation
+                if average_grade < 7:
+                    multi_voice_tts.speak_with_emotion(final_message, "serious")
+                else:
+                    multi_voice_tts.speak_with_emotion(final_message, "neutral")
             else:
-                multi_voice_tts.speak_with_emotion(final_message, "neutral")
-        else:
-            text_to_speech(final_message)
-        
-    except Exception as e:
-        print(f"An error occurred: {e}")
-        import traceback
-        traceback.print_exc()
-    finally:
-        pygame.mixer.quit()
+                text_to_speech(final_message)
+            
+        except Exception as e:
+            print(f"An error occurred: {e}")
+            import traceback
+            traceback.print_exc()
+            raise  # Re-raise to ensure cleanup happens
 
 if __name__ == "__main__":
     main()

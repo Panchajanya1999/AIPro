@@ -40,6 +40,16 @@ from utils import (
     validate_openai_response
 )
 
+# import utility for noise suppression
+import utils.noise_suppressor
+from utils import (
+    suppress_stdout_stderr,
+    suppress_specific_warnings,
+    quiet_chromadb,
+    quiet_whisper,
+    quiet_edge_tts
+)
+
 # early setup logging
 logger = setup_logging(logging.INFO)
 
@@ -99,30 +109,31 @@ def read_file(file_path):
 def read_pdf(file_path):
     """Read content from a PDF file using pdfplumber and extract candidate name."""
     try:
-        with pdfplumber.open(file_path) as pdf:
-            text = ""
-            for page in pdf.pages:
-                text += page.extract_text() or ""
-            if not text.strip():
-                raise ValueError("No text could be extracted from the PDF.")
+        with suppress_specific_warnings():
+            with pdfplumber.open(file_path) as pdf:
+                text = ""
+                for page in pdf.pages:
+                    text += page.extract_text() or ""
+                if not text.strip():
+                    raise ValueError("No text could be extracted from the PDF.")
+                    
+                # Extract candidate name (existing code)
+                name_match = re.search(r"Name:\s*([^\n]+)", text, re.IGNORECASE)
+                if name_match:
+                    candidate_name = name_match.group(1).strip()
+                else:
+                    first_line = text.split("\n")[0].strip()
+                    candidate_name = first_line if first_line else "Unknown"
                 
-            # Extract candidate name (existing code)
-            name_match = re.search(r"Name:\s*([^\n]+)", text, re.IGNORECASE)
-            if name_match:
-                candidate_name = name_match.group(1).strip()
-            else:
-                first_line = text.split("\n")[0].strip()
-                candidate_name = first_line if first_line else "Unknown"
-            
-            # ADD VALIDATION
-            is_valid, error_msg = validate_resume(text.strip(), candidate_name)
-            if not is_valid:
-                raise ValidationError(f"Invalid resume: {error_msg}")
-            
-            # ADD SANITIZATION
-            candidate_name = sanitize_filename(candidate_name)
-            
-            return text.strip(), candidate_name
+                # ADD VALIDATION
+                is_valid, error_msg = validate_resume(text.strip(), candidate_name)
+                if not is_valid:
+                    raise ValidationError(f"Invalid resume: {error_msg}")
+                
+                # ADD SANITIZATION
+                candidate_name = sanitize_filename(candidate_name)
+                
+                return text.strip(), candidate_name
     except FileNotFoundError:
         logger.error(f"PDF file {file_path} not found")
         raise
@@ -138,7 +149,9 @@ def generate_interview_questions(jd, resume):
     
     logger.debug("Generating interview questions")
     # First check if we have relevant questions in the database
-    client, questions_collection, _ = setup_chromadb()
+    with quiet_chromadb():
+        # Use the setup_chromadb function to get the client and questions collection
+        client, questions_collection, _ = setup_chromadb()
     standard_questions = find_relevant_questions(questions_collection, jd, resume, n=config.num_questions)
     logger.debug(f"Found {len(standard_questions)} questions from database")
 
@@ -223,7 +236,8 @@ def record_audio(resource_manager=None):
 
 def transcribe_audio(audio_path):
     """Transcribe audio using Whisper."""
-    model = whisper.load_model(config.whisper_model)
+    with quiet_whisper():
+        model = whisper.load_model(config.whisper_model)
     result = model.transcribe(audio_path)
     transcribed_text = result["text"].strip()
     
@@ -358,18 +372,21 @@ def main():
     with interview_resources() as resource_manager:
         try:
             # Start database health check
-            try:
-                stats = get_chromadb_stats()
-                logger.info(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
-            except Exception as e:
-                logger.warning(f"Database health check warning: {e}")
+            with suppress_specific_warnings():
+                try:
+                    stats = get_chromadb_stats()
+                    logger.info(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
+                except Exception as e:
+                    logger.warning(f"Database health check warning: {e}")
             
             # Read JD and resume
             jd, job_title = read_file("resources/jd.txt")
             resume, candidate_name = read_pdf("resources/resume.pdf")
             
             # Store job description in ChromaDB for future context
-            _, questions_collection, _ = setup_chromadb()
+            with quiet_chromadb():
+                # Use the setup_chromadb function to get the client and questions collection
+                _, questions_collection, _ = setup_chromadb()
             try:
                 # Create a unique ID for the job description
                 jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
@@ -426,7 +443,9 @@ def main():
                 saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
                 
                 # Look for similar high-quality responses for this question
-                _, _, candidate_responses_collection = setup_chromadb()
+                with quiet_chromadb():
+                    # Use the setup_chromadb function to get the client and candidate responses collection  
+                    _, _, candidate_responses_collection = setup_chromadb()
                 try:
                     similar_responses, similar_metadata = find_similar_responses(
                         candidate_responses_collection, 

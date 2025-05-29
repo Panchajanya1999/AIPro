@@ -1,12 +1,78 @@
-# Create a new file: logger_config.py
+# utils/logger_config.py
 
 import logging
 import logging.handlers
 import os
 from datetime import datetime
+import warnings
+import urllib3
+import sys
 
-def setup_logging(log_level=logging.INFO):
+# Define what we want to see in console during interview
+ESSENTIAL_MESSAGES = [
+    "Question",
+    "Response", 
+    "Follow-up",
+    "Grade",
+    "Thank you",
+    "Interview Panel Introduction",
+    "score",
+    "Average",
+    "Found"
+]
+
+class InterviewFilter(logging.Filter):
+    """Filter to show only essential interview messages in console"""
+    def filter(self, record):
+        # Always show ERROR and CRITICAL messages
+        if record.levelno >= logging.ERROR:
+            # But suppress specific known errors that aren't critical
+            error_msg = str(record.getMessage()).lower()
+            if any(suppress in error_msg for suppress in [
+                'certificate_verify_failed',
+                'ssl',
+                'posthog',
+                'connection lost',
+                'future exception',
+                'connectionreseterror',
+                'sslwantreaderror',
+                'aiohttp'
+            ]):
+                return False
+        
+        # For INFO messages, only show essential ones
+        if record.levelno == logging.INFO:
+            message = record.getMessage()
+            # Check if message contains any essential keywords
+            return any(keyword in message for keyword in ESSENTIAL_MESSAGES)
+        
+        # Suppress WARNING and DEBUG in console
+        return False
+
+def suppress_warnings():
+    """Suppress various warnings from libraries"""
+    # Suppress all Python warnings
+    warnings.filterwarnings("ignore")
+    
+    # Suppress SSL warnings
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    
+    # Suppress specific warning categories
+    warnings.filterwarnings("ignore", category=RuntimeWarning)
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    warnings.filterwarnings("ignore", category=DeprecationWarning)
+    warnings.filterwarnings("ignore", category=UserWarning)
+    
+    # Environment variables to reduce noise
+    os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'  # Suppress TensorFlow logs
+    os.environ['PYTHONWARNINGS'] = 'ignore'  # Ignore all Python warnings
+    os.environ['TOKENIZERS_PARALLELISM'] = 'false'  # Suppress tokenizer warnings
+
+def setup_logging(log_level=logging.INFO, console_only_essential=True):
     """Configure logging for the entire application"""
+    
+    # Suppress warnings first
+    suppress_warnings()
     
     # Create logs directory if it doesn't exist
     if not os.path.exists("logs"):
@@ -17,16 +83,18 @@ def setup_logging(log_level=logging.INFO):
         '%(asctime)s - %(name)s - %(levelname)s - %(funcName)s:%(lineno)d - %(message)s'
     )
     simple_formatter = logging.Formatter(
-        '%(asctime)s - %(levelname)s - %(message)s'
+        '%(message)s'  # Just the message for console
     )
     
     # Create handlers
-    # Console handler with simple format
+    # Console handler with filter for essential messages only
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(simple_formatter)
+    if console_only_essential:
+        console_handler.addFilter(InterviewFilter())
     
-    # File handler with detailed format
+    # File handler with detailed format (keeps everything)
     file_handler = logging.handlers.RotatingFileHandler(
         f'logs/aippro_{datetime.now().strftime("%Y%m%d")}.log',
         maxBytes=10*1024*1024,  # 10MB
@@ -47,16 +115,85 @@ def setup_logging(log_level=logging.INFO):
     root_logger.addHandler(file_handler)
     root_logger.addHandler(error_handler)
     
-    # Configure specific loggers
-    # Reduce noise from third-party libraries
-    logging.getLogger('openai').setLevel(logging.WARNING)
-    logging.getLogger('whisper').setLevel(logging.WARNING)
-    logging.getLogger('edge_tts').setLevel(logging.WARNING)
-    logging.getLogger('chromadb').setLevel(logging.WARNING)
+    # Aggressively silence third-party loggers
+    noisy_loggers = [
+        'openai',
+        'whisper',
+        'edge_tts',
+        'chromadb',
+        'aiohttp',
+        'asyncio',
+        'urllib3',
+        'requests',
+        'httpx',
+        'httpcore',
+        'sentence_transformers',
+        'transformers',
+        'torch',
+        'tqdm',
+        'filelock',
+        'huggingface_hub',
+        'posthog',
+        'backoff',
+        'pdfplumber',
+        'pdfminer',
+        'PIL',
+        'matplotlib',
+        'absl',
+        'tensorflow',
+        'grpc',
+        'h5py',
+        'numba',
+        'werkzeug',
+        'azure',
+        'concurrent.futures',
+        'concurrent',
+        'multiprocessing',
+        'chardet'
+    ]
+    
+    for logger_name in noisy_loggers:
+        logger = logging.getLogger(logger_name)
+        logger.setLevel(logging.CRITICAL)  # Only show CRITICAL errors
+        logger.propagate = False  # Don't propagate to root logger
+    
+    # Special handling for specific problematic loggers
+    logging.getLogger('chromadb.telemetry.posthog').disabled = True
+    logging.getLogger('sentence_transformers.SentenceTransformer').setLevel(logging.CRITICAL)
+    
+    # Suppress stdout/stderr for certain operations
+    class SuppressOutput:
+        def __enter__(self):
+            self._original_stdout = sys.stdout
+            self._original_stderr = sys.stderr
+            sys.stdout = open(os.devnull, 'w')
+            sys.stderr = open(os.devnull, 'w')
+        
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            sys.stdout.close()
+            sys.stderr.close()
+            sys.stdout = self._original_stdout
+            sys.stderr = self._original_stderr
+    
+    root_logger.suppress_output = SuppressOutput
     
     return root_logger
 
-# Usage in main.py:
-# from logger_config import setup_logging
-# logger = setup_logging()
-# logger.info("Starting AIPPro interview system...")
+# Additional utility function to temporarily suppress all output
+def quiet_mode():
+    """Context manager to suppress all output temporarily"""
+    class QuietMode:
+        def __enter__(self):
+            self._original_stdout = sys.stdout
+            self._original_stderr = sys.stderr
+            self._null = open(os.devnull, 'w')
+            sys.stdout = self._null
+            sys.stderr = self._null
+            return self
+        
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            sys.stdout = self._original_stdout
+            sys.stderr = self._original_stderr
+            self._null.close()
+    
+    return QuietMode()

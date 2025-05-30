@@ -1,368 +1,151 @@
-import sounddevice as sd
-import numpy as np
-import whisper
-import scipy.io.wavfile as wavfile
+# main.py - Simplified version using modular components
+
 import os
-import openai
-from voice.edgeTTS import EdgeTTSVoice
-from voice.multiedgeTTS import MultiVoiceEdgeTTS
-import pygame
-import time
-from datetime import datetime
-import pdfplumber
-import re
 import sys
+import pygame
+import openai
+import whisper
+import logging
 from dotenv import load_dotenv
 
-# import the config module from config/
+# Configuration
 from config import config
 
-# import the unique identifier and file management functions
-from system.unique_identifier import generate_candidate_id, create_candidate_directory, save_interview_data, save_interview_session
+# System components
+from system.interview_session import InterviewSession
 
-# import ChromaDB functions for question and response management
-from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
-
-#-------------------------------------------------------#
-
-# import utility functions for managing resources and temporary files
-from utils.resource_manager import interview_resources, managed_temp_file, cleanup_audio_files
-
-# import utility for logging
-from utils import setup_logging
-import logging
-
-# import utility for validation
-from utils import (
-    ValidationError, 
-    sanitize_filename, 
-    validate_job_description, 
-    validate_resume, 
-    validate_audio_quality,
-    validate_openai_response
-)
-
-# import utility for noise suppression
-import utils.noise_suppressor
-from utils import (
-    suppress_stdout_stderr,
-    suppress_specific_warnings,
-    quiet_chromadb,
-    quiet_whisper,
-    quiet_edge_tts
-)
-
-# import utitlity for memeory manangement
+# Utilities
+from utils import setup_logging, cleanup_audio_files, quiet_whisper
+from utils.resource_manager import interview_resources
 from utils.memory_utils import MemoryManager
 
-#----------------------------------------------------#
-
-# Import the function to read files and PDFs
-from system.file_handlers import FileHandler
-
-# import the  class of interview engine
-from system.interview_engine import InterviewEngine
-
-# import audio handler
-from system.audio_handler import AudioHandler
-
-# import tts functions
-from system.tts_handler import TTSHandler
-
-#----------------------------------------------------#
-
-# early setup logging
+# Setup logging
 logger = setup_logging(logging.INFO)
 
-# initialize the file handler
-file_handler = FileHandler(logger)
+# Load environment variables
+load_dotenv()
 
-# Initialize Whisper model once
-with quiet_whisper():
-    whisper_model = whisper.load_model(config.whisper_model)
-
-# Create audio handler
-audio_handler = AudioHandler(config, whisper_model, logger)
-
-# Create TTS handler
-tts_handler = TTSHandler(config, logger)
-
-#----------------------------------------------------#
-
-# Validate configuration on startup
-if not config.validate():
-    raise ValueError("Invalid configuration. Please check the settings.")
-
-
-if not config.multi_voice_enabled:
-    # Create and configure the TTS instance
-    edge_tts_voice = EdgeTTSVoice(
-        voice=config.default_voice,
-        rate=config.voice_rate,
-        volume=config.voice_volume
-    )
-else:
-    # Create multi-voice instance
-    multi_voice_tts = MultiVoiceEdgeTTS()
-    # Set interview mode from config
-    multi_voice_tts.set_interview_mode(config.interview_mode)
-
-# Initialize OpenAI client
-load_dotenv()  # Load environment variables from .env file
-openai.api_key = os.getenv("OPENAI_API_KEY")
-if not openai.api_key:
-    raise ValueError("Please set the OPENAI_API_KEY environment variable.")
-
-# Initialize InterviewEngine
-interview_engine = InterviewEngine(openai, config, logger)
-
-# Initialize pygame for audio playback
-pygame.mixer.init()
+def initialize_system():
+    """Initialize system components."""
+    # Validate configuration
+    if not config.validate():
+        raise ValueError("Invalid configuration. Please check the settings.")
+    
+    # Initialize OpenAI
+    openai.api_key = os.getenv("OPENAI_API_KEY")
+    if not openai.api_key:
+        raise ValueError("Please set the OPENAI_API_KEY environment variable.")
+    
+    # Initialize Whisper
+    logger.info("Loading Whisper model...")
+    with quiet_whisper():
+        whisper_model = whisper.load_model(config.whisper_model)
+    
+    # Initialize pygame
+    pygame.mixer.init()
+    
+    return openai, whisper_model
 
 def main():
-    # Clean up any old temporary files from previous runs
+    """Main interview execution function."""
+    # Clean up old files
     cleanup_audio_files(max_age_hours=1)
     
-    # call memory management context manager to handle temporary files
-    memory_manager = MemoryManager(threshold_mb=500)
+    # Initialize components
+    openai_client, whisper_model = initialize_system()
     
+    # Create memory manager
+    memory_manager = MemoryManager(threshold_mb=500)
+
+    # Run interview with resource management
     with interview_resources() as resource_manager:
         try:
-            # Start database health check
-            with suppress_specific_warnings():
-                try:
-                    stats = get_chromadb_stats()
-                    logger.info(f"Database status: {stats['standard_questions_count']} standard questions and {stats['candidate_responses_count']} candidate responses stored")
-                except Exception as e:
-                    logger.warning(f"Database health check warning: {e}")
+            # Create interview session
+            session = InterviewSession(
+                config=config,
+                openai_client=openai_client,
+                whisper_model=whisper_model,
+                logger=logger
+            )
             
-            # Read JD and resume
-            jd, job_title = file_handler.read_job_description("resources/jd.txt")
-            resume, candidate_name = file_handler.read_resume("resources/resume.pdf")
+            # Check system health
+            health_status = session.check_system_health()
+            if not health_status["overall"]:
+                logger.warning("System health check failed, but continuing...")
             
-            # Store job description in ChromaDB for future context
-            with quiet_chromadb():
-                # Use the setup_chromadb function to get the client and questions collection
-                _, questions_collection, _ = setup_chromadb()
-            try:
-                # Create a unique ID for the job description
-                jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
-                questions_collection.upsert(
-                    documents=[jd],
-                    ids=[jd_id],
-                    metadatas=[{"job_title": job_title, "type": "job_description"}]
-                )
-                logger.info(f"Job description stored with ID: {jd_id}")
-            except Exception as e:
-                logger.error(f"Failed to store job description: {e}")
+            # Load documents
+            if not session.load_documents("resources/jd.txt", "resources/resume.pdf"):
+                logger.error("Failed to load documents")
+                return 1
             
-            # Generate a unique ID for the candidate
-            candidate_id = generate_candidate_id()
-            logger.info(f"Candidate ID: {candidate_id}")
-            
-            # Create candidate directory
-            candidate_dir = create_candidate_directory(candidate_id, candidate_name)
-            
-            # Generate interview questions
-            logger.info(f"Generating {config.num_questions} interview questions...")
-            questions = interview_engine.generate_interview_questions(jd, resume)
-            if len(questions) < config.num_questions:
-                logger.warning(f"Warning: Only {len(questions)} questions generated instead of {config.num_questions}.")
-            
-            # Initialize lists for transcript
-            question_response_pairs = []
-            grades = []
-            response_times = []
-            
-            if config.multi_voice_enabled:
-                # Optional: Add intimidating panel introduction after generating questions
-                tts_handler.panel_introduction()
-                time.sleep(1)  # Dramatic pause
+            # Prepare interview
+            if not session.prepare_interview():
+                logger.error("Failed to prepare interview")
+                return 1
             
             # Conduct interview
-            for i, question in enumerate(questions, 1):
-                logger.info(f"\nQuestion {i}: {question}")
-                tts_handler.speak_question(i, question)
-                
-                # Record and transcribe initial response with timing
-                start_time = time.time()
-                audio_file = audio_handler.record_audio(resource_manager)
-                end_time = time.time()
-                response_time = round(end_time - start_time, 2)
-                response_times.append(response_time)
-                
-                candidate_response = audio_handler.transcribe_audio(audio_file)
-                logger.info(f"Candidate Response: {candidate_response}")
-                logger.debug(f"Response time: {response_time} seconds")
-                
-                # Save the audio file to candidate directory
-                saved_audio = save_interview_data(candidate_dir, 'audio', audio_file)
-                
-                # Look for similar high-quality responses for this question
-                with quiet_chromadb():
-                    # Use the setup_chromadb function to get the client and candidate responses collection  
-                    _, _, candidate_responses_collection = setup_chromadb()
-                try:
-                    similar_responses, similar_metadata = find_similar_responses(
-                        candidate_responses_collection, 
-                        candidate_response, 
-                        min_grade=8, 
-                        n=2
-                    )
-                    if similar_responses and len(similar_responses) > 0:
-                        logger.info(f"Found {len(similar_responses)} similar high-quality responses for reference")
-                except Exception as e:
-                    logger.error(f"Error finding similar responses: {e}")
-                    similar_responses = []
-                    similar_metadata = []
-                
-                # Generate and ask follow-up question
-                follow_up = interview_engine.generate_follow_up(question, candidate_response, jd, resume)
-                print(f"Follow-up Question: {follow_up}")
-                tts_handler.text_to_speech(follow_up)
-                
-                # Record and transcribe follow-up response with timing
-                start_time_follow_up = time.time()
-                audio_file_follow_up = audio_handler.record_audio(resource_manager)
-                end_time_follow_up = time.time()
-                follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
-                
-                follow_up_response = audio_handler.transcribe_audio(audio_file_follow_up)
-                logger.info(f"Follow-up Response: {follow_up_response}")
-                logger.debug(f"Follow-up response time: {follow_up_response_time} seconds")
-                
-                # Save the follow-up audio file
-                saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
-                
-                # Grade the response
-                grade = interview_engine.grade_response(question, candidate_response, follow_up_response, jd, resume)
-                grades.append(grade)
-                
-                # Store responses in ChromaDB
-                try:
-                    store_candidate_response(
-                        candidate_responses_collection, 
-                        question, 
-                        candidate_response, 
-                        grade, 
-                        candidate_id
-                    )
-                    logger.info(f"Stored response in database with grade: {grade}/10")
-                    
-                    store_candidate_response(
-                        candidate_responses_collection, 
-                        follow_up,
-                        follow_up_response,
-                        grade,
-                        candidate_id
-                    )
-                    logger.info(f"Stored follow-up response in database")
-                except Exception as e:
-                    logger.warning(f"Failed to store responses in database: {e}")
-                
-                # Store question, responses, and follow-up
-                question_response_pairs.append((question, candidate_response, follow_up, follow_up_response))
-                
-                # ============= ADD MEMORY CHECK HERE =============
-                # Check memory every 3 questions (for longer interviews)
-                # Since you're using 1-based indexing (i starts at 1), check when i is divisible by 3
-                if i % 3 == 0 and memory_manager.check_memory():
-                    logger.info("High memory usage detected, performing cleanup...")
-                    memory_manager.cleanup()
-                # =================================================
+            logger.info("Starting interview...")
+            if not session.conduct_interview(resource_manager, memory_manager):
+                logger.error("Interview was interrupted or failed")
+                return 1
             
-            # Calculate average grade
-            average_grade = interview_engine.calculate_average_grade(grades)
+            # Finalize and get results
+            logger.info("Finalizing interview...")
+            results = session.finalize_interview()
             
-            # Calculate average response time
-            average_response_time = round(sum(response_times) / len(response_times), 2) if response_times else 0
-            print(f"Average response time: {average_response_time} seconds")
-            
-            # Generate candidate comment
-            candidate_comment = interview_engine.generate_overall_comment(question_response_pairs, grades, jd, resume)
-            
-            # Add response time information to the session metadata
-            response_time_data = {
-                "response_times": response_times,
-                "average_response_time": average_response_time
-            }
-            
-            # Save transcript and metadata
-            saved_paths = save_interview_session(
-                candidate_id, 
-                candidate_name, 
-                job_title, 
-                question_response_pairs, 
-                grades, 
-                average_grade, 
-                candidate_comment,
-                extra_metadata=response_time_data
-            )
-            
-            # Register the transcript file for cleanup if needed
-            if config.transcript_file and os.path.exists(config.transcript_file):
-                resource_manager.add_temp_file(config.transcript_file)
-            
-            # Add interview questions to the standard question database
-            try:
-                added = add_standard_questions(
-                    questions_collection, 
-                    job_title, 
-                    [q[0] for q in question_response_pairs]
-                )
-                if added:
-                    print(f"Added {len(question_response_pairs)} questions to the database for future use")
-            except Exception as e:
-                print(f"Failed to add questions to database: {e}")
-            
-            # Find similar candidates based on performance
-            try:
-                similar_candidates = find_similar_candidates(
-                    candidate_responses_collection,
-                    " ".join([pair[1] for pair in question_response_pairs]),
-                    n=3
-                )
-                if similar_candidates and len(similar_candidates) > 0:
-                    print(f"Found {len(similar_candidates)} candidates with similar response patterns")
-            except Exception as e:
-                print(f"Error finding similar candidates: {e}")
-                similar_candidates = []
-            
-            print(f"Interview data saved to: {saved_paths['candidate_dir']}")
-            
-            # Final message
-            final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
-            print(final_message)
-            tts_handler.speak_with_emotion(
-                final_message, 
-                "serious" if average_grade < 7 else "neutral"
-            )
-            
+            if results["success"]:
+                # Display results
+                print("\n" + "="*50)
+                print("INTERVIEW COMPLETED SUCCESSFULLY")
+                print("="*50)
+                print(f"Candidate: {results['candidate_name']}")
+                print(f"Average Grade: {results['average_grade']}/10")
+                print(f"Average Response Time: {results['average_response_time']} seconds")
+                print(f"Session Duration: {results['session_duration']} seconds")
+                print(f"Data saved to: {results['saved_paths']['candidate_dir']}")
+                
+                if results['similar_candidates']:
+                    print(f"Similar candidates found: {len(results['similar_candidates'])}")
+                
+                print("="*50)
+                return 0
+            else:
+                logger.error(f"Interview finalization failed: {results.get('error')}")
+                return 1
+                
+        except KeyboardInterrupt:
+            logger.info("Interview interrupted by user")
+            return 130  # Standard Unix exit code for SIGINT
         except Exception as e:
-            logger.error(f"An error occurred: {e}")
-            import traceback
-            traceback.print_exc()
-            raise  # Re-raise to ensure cleanup happens
+            logger.error(f"Unexpected error: {e}", exc_info=True)
+            return 1
+        finally:
+            # Cleanup
+            if 'session' in locals():
+                session.cleanup()
 
 if __name__ == "__main__":
+    exit_code = 0
     try:
+        logger.info("="*50)
         logger.info("Starting AIPPro Interview System")
         logger.info(f"Configuration: {config.num_questions} questions, "
                    f"{'multi-voice' if config.multi_voice_enabled else 'single-voice'} mode")
-        main()
-        logger.info("Interview completed successfully")
-    except KeyboardInterrupt:
-        logger.info("Interview interrupted by user")
+        logger.info("="*50)
+        
+        exit_code = main()
+        
+        if exit_code == 0:
+            logger.info("Interview completed successfully")
+        else:
+            logger.warning(f"Interview ended with code: {exit_code}")
+            
     except Exception as e:
-        logger.error(f"Interview failed: {e}", exc_info=True)
-        sys.exit(1)
+        logger.error(f"Fatal error: {e}", exc_info=True)
+        exit_code = 1
     finally:
-        # Cleanup temporary audio files
+        # Final cleanup
         cleanup_audio_files(max_age_hours=1)
-        logger.info("Temporary audio files cleaned up")
         pygame.mixer.quit()
-        logger.info("Pygame mixer quit")
         logger.info("AIPPro Interview System shutdown complete")
-        sys.exit(0)
-# Ensure cleanup on exit
-
+        sys.exit(exit_code)

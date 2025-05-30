@@ -1,0 +1,470 @@
+# system/interview_session.py
+
+import os
+import time
+import logging
+from datetime import datetime
+from typing import List, Tuple, Dict, Optional, Any
+
+from system.file_handlers import FileHandler
+from system.interview_engine import InterviewEngine
+from system.audio_handler import AudioHandler
+from system.tts_handler import TTSHandler
+from system.unique_identifier import (
+    generate_candidate_id,
+    create_candidate_directory,
+    save_interview_data,
+    save_interview_session
+)
+from system.chromaDB import (
+    get_chromadb_stats,
+    store_candidate_response,
+    find_similar_responses,
+    find_similar_candidates
+)
+from utils import (
+    suppress_specific_warnings,
+    quiet_chromadb,
+    ValidationError
+)
+from utils.resource_manager import ResourceManager
+from utils.memory_utils import MemoryManager
+
+
+class InterviewSession:
+    """Orchestrates a complete interview session from start to finish."""
+    
+    def __init__(self, config, openai_client, whisper_model, logger: Optional[logging.Logger] = None):
+        """
+        Initialize InterviewSession with all necessary components.
+        
+        Args:
+            config: Application configuration
+            openai_client: OpenAI client instance
+            whisper_model: Pre-loaded Whisper model
+            logger: Logger instance
+        """
+        self.config = config
+        self.logger = logger or logging.getLogger(__name__)
+        
+        # Session state
+        self.candidate_id = None
+        self.candidate_name = None
+        self.candidate_dir = None
+        self.job_title = None
+        self.jd = None
+        self.resume = None
+        self.questions = []
+        self.question_response_pairs = []
+        self.grades = []
+        self.response_times = []
+        self.session_start_time = None
+        self.session_end_time = None
+        
+        # Initialize handlers
+        self.file_handler = FileHandler(logger)
+        self.interview_engine = InterviewEngine(openai_client, config, logger)
+        self.audio_handler = AudioHandler(config, whisper_model, logger)
+        self.tts_handler = TTSHandler(config, logger)
+        
+        self.logger.info("InterviewSession initialized")
+    
+    def check_system_health(self) -> Dict[str, Any]:
+        """
+        Perform system health checks before starting interview.
+        
+        Returns:
+            Dictionary with health check results
+        """
+        health_status = {
+            "database": False,
+            "audio": False,
+            "tts": False,
+            "overall": False
+        }
+        
+        # Check database
+        try:
+            with suppress_specific_warnings():
+                stats = get_chromadb_stats()
+                self.logger.info(
+                    f"Database status: {stats['standard_questions_count']} standard questions "
+                    f"and {stats['candidate_responses_count']} candidate responses stored"
+                )
+                health_status["database"] = True
+        except Exception as e:
+            self.logger.warning(f"Database health check warning: {e}")
+        
+        # Check audio
+        try:
+            audio_devices = self.audio_handler.get_audio_devices()
+            if audio_devices:
+                health_status["audio"] = True
+                self.logger.info(f"Found {len(audio_devices)} audio input devices")
+        except Exception as e:
+            self.logger.warning(f"Audio health check warning: {e}")
+        
+        # Check TTS
+        try:
+            tts_stats = self.tts_handler.get_statistics()
+            health_status["tts"] = True
+            self.logger.info(f"TTS mode: {tts_stats['mode']}")
+        except Exception as e:
+            self.logger.warning(f"TTS health check warning: {e}")
+        
+        # Overall health
+        health_status["overall"] = all([
+            health_status["database"],
+            health_status["audio"],
+            health_status["tts"]
+        ])
+        
+        return health_status
+    
+    def load_documents(self, jd_path: str, resume_path: str) -> bool:
+        """
+        Load job description and resume.
+        
+        Args:
+            jd_path: Path to job description file
+            resume_path: Path to resume file
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            # Load JD
+            self.jd, self.job_title = self.file_handler.read_job_description(jd_path)
+            self.logger.info(f"Loaded job description for: {self.job_title}")
+            
+            # Load resume
+            self.resume, self.candidate_name = self.file_handler.read_resume(resume_path)
+            self.logger.info(f"Loaded resume for: {self.candidate_name}")
+            
+            # Store JD in database for context
+            self.interview_engine.store_job_description(self.job_title, self.jd)
+            
+            return True
+            
+        except ValidationError as e:
+            self.logger.error(f"Document validation failed: {e}")
+            return False
+        except Exception as e:
+            self.logger.error(f"Error loading documents: {e}")
+            return False
+    
+    def prepare_interview(self) -> bool:
+        """
+        Prepare for the interview by generating questions and setting up directories.
+        
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            # Generate candidate ID
+            self.candidate_id = generate_candidate_id()
+            self.logger.info(f"Generated candidate ID: {self.candidate_id}")
+            
+            # Create candidate directory
+            self.candidate_dir = create_candidate_directory(self.candidate_id, self.candidate_name)
+            self.logger.info(f"Created candidate directory: {self.candidate_dir}")
+            
+            # Generate questions
+            self.logger.info(f"Generating {self.config.num_questions} interview questions...")
+            self.questions = self.interview_engine.generate_interview_questions(self.jd, self.resume)
+            
+            if len(self.questions) < self.config.num_questions:
+                self.logger.warning(
+                    f"Only {len(self.questions)} questions generated "
+                    f"instead of {self.config.num_questions}"
+                )
+            
+            return len(self.questions) > 0
+            
+        except Exception as e:
+            self.logger.error(f"Error preparing interview: {e}")
+            return False
+    
+    def conduct_interview(self, resource_manager: ResourceManager, 
+                         memory_manager: MemoryManager) -> bool:
+        """
+        Conduct the main interview process.
+        
+        Args:
+            resource_manager: Resource manager for temp files
+            memory_manager: Memory manager for resource monitoring
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            self.session_start_time = datetime.now()
+            
+            # Panel introduction
+            if self.config.multi_voice_enabled:
+                print("\n=== Interview Panel Introduction ===")
+                self.tts_handler.panel_introduction()
+                time.sleep(1)
+            
+            # Ask each question
+            for i, question in enumerate(self.questions, 1):
+                success = self._conduct_question_round(
+                    i, question, resource_manager, memory_manager
+                )
+                if not success:
+                    self.logger.error(f"Failed to complete question {i}")
+                
+                # Memory check
+                if i % 3 == 0 and memory_manager.check_memory():
+                    self.logger.info("High memory usage detected, performing cleanup...")
+                    memory_manager.cleanup()
+            
+            self.session_end_time = datetime.now()
+            return True
+            
+        except KeyboardInterrupt:
+            self.logger.info("Interview interrupted by user")
+            return False
+        except Exception as e:
+            self.logger.error(f"Error during interview: {e}")
+            return False
+    
+    def _conduct_question_round(self, question_num: int, question: str,
+                               resource_manager: ResourceManager,
+                               memory_manager: MemoryManager) -> bool:
+        """
+        Conduct a single question round including follow-up.
+        
+        Args:
+            question_num: Question number
+            question: Question text
+            resource_manager: Resource manager
+            memory_manager: Memory manager
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            # Ask main question
+            self.logger.info(f"\nQuestion {question_num}: {question}")
+            self.tts_handler.speak_question(question_num, question)
+            
+            # Record and transcribe response
+            start_time = time.time()
+            audio_file = self.audio_handler.record_audio(resource_manager)
+            response_time = time.time() - start_time
+            self.response_times.append(round(response_time, 2))
+            
+            candidate_response = self.audio_handler.transcribe_audio(audio_file)
+            self.logger.info(f"Candidate Response: {candidate_response}")
+            
+            # Save audio
+            save_interview_data(self.candidate_dir, 'audio', audio_file)
+            
+            # Find similar responses
+            similar_responses = self._find_similar_responses(candidate_response)
+            
+            # Generate and ask follow-up
+            follow_up = self.interview_engine.generate_follow_up(
+                question, candidate_response, self.jd, self.resume
+            )
+            print(f"Follow-up Question: {follow_up}")
+            self.tts_handler.speak_follow_up(follow_up)
+            
+            # Record follow-up response
+            follow_up_audio = self.audio_handler.record_audio(resource_manager)
+            follow_up_response = self.audio_handler.transcribe_audio(follow_up_audio)
+            self.logger.info(f"Follow-up Response: {follow_up_response}")
+            
+            # Save follow-up audio
+            save_interview_data(self.candidate_dir, 'audio', follow_up_audio)
+            
+            # Grade responses
+            grade = self.interview_engine.grade_response(
+                question, candidate_response, follow_up_response, 
+                self.jd, self.resume
+            )
+            self.grades.append(grade)
+            
+            # Announce grade
+            self.tts_handler.announce_grade(grade)
+            
+            # Store in database
+            self._store_responses_in_db(
+                question, candidate_response, follow_up, 
+                follow_up_response, grade
+            )
+            
+            # Save to transcript
+            self.question_response_pairs.append(
+                (question, candidate_response, follow_up, follow_up_response)
+            )
+            
+            return True
+            
+        except Exception as e:
+            self.logger.error(f"Error in question round: {e}")
+            return False
+    
+    def _find_similar_responses(self, response: str) -> List[str]:
+        """Find similar high-quality responses from database."""
+        try:
+            with quiet_chromadb():
+                responses, metadata = self.interview_engine.find_similar_high_quality_responses(
+                    response, min_grade=8, n=2
+                )
+            
+            if responses:
+                self.logger.info(f"Found {len(responses)} similar high-quality responses")
+            return responses
+            
+        except Exception as e:
+            self.logger.error(f"Error finding similar responses: {e}")
+            return []
+    
+    def _store_responses_in_db(self, question: str, response: str, 
+                              follow_up: str, follow_up_response: str, 
+                              grade: int):
+        """Store responses in database."""
+        try:
+            # Store main response
+            self.interview_engine.store_candidate_response_in_db(
+                question, response, grade, self.candidate_id
+            )
+            self.logger.info(f"Stored response with grade: {grade}/10")
+            
+            # Store follow-up response
+            self.interview_engine.store_candidate_response_in_db(
+                follow_up, follow_up_response, grade, self.candidate_id
+            )
+            self.logger.info("Stored follow-up response")
+            
+        except Exception as e:
+            self.logger.warning(f"Failed to store responses: {e}")
+    
+    def finalize_interview(self) -> Dict[str, Any]:
+        """
+        Finalize the interview with grading and saving.
+        
+        Returns:
+            Dictionary with final results
+        """
+        try:
+            # Calculate results
+            average_grade = self.interview_engine.calculate_average_grade(self.grades)
+            average_response_time = (
+                sum(self.response_times) / len(self.response_times) 
+                if self.response_times else 0
+            )
+            
+            # Generate overall comment
+            candidate_comment = self.interview_engine.generate_overall_comment(
+                self.question_response_pairs, self.grades, self.jd, self.resume
+            )
+            
+            # Save session data
+            response_time_data = {
+                "response_times": self.response_times,
+                "average_response_time": round(average_response_time, 2)
+            }
+            
+            saved_paths = save_interview_session(
+                self.candidate_id,
+                self.candidate_name,
+                self.job_title,
+                self.question_response_pairs,
+                self.grades,
+                average_grade,
+                candidate_comment,
+                extra_metadata=response_time_data
+            )
+            
+            # Store questions for future use
+            self.interview_engine.store_questions_in_db(
+                self.job_title,
+                [q[0] for q in self.question_response_pairs]
+            )
+            
+            # Find similar candidates
+            similar_candidates = self._find_similar_candidates()
+            
+            # Deliver final message
+            final_message = (
+                f"Thank you {self.candidate_name} for participating in the interview. "
+                f"Your overall score is {average_grade} out of 10. {candidate_comment}"
+            )
+            
+            print(f"\n{final_message}")
+            self.tts_handler.speak_with_emotion(
+                final_message,
+                "serious" if average_grade < 7 else "neutral"
+            )
+            
+            # Calculate session duration
+            if self.session_start_time and self.session_end_time:
+                duration = (self.session_end_time - self.session_start_time).total_seconds()
+            else:
+                duration = 0
+            
+            return {
+                "success": True,
+                "candidate_id": self.candidate_id,
+                "candidate_name": self.candidate_name,
+                "average_grade": average_grade,
+                "average_response_time": round(average_response_time, 2),
+                "session_duration": round(duration, 2),
+                "saved_paths": saved_paths,
+                "similar_candidates": similar_candidates,
+                "total_questions": len(self.questions)
+            }
+            
+        except Exception as e:
+            self.logger.error(f"Error finalizing interview: {e}")
+            return {"success": False, "error": str(e)}
+    
+    def _find_similar_candidates(self) -> List[str]:
+        """Find candidates with similar response patterns."""
+        try:
+            combined_responses = " ".join([
+                pair[1] for pair in self.question_response_pairs
+            ])
+            
+            candidates = self.interview_engine.find_similar_candidates_in_db(
+                combined_responses, n=3
+            )
+            
+            if candidates:
+                print(f"Found {len(candidates)} candidates with similar response patterns")
+            
+            return candidates
+            
+        except Exception as e:
+            self.logger.error(f"Error finding similar candidates: {e}")
+            return []
+    
+    def get_session_summary(self) -> Dict[str, Any]:
+        """
+        Get summary of current session state.
+        
+        Returns:
+            Dictionary with session summary
+        """
+        return {
+            "candidate_id": self.candidate_id,
+            "candidate_name": self.candidate_name,
+            "job_title": self.job_title,
+            "questions_asked": len(self.question_response_pairs),
+            "total_questions": len(self.questions),
+            "current_average_grade": (
+                self.interview_engine.calculate_average_grade(self.grades) 
+                if self.grades else 0
+            ),
+            "session_active": self.session_start_time is not None,
+            "tts_mode": self.tts_handler.get_statistics()["mode"]
+        }
+    
+    def cleanup(self):
+        """Clean up session resources."""
+        self.audio_handler.cleanup()
+        self.tts_handler.cleanup()
+        self.logger.info("InterviewSession cleanup completed")

@@ -66,6 +66,9 @@ from system.interview_engine import InterviewEngine
 # import audio handler
 from system.audio_handler import AudioHandler
 
+# import tts functions
+from system.tts_handler import TTSHandler
+
 #----------------------------------------------------#
 
 # early setup logging
@@ -80,6 +83,9 @@ with quiet_whisper():
 
 # Create audio handler
 audio_handler = AudioHandler(config, whisper_model, logger)
+
+# Create TTS handler
+tts_handler = TTSHandler(config, logger)
 
 #----------------------------------------------------#
 
@@ -112,16 +118,6 @@ interview_engine = InterviewEngine(openai, config, logger)
 
 # Initialize pygame for audio playback
 pygame.mixer.init()
-
-def text_to_speech(text):
-    if config.multi_voice_enabled:
-        """Convert text to speech using multi-voice panel."""
-        logger.debug(f"Speaking with multi-voice TTS: {text}")
-        multi_voice_tts.speak(text)
-    else:
-        """Convert text to speech using EdgeTTS."""
-        logger.debug(f"Speaking with EdgeTTS: {text}")
-        edge_tts_voice.speak(text)
 
 def main():
     # Clean up any old temporary files from previous runs
@@ -180,14 +176,13 @@ def main():
             
             if config.multi_voice_enabled:
                 # Optional: Add intimidating panel introduction after generating questions
-                print("\n=== Interview Panel Introduction ===")
-                multi_voice_tts.panel_introduction()
+                tts_handler.panel_introduction()
                 time.sleep(1)  # Dramatic pause
             
             # Conduct interview
             for i, question in enumerate(questions, 1):
                 logger.info(f"\nQuestion {i}: {question}")
-                text_to_speech(question)
+                tts_handler.speak_question(i, question)
                 
                 # Record and transcribe initial response with timing
                 start_time = time.time()
@@ -224,7 +219,7 @@ def main():
                 # Generate and ask follow-up question
                 follow_up = interview_engine.generate_follow_up(question, candidate_response, jd, resume)
                 print(f"Follow-up Question: {follow_up}")
-                text_to_speech(follow_up)
+                tts_handler.text_to_speech(follow_up)
                 
                 # Record and transcribe follow-up response with timing
                 start_time_follow_up = time.time()
@@ -338,14 +333,10 @@ def main():
             # Final message
             final_message = f"Thank you {candidate_name} for participating in the interview. Your overall score is {average_grade} out of 10. {candidate_comment}"
             print(final_message)
-            if config.multi_voice_enabled:
-                # Use strict voice for final evaluation
-                if average_grade < 7:
-                    multi_voice_tts.speak_with_emotion(final_message, "serious")
-                else:
-                    multi_voice_tts.speak_with_emotion(final_message, "neutral")
-            else:
-                text_to_speech(final_message)
+            tts_handler.speak_with_emotion(
+                final_message, 
+                "serious" if average_grade < 7 else "neutral"
+            )
             
         except Exception as e:
             logger.error(f"An error occurred: {e}")

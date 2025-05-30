@@ -60,6 +60,9 @@ from utils.memory_utils import MemoryManager
 # Import the function to read files and PDFs
 from system.file_handlers import FileHandler
 
+# import the  class of interview engine
+from system.interview_engine import InterviewEngine
+
 #----------------------------------------------------#
 
 # early setup logging
@@ -94,63 +97,12 @@ openai.api_key = os.getenv("OPENAI_API_KEY")
 if not openai.api_key:
     raise ValueError("Please set the OPENAI_API_KEY environment variable.")
 
+# Initialize InterviewEngine
+interview_engine = InterviewEngine(openai, config, logger)
+
 # Initialize pygame for audio playback
 pygame.mixer.init()
 
-def generate_interview_questions(jd, resume):
-    """Generate interview questions using GPT-4o and ChromaDB based on JD and resume."""
-    
-    logger.debug("Generating interview questions")
-    # First check if we have relevant questions in the database
-    with quiet_chromadb():
-        # Use the setup_chromadb function to get the client and questions collection
-        client, questions_collection, _ = setup_chromadb()
-    standard_questions = find_relevant_questions(questions_collection, jd, resume, n=config.num_questions)
-    logger.debug(f"Found {len(standard_questions)} questions from database")
-
-    # Validate standard questions (make sure they're not just the JD itself)
-    valid_questions = []
-    for q in standard_questions:
-        # Check if it's a proper question (contains a question mark or starts with common question words)
-        if '?' in q or any(q.strip().lower().startswith(word) for word in ["what", "how", "why", "when", "where", "tell", "explain", "describe"]):
-            if len(q) < 1000:  # Also ensure it's not too long (like a full JD)
-                valid_questions.append(q)
-    logger.debug(f"Validated {len(valid_questions)} questions from database")
-    
-    # Generate additional questions if needed
-    remaining_questions = config.num_questions - len(valid_questions)
-    if remaining_questions > 0:
-        prompt = f"""
-        You are an AI interviewer named AIPPro. Your task is to generate exactly {remaining_questions} relevant interview questions for a candidate based on the following job description and candidate resume. Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
-
-        **Job Description**:
-        {jd}
-
-        **Candidate Resume**:
-        {resume}
-        """
-        try:
-            response = openai.chat.completions.create(
-                model=config.openai_model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=500
-            )
-            logger.debug("OpenAI response received for additional questions")
-        except Exception as e:
-            logger.error(f"Error generating additional questions: {e}", exc_info=True)
-            raise
-
-        # ADD VALIDATION
-        response_text = response.choices[0].message.content.strip()
-        is_valid, error_msg = validate_openai_response(response_text, "questions")
-        if not is_valid:
-            logger.warning(f"Invalid questions from OpenAI: {error_msg}")
-            # Fallback to generating again or using defaults
-            
-        additional_questions = response_text.split("\n")
-        additional_questions = [q.strip() for q in additional_questions if q.strip()]
-        
-    return valid_questions + additional_questions[:remaining_questions]
 
 def record_audio(resource_manager=None):
     """Record audio from microphone until Enter is pressed."""
@@ -210,94 +162,6 @@ def text_to_speech(text):
         """Convert text to speech using EdgeTTS."""
         logger.debug(f"Speaking with EdgeTTS: {text}")
         edge_tts_voice.speak(text)
-
-def grade_response(question, candidate_response, follow_up_response, jd, resume):
-    """Grade the candidate's response and follow-up using GPT-4o (0-10 scale)."""
-    prompt = f"""
-    You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
-    The candidate responded: "{candidate_response}"
-    You followed up with a question or feedback, and the candidate responded: "{follow_up_response}"
-    Based on the job description and resume below, evaluate both responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10, where:
-    - 0: Completely irrelevant or no response.
-    - 5: Moderately relevant, but lacks detail or clarity.
-    - 10: Highly relevant, clear, and well-aligned with the job.
-    Return only the numerical grade (e.g., 8).
-
-    **Job Description**:
-    {jd}
-
-    **Candidate Resume**:
-    {resume}
-    """
-
-    logger.debug("Grading candidate response")
-    response = openai.chat.completions.create(
-        model=config.openai_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=10
-    )
-
-    logger.debug("OpenAI response received for grading")
-
-    # ADD VALIDATION
-    grade_text = response.choices[0].message.content.strip()
-    is_valid, error_msg = validate_openai_response(grade_text, "grade")
-    
-    if is_valid:
-        return int(grade_text)
-    else:
-        logger.warning(f"Invalid grade format: {error_msg}, using default")
-        return config.default_grade
-
-def generate_follow_up_response(question, candidate_response, jd, resume):
-    """Generate a follow-up question or feedback using GPT-4o."""
-    prompt = f"""
-    You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
-    The candidate responded: "{candidate_response}"
-    Based on the job description and resume below, provide a concise follow-up question to clarify or deepen the candidate's response. Ensure the question is specific, relevant, and encourages a detailed answer. Return only the follow-up question.
-
-    **Job Description**:
-    {jd}
-
-    **Candidate Resume**:
-    {resume}
-    """
-    logger.debug("Generating follow-up question")
-    response = openai.chat.completions.create(
-        model=config.openai_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=100
-    )
-    return response.choices[0].message.content.strip()
-
-def calculate_average_grade(grades):
-    """Calculate the average grade from a list of grades."""
-    return round(sum(grades) / len(grades), 2) if grades else 0
-
-def generate_candidate_comment(question_response_pairs, grades, jd, resume):
-    """Generate a comment on the candidate's overall performance."""
-    logger.debug("Generating overall performance comment")
-    summary = ""
-    for i, (question, response, follow_up, _) in enumerate(question_response_pairs, 1):
-        summary += f"Question {i}: {question}\nResponse: {response}\nFollow-up Response: {follow_up}\nGrade: {grades[i-1]}/10\n\n"
-    prompt = f"""
-    You are AIPPro, an AI interviewer. Based on the following interview summary, provide a concise comment (2-3 sentences) on the candidate's overall performance. Highlight strengths and areas for improvement, keeping the tone professional and constructive.
-
-    **Interview Summary**:
-    {summary}
-
-    **Job Description**:
-    {jd}
-
-    **Candidate Resume**:
-    {resume}
-    """
-    response = openai.chat.completions.create(
-        model=config.openai_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=100
-    )
-    return response.choices[0].message.content.strip()
 
 def save_transcript(candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment):
     """Save the interview transcript to a file."""
@@ -364,7 +228,7 @@ def main():
             
             # Generate interview questions
             logger.info(f"Generating {config.num_questions} interview questions...")
-            questions = generate_interview_questions(jd, resume)
+            questions = interview_engine.generate_interview_questions(jd, resume)
             if len(questions) < config.num_questions:
                 logger.warning(f"Warning: Only {len(questions)} questions generated instead of {config.num_questions}.")
             
@@ -417,7 +281,7 @@ def main():
                     similar_metadata = []
                 
                 # Generate and ask follow-up question
-                follow_up = generate_follow_up_response(question, candidate_response, jd, resume)
+                follow_up = interview_engine.generate_follow_up(question, candidate_response, jd, resume)
                 print(f"Follow-up Question: {follow_up}")
                 text_to_speech(follow_up)
                 
@@ -435,7 +299,7 @@ def main():
                 saved_follow_up_audio = save_interview_data(candidate_dir, 'audio', audio_file_follow_up)
                 
                 # Grade the response
-                grade = grade_response(question, candidate_response, follow_up_response, jd, resume)
+                grade = interview_engine.grade_response(question, candidate_response, follow_up_response, jd, resume)
                 grades.append(grade)
                 
                 # Store responses in ChromaDB
@@ -472,14 +336,14 @@ def main():
                 # =================================================
             
             # Calculate average grade
-            average_grade = calculate_average_grade(grades)
+            average_grade = interview_engine.calculate_average_grade(grades)
             
             # Calculate average response time
             average_response_time = round(sum(response_times) / len(response_times), 2) if response_times else 0
             print(f"Average response time: {average_response_time} seconds")
             
             # Generate candidate comment
-            candidate_comment = generate_candidate_comment(question_response_pairs, grades, jd, resume)
+            candidate_comment = interview_engine.generate_overall_comment(question_response_pairs, grades, jd, resume)
             
             # Add response time information to the session metadata
             response_time_data = {

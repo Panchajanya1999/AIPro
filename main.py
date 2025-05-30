@@ -63,6 +63,9 @@ from system.file_handlers import FileHandler
 # import the  class of interview engine
 from system.interview_engine import InterviewEngine
 
+# import audio handler
+from system.audio_handler import AudioHandler
+
 #----------------------------------------------------#
 
 # early setup logging
@@ -70,6 +73,13 @@ logger = setup_logging(logging.INFO)
 
 # initialize the file handler
 file_handler = FileHandler(logger)
+
+# Initialize Whisper model once
+with quiet_whisper():
+    whisper_model = whisper.load_model(config.whisper_model)
+
+# Create audio handler
+audio_handler = AudioHandler(config, whisper_model, logger)
 
 #----------------------------------------------------#
 
@@ -103,56 +113,6 @@ interview_engine = InterviewEngine(openai, config, logger)
 # Initialize pygame for audio playback
 pygame.mixer.init()
 
-
-def record_audio(resource_manager=None):
-    """Record audio from microphone until Enter is pressed."""
-    print("Press Enter to start answering...")
-    input()
-    print("Recording... Press Enter to stop.")
-    
-    recording = []
-    def callback(indata, frames, time, status):
-        recording.append(indata.copy())
-    
-    with sd.InputStream(samplerate=config.sample_rate, channels=1, callback=callback):
-        input()
-    
-    audio = np.concatenate(recording, axis=0)
-    
-    # ADD VALIDATION
-    is_valid, error_msg = validate_audio_quality(audio, config.sample_rate)
-    if not is_valid:
-        logger.warning(f"Audio quality issue: {error_msg}")
-        # Optionally ask user to re-record
-        print(f"Warning: {error_msg}")
-        retry = input("Would you like to try recording again? (y/n): ")
-        if retry.lower() == 'y':
-            return record_audio(resource_manager)  # Recursive retry
-    
-    # Use managed temp file if no resource manager provided
-    if resource_manager:
-        wavfile.write(config.temp_wav_file, config.sample_rate, audio)
-        resource_manager.add_temp_file(config.temp_wav_file)
-        return config.temp_wav_file
-    else:
-        with managed_temp_file(suffix='.wav') as temp_wav:
-            wavfile.write(temp_wav, config.sample_rate, audio)
-            return temp_wav
-
-def transcribe_audio(audio_path):
-    """Transcribe audio using Whisper."""
-    with quiet_whisper():
-        model = whisper.load_model(config.whisper_model)
-    result = model.transcribe(audio_path)
-    transcribed_text = result["text"].strip()
-    
-    # ADD VALIDATION
-    if not transcribed_text or len(transcribed_text) < 5:
-        logger.warning("Transcription too short or empty")
-        return "[No audible response detected]"
-    
-    return transcribed_text
-
 def text_to_speech(text):
     if config.multi_voice_enabled:
         """Convert text to speech using multi-voice panel."""
@@ -162,25 +122,6 @@ def text_to_speech(text):
         """Convert text to speech using EdgeTTS."""
         logger.debug(f"Speaking with EdgeTTS: {text}")
         edge_tts_voice.speak(text)
-
-def save_transcript(candidate_name, job_title, question_response_pairs, grades, average_grade, candidate_comment):
-    """Save the interview transcript to a file."""
-    with open(config.transcript_file, "w", encoding="utf-8") as f:
-        f.write(f"AIPPro Interview Transcript\n")
-        f.write(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-        f.write(f"Candidate: {candidate_name}\n")
-        f.write(f"Position: {job_title}\n\n")
-        f.write("Questions and Responses:\n")
-        for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):
-            f.write(f"Question {i}: {question}\n")
-            f.write(f"Candidate Response: {response}\n")
-            f.write(f"Follow-up Question: {follow_up}\n")
-            f.write(f"Follow-up Response: {follow_up_response}\n")
-            f.write(f"Grade: {grades[i-1]}/10\n\n")
-        f.write(f"Average Grade: {average_grade}/10\n\n")
-        f.write("Overall Comment:\n")
-        f.write(f"{candidate_comment}\n")
-    logger.info(f"Transcript saved to {config.transcript_file}")
 
 def main():
     # Clean up any old temporary files from previous runs
@@ -250,12 +191,12 @@ def main():
                 
                 # Record and transcribe initial response with timing
                 start_time = time.time()
-                audio_file = record_audio(resource_manager)
+                audio_file = audio_handler.record_audio(resource_manager)
                 end_time = time.time()
                 response_time = round(end_time - start_time, 2)
                 response_times.append(response_time)
                 
-                candidate_response = transcribe_audio(audio_file)
+                candidate_response = audio_handler.transcribe_audio(audio_file)
                 logger.info(f"Candidate Response: {candidate_response}")
                 logger.debug(f"Response time: {response_time} seconds")
                 
@@ -287,11 +228,11 @@ def main():
                 
                 # Record and transcribe follow-up response with timing
                 start_time_follow_up = time.time()
-                audio_file_follow_up = record_audio(resource_manager)
+                audio_file_follow_up = audio_handler.record_audio(resource_manager)
                 end_time_follow_up = time.time()
                 follow_up_response_time = round(end_time_follow_up - start_time_follow_up, 2)
                 
-                follow_up_response = transcribe_audio(audio_file_follow_up)
+                follow_up_response = audio_handler.transcribe_audio(audio_file_follow_up)
                 logger.info(f"Follow-up Response: {follow_up_response}")
                 logger.debug(f"Follow-up response time: {follow_up_response_time} seconds")
                 

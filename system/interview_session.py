@@ -30,6 +30,14 @@ from utils import (
 from utils.resource_manager import ResourceManager
 from utils.memory_utils import MemoryManager
 
+# Database integration
+try:
+    from system.db_integration import DatabaseIntegration
+    DB_AVAILABLE = True
+except ImportError:
+    DB_AVAILABLE = False
+    logging.warning("Database integration not available")
+
 
 class InterviewSession:
     """Orchestrates a complete interview session from start to finish."""
@@ -66,6 +74,18 @@ class InterviewSession:
         self.interview_engine = InterviewEngine(openai_client, config, logger)
         self.audio_handler = AudioHandler(config, whisper_model, logger)
         self.tts_handler = TTSHandler(config, logger)
+        
+        # Initialize database integration if available
+        self.db_integration = None
+        if DB_AVAILABLE:
+            try:
+                from db.models import ClientType
+                client_type = ClientType.TERMINAL  # Default for terminal mode
+                self.db_integration = DatabaseIntegration(client_type)
+                self.logger.info("Database integration initialized")
+            except Exception as e:
+                self.logger.warning(f"Failed to initialize database: {e}")
+                self.db_integration = None
         
         self.logger.info("InterviewSession initialized")
     
@@ -144,6 +164,30 @@ class InterviewSession:
             # Store JD in database for context
             self.interview_engine.store_job_description(self.job_title, self.jd)
             
+            # Start database session if available
+            if self.db_integration:
+                try:
+                    # Extract email from resume or use placeholder
+                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@interview.local"
+                    
+                    session_id = self.db_integration.start_interview_session(
+                        candidate_name=self.candidate_name,
+                        candidate_email=candidate_email,
+                        job_title=self.job_title,
+                        jd_content=self.jd,
+                        resume_text=self.resume,
+                        resume_path=resume_path,
+                        session_mode=self.config.interview_mode,
+                        config={
+                            "num_questions": self.config.num_questions,
+                            "whisper_model": self.config.whisper_model,
+                            "openai_model": self.config.openai_model
+                        }
+                    )
+                    self.logger.info(f"Database session started: {session_id}")
+                except Exception as e:
+                    self.logger.error(f"Failed to start database session: {e}")
+            
             return True
             
         except ValidationError as e:
@@ -172,6 +216,14 @@ class InterviewSession:
             # Generate questions
             self.logger.info(f"Generating {self.config.num_questions} interview questions...")
             self.questions = self.interview_engine.generate_interview_questions(self.jd, self.resume)
+            
+            # Save questions to database if available
+            if self.db_integration:
+                for i, question in enumerate(self.questions, 1):
+                    try:
+                        self.db_integration.save_question(i, question, "standard")
+                    except Exception as e:
+                        self.logger.error(f"Failed to save question {i} to database: {e}")
             
             if len(self.questions) < self.config.num_questions:
                 self.logger.warning(
@@ -261,6 +313,20 @@ class InterviewSession:
             # Save audio
             save_interview_data(self.candidate_dir, 'audio', audio_file)
             
+            # Save response to database
+            response_id = None
+            if self.db_integration:
+                try:
+                    response_id = self.db_integration.save_response(
+                        question_num, 
+                        candidate_response,
+                        audio_file,
+                        response_time,
+                        is_follow_up=False
+                    )
+                except Exception as e:
+                    self.logger.error(f"Failed to save response to database: {e}")
+            
             # Find similar responses
             similar_responses = self._find_similar_responses(candidate_response)
             
@@ -279,6 +345,19 @@ class InterviewSession:
             # Save follow-up audio
             save_interview_data(self.candidate_dir, 'audio', follow_up_audio)
             
+            # Save follow-up response to database
+            follow_up_response_id = None
+            if self.db_integration:
+                try:
+                    follow_up_response_id = self.db_integration.save_response(
+                        question_num,
+                        follow_up_response,
+                        follow_up_audio,
+                        is_follow_up=True
+                    )
+                except Exception as e:
+                    self.logger.error(f"Failed to save follow-up response to database: {e}")
+            
             # Grade responses
             grade = self.interview_engine.grade_response(
                 question, candidate_response, follow_up_response, 
@@ -288,6 +367,15 @@ class InterviewSession:
             
             # Announce grade
             self.tts_handler.announce_grade(grade)
+            
+            # Save grade to database
+            if self.db_integration and response_id:
+                try:
+                    self.db_integration.save_grade(response_id, grade)
+                    if follow_up_response_id:
+                        self.db_integration.save_grade(follow_up_response_id, grade)
+                except Exception as e:
+                    self.logger.error(f"Failed to save grade to database: {e}")
             
             # Store in database
             self._store_responses_in_db(
@@ -385,8 +473,32 @@ class InterviewSession:
                 [q[0] for q in self.question_response_pairs]
             )
             
+            # Add questions to database question bank
+            if self.db_integration:
+                try:
+                    count = self.db_integration.add_questions_to_bank(
+                        self.job_title,
+                        [q[0] for q in self.question_response_pairs]
+                    )
+                    self.logger.info(f"Added {count} questions to database bank")
+                except Exception as e:
+                    self.logger.error(f"Failed to add questions to database bank: {e}")
+            
             # Find similar candidates
             similar_candidates = self._find_similar_candidates()
+            
+            # Save session result to database
+            if self.db_integration:
+                try:
+                    self.db_integration.save_session_result(
+                        average_grade=average_grade,
+                        ai_feedback=candidate_comment,
+                        strengths=[],  # Could extract from comment
+                        improvements=[]  # Could extract from comment
+                    )
+                    self.logger.info("Session result saved to database")
+                except Exception as e:
+                    self.logger.error(f"Failed to save session result to database: {e}")
             
             # Deliver final message
             final_message = (
@@ -467,4 +579,12 @@ class InterviewSession:
         """Clean up session resources."""
         self.audio_handler.cleanup()
         self.tts_handler.cleanup()
+        
+        # End database session if available
+        if self.db_integration:
+            try:
+                self.db_integration.end_session("completed")
+            except Exception as e:
+                self.logger.error(f"Failed to end database session: {e}")
+        
         self.logger.info("InterviewSession cleanup completed")

@@ -1,0 +1,19 @@
+# Database requirements for AIPPro
+
+# PostgreSQL adapter
+psycopg2-binary
+
+# SQLAlchemy ORM
+sqlalchemy
+
+# Database migrations
+alembic
+
+# Async PostgreSQL (for future API use)
+asyncpg
+
+# Database connection URL parsing
+databases
+
+# Environment variables (if not already installed)
+python-dotenv

@@ -161,9 +161,7 @@ class TTSHandler:
             self.logger.info("Panel introduction not available in single voice mode")
             return
         
-        try:
-            print("\n=== Interview Panel Introduction ===")
-            
+        try:            
             if custom_intros:
                 # Use custom introductions
                 for intro in custom_intros:

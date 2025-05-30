@@ -23,6 +23,8 @@ from system.unique_identifier import generate_candidate_id, create_candidate_dir
 # import ChromaDB functions for question and response management
 from system.chromaDB import setup_chromadb, find_relevant_questions, add_standard_questions, store_candidate_response, get_chromadb_stats, find_similar_candidates, find_similar_responses
 
+#-------------------------------------------------------#
+
 # import utility functions for managing resources and temporary files
 from utils.resource_manager import interview_resources, managed_temp_file, cleanup_audio_files
 
@@ -53,8 +55,20 @@ from utils import (
 # import utitlity for memeory manangement
 from utils.memory_utils import MemoryManager
 
+#----------------------------------------------------#
+
+# Import the function to read files and PDFs
+from system.file_handlers import FileHandler
+
+#----------------------------------------------------#
+
 # early setup logging
 logger = setup_logging(logging.INFO)
+
+# initialize the file handler
+file_handler = FileHandler(logger)
+
+#----------------------------------------------------#
 
 # Validate configuration on startup
 if not config.validate():
@@ -82,70 +96,6 @@ if not openai.api_key:
 
 # Initialize pygame for audio playback
 pygame.mixer.init()
-
-def read_file(file_path):
-    """Read content from a text file."""
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            content = f.read().strip()
-            
-            # ADD VALIDATION
-            is_valid, error_msg = validate_job_description(content)
-            if not is_valid:
-                raise ValidationError(f"Invalid job description: {error_msg}")
-            
-            # Extract job title (existing code)
-            job_title_match = re.search(r"Job Title:\s*(.+)", content, re.IGNORECASE)
-            job_title = job_title_match.group(1).strip() if job_title_match else "Unknown"
-            
-            # ADD SANITIZATION
-            job_title = sanitize_filename(job_title)
-            
-            return content, job_title
-    except FileNotFoundError:
-        logger.error(f"File {file_path} not found")
-        raise
-    except ValidationError:
-        logger.error(f"Validation failed for {file_path}")
-        raise
-
-def read_pdf(file_path):
-    """Read content from a PDF file using pdfplumber and extract candidate name."""
-    try:
-        with suppress_specific_warnings():
-            with pdfplumber.open(file_path) as pdf:
-                text = ""
-                for page in pdf.pages:
-                    text += page.extract_text() or ""
-                if not text.strip():
-                    raise ValueError("No text could be extracted from the PDF.")
-                    
-                # Extract candidate name (existing code)
-                name_match = re.search(r"Name:\s*([^\n]+)", text, re.IGNORECASE)
-                if name_match:
-                    candidate_name = name_match.group(1).strip()
-                else:
-                    first_line = text.split("\n")[0].strip()
-                    candidate_name = first_line if first_line else "Unknown"
-                
-                # ADD VALIDATION
-                is_valid, error_msg = validate_resume(text.strip(), candidate_name)
-                if not is_valid:
-                    raise ValidationError(f"Invalid resume: {error_msg}")
-                
-                # ADD SANITIZATION
-                candidate_name = sanitize_filename(candidate_name)
-                
-                return text.strip(), candidate_name
-    except FileNotFoundError:
-        logger.error(f"PDF file {file_path} not found")
-        raise
-    except ValidationError:
-        logger.error(f"Resume validation failed")
-        raise
-    except Exception as e:
-        logger.error(f"Error reading PDF: {e}")
-        raise
 
 def generate_interview_questions(jd, resume):
     """Generate interview questions using GPT-4o and ChromaDB based on JD and resume."""
@@ -386,8 +336,8 @@ def main():
                     logger.warning(f"Database health check warning: {e}")
             
             # Read JD and resume
-            jd, job_title = read_file("resources/jd.txt")
-            resume, candidate_name = read_pdf("resources/resume.pdf")
+            jd, job_title = file_handler.read_job_description("resources/jd.txt")
+            resume, candidate_name = file_handler.read_resume("resources/resume.pdf")
             
             # Store job description in ChromaDB for future context
             with quiet_chromadb():

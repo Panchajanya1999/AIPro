@@ -7,6 +7,30 @@ import logging
 import warnings
 import random
 
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# TTS configuration from environment
+TTS_TEMP_FILE = os.getenv("TTS_TEMP_FILE", "temp_edge_tts.mp3")
+TTS_VOICE_ARIA = os.getenv("TTS_VOICE_ARIA", "en-US-AriaNeural")
+TTS_VOICE_JENNY = os.getenv("TTS_VOICE_JENNY", "en-US-JennyNeural")
+
+# Multi-voice configuration
+TTS_LEAD_RATE = os.getenv("TTS_LEAD_RATE", "+0%")
+TTS_LEAD_VOLUME = os.getenv("TTS_LEAD_VOLUME", "+10%")
+TTS_TECHNICAL_RATE = os.getenv("TTS_TECHNICAL_RATE", "+5%")
+TTS_TECHNICAL_VOLUME = os.getenv("TTS_TECHNICAL_VOLUME", "+5%")
+TTS_SENIOR_RATE = os.getenv("TTS_SENIOR_RATE", "-5%")
+TTS_SENIOR_VOLUME = os.getenv("TTS_SENIOR_VOLUME", "+15%")
+TTS_HR_RATE = os.getenv("TTS_HR_RATE", "+5%")
+TTS_HR_VOLUME = os.getenv("TTS_HR_VOLUME", "+0%")
+TTS_STRICT_RATE = os.getenv("TTS_STRICT_RATE", "-10%")
+TTS_STRICT_VOLUME = os.getenv("TTS_STRICT_VOLUME", "+20%")
+TTS_DEFAULT_RATE = os.getenv("TTS_DEFAULT_RATE", "+10%")
+TTS_DEFAULT_VOLUME = os.getenv("TTS_DEFAULT_VOLUME", "+0%")
+
 # Suppress specific warnings and errors from aiohttp and asyncio
 logging.getLogger('aiohttp').setLevel(logging.ERROR)
 logging.getLogger('asyncio').setLevel(logging.ERROR)
@@ -21,38 +45,38 @@ class MultiVoiceEdgeTTS:
         # Using only VALID voices that actually exist in EdgeTTS
         self.interviewers = {
             "lead": {
-                "voice": "en-US-AriaNeural",
-                "rate": "+0%",
-                "volume": "+10%",
+                "voice": TTS_VOICE_ARIA,
+                "rate": TTS_LEAD_RATE,
+                "volume": TTS_LEAD_VOLUME,
                 "description": "Lead Interviewer"
             },
             "technical": {
-                "voice": "en-US-JennyNeural", 
-                "rate": "+5%",
-                "volume": "+5%",
+                "voice": TTS_VOICE_JENNY, 
+                "rate": TTS_TECHNICAL_RATE,
+                "volume": TTS_TECHNICAL_VOLUME,
                 "description": "Technical Interviewer"
             },
             "senior": {
-                "voice": "en-US-AriaNeural",  # Using Aria with different settings
-                "rate": "-5%",
-                "volume": "+15%",
+                "voice": TTS_VOICE_ARIA,
+                "rate": TTS_SENIOR_RATE,
+                "volume": TTS_SENIOR_VOLUME,
                 "description": "Senior Interviewer"
             },
             "hr": {
-                "voice": "en-US-JennyNeural",  # Using Jenny with different settings
-                "rate": "+5%",
-                "volume": "+0%",
+                "voice": TTS_VOICE_JENNY,
+                "rate": TTS_HR_RATE,
+                "volume": TTS_HR_VOLUME,
                 "description": "HR Representative"
             },
             "strict": {
-                "voice": "en-US-AriaNeural",  # Using Aria with different settings
-                "rate": "-10%",  # Slower for more gravitas
-                "volume": "+20%",  # Louder for intimidation
+                "voice": TTS_VOICE_ARIA,
+                "rate": TTS_STRICT_RATE,
+                "volume": TTS_STRICT_VOLUME,
                 "description": "Strict Evaluator"
             }
         }
         
-        self.temp_audio_file = "temp_edge_tts.mp3"
+        self.temp_audio_file = TTS_TEMP_FILE
         self.current_speaker = "lead"
         
         # Initialize pygame mixer if not already initialized
@@ -232,11 +256,11 @@ class MultiVoiceEdgeTTS:
 # Simple fallback voice class
 class SimpleEdgeTTSVoice:
     """Fallback to simple single voice if multi-voice fails"""
-    def __init__(self, voice="en-US-JennyNeural", rate="+10%", volume="+0%"):
-        self.voice = voice
-        self.rate = rate
-        self.volume = volume
-        self.temp_audio_file = "temp_edge_tts.mp3"
+    def __init__(self, voice=None, rate=None, volume=None):
+        self.voice = voice or TTS_VOICE_JENNY
+        self.rate = rate or TTS_DEFAULT_RATE
+        self.volume = volume or TTS_DEFAULT_VOLUME
+        self.temp_audio_file = TTS_TEMP_FILE
         
         if not pygame.mixer.get_init():
             pygame.mixer.init()

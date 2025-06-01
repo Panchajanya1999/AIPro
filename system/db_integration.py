@@ -9,6 +9,8 @@ import logging
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import uuid
+import os
+from dotenv import load_dotenv
 
 from db import get_session
 from db.crud import (
@@ -31,6 +33,15 @@ from db.models import (
     SessionStatus, SessionMode, ClientType, 
     QuestionType, RecommendationType
 )
+
+# Load environment variables
+load_dotenv()
+
+# Organization configuration from environment
+DEFAULT_ORG_NAME = os.getenv("DEFAULT_ORG_NAME", "Default Organization")
+DEFAULT_ORG_DESCRIPTION = os.getenv("DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro")
+# Email configuration from environment
+DEFAULT_EMAIL_DOMAIN = os.getenv("DEFAULT_EMAIL_DOMAIN", "interview.local")
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +69,12 @@ class DatabaseIntegration:
         """Initialize or get default organization"""
         try:
             with get_session() as session:
-                org = get_organization_by_name(session, "Default Organization")
+                org = get_organization_by_name(session, DEFAULT_ORG_NAME)
                 if not org:
                     org = create_organization(
                         session, 
-                        "Default Organization",
-                        {"description": "Default organization for AIPPro"}
+                        DEFAULT_ORG_NAME,
+                        {"description": DEFAULT_ORG_DESCRIPTION}
                     )
                 self.current_org_id = org.id
                 logger.info(f"Using organization: {org.name}")
@@ -85,7 +96,7 @@ class DatabaseIntegration:
                 # Create or get candidate
                 if not candidate_email:
                     # Generate email from name for terminal sessions
-                    candidate_email = f"{candidate_name.lower().replace(' ', '.')}@interview.local"
+                    candidate_email = f"{candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
                 
                 candidate = create_candidate(
                     session,

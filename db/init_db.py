@@ -8,6 +8,8 @@ Run this to set up the database tables and initial data
 import sys
 import logging
 from pathlib import Path
+import os
+from dotenv import load_dotenv
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
@@ -18,6 +20,15 @@ from db.config import db_config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Load environment variables
+load_dotenv()
+
+# Organization configuration from environment
+DEFAULT_ORG_NAME = os.getenv("DEFAULT_ORG_NAME", "Default Organization")
+DEFAULT_ORG_DESCRIPTION = os.getenv("DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro")
+DEFAULT_ORG_MAX_QUESTIONS = int(os.getenv("DEFAULT_ORG_MAX_QUESTIONS", "20"))
+DEFAULT_ORG_DEFAULT_QUESTIONS = int(os.getenv("DEFAULT_ORG_DEFAULT_QUESTIONS", "5"))
 
 
 def initialize_database():
@@ -39,15 +50,16 @@ def initialize_database():
             # Check if default organization already exists
             from db.crud import get_organization_by_name
             
-            org = get_organization_by_name(session, "Default Organization")
+            org = get_organization_by_name(session, DEFAULT_ORG_NAME)
             if not org:
                 org = create_organization(
                     session,
-                    name="Default Organization",
+                    name=DEFAULT_ORG_NAME,
                     settings={
+                        "description": DEFAULT_ORG_DESCRIPTION,
                         "interview_modes": ["standard", "technical", "behavioral"],
-                        "max_questions": 20,
-                        "default_question_count": 5
+                        "max_questions": DEFAULT_ORG_MAX_QUESTIONS,
+                        "default_question_count": DEFAULT_ORG_DEFAULT_QUESTIONS
                     }
                 )
                 logger.info(f"Created default organization: {org.name}")

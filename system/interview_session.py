@@ -127,10 +127,20 @@ class InterviewSession:
         
         # Check audio
         try:
+            # First check for audio devices
             audio_devices = self.audio_handler.get_audio_devices()
             if audio_devices:
-                health_status["audio"] = True
                 self.logger.info(f"Found {len(audio_devices)} audio input devices")
+                
+                # Now test actual audio recording
+                print("\n=== Audio Setup Test ===")
+                if self.audio_handler.test_audio_setup():
+                    health_status["audio"] = True
+                else:
+                    self.logger.warning("Audio test failed - microphone may not be working")
+                    print("Warning: Audio test failed. Please check your microphone.")
+            else:
+                self.logger.warning("No audio input devices found")
         except Exception as e:
             self.logger.warning(f"Audio health check warning: {e}")
         

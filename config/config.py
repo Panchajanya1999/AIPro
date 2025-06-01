@@ -3,81 +3,116 @@
 import os
 from dataclasses import dataclass
 from typing import Optional
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 @dataclass
 class InterviewConfig:
     """Centralized configuration for the interview system"""
+    
     # Audio settings
-    sample_rate: int = 16000
-    temp_wav_file: str = "temp_recording.wav"
+    sample_rate: int = int(os.getenv("AUDIO_SAMPLE_RATE", "16000"))
+    temp_wav_file: str = os.getenv("AUDIO_TEMP_FILE", "temp_recording.wav")
     
     # Interview settings
-    num_questions: int = 2
-    multi_voice_enabled: bool = True
-    interview_mode: str = "normal"  # "friendly", "normal", "challenging", "intimidating"
+    num_questions: int = int(os.getenv("AIPPRO_NUM_QUESTIONS", "2"))
+    multi_voice_enabled: bool = os.getenv("AIPPRO_MULTI_VOICE", "true").lower() == "true"
+    interview_mode: str = os.getenv("AIPPRO_INTERVIEW_MODE", "normal")  # "friendly", "normal", "challenging", "intimidating"
     
     # Transcript setting
-    transcript_file: str = "interview_transcript.txt"
+    transcript_file: str = os.getenv("TRANSCRIPT_FILE", "interview_transcript.txt")
     
     # Model settings
-    openai_model: str = "gpt-4.1"
-    whisper_model: str = "base"
-    embedding_model: str = "all-MiniLM-L6-v2"
+    openai_model: str = os.getenv("AIPPRO_OPENAI_MODEL", "gpt-4.1")
+    whisper_model: str = os.getenv("WHISPER_MODEL", "base")
+    embedding_model: str = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
     
     # Voice settings
-    default_voice: str = "en-US-JennyNeural"
-    voice_rate: str = "+15%"
-    voice_volume: str = "+0%"
+    default_voice: str = os.getenv("TTS_DEFAULT_VOICE", "en-US-JennyNeural")
+    voice_rate: str = os.getenv("TTS_DEFAULT_RATE", "+15%")
+    voice_volume: str = os.getenv("TTS_DEFAULT_VOLUME", "+0%")
     
     # File paths
-    resources_dir: str = "resources"
-    output_dir: str = "out"
-    database_dir: str = "databases"
+    resources_dir: str = os.getenv("RESOURCES_DIR", "resources")
+    output_dir: str = os.getenv("OUTPUT_DIR", "out")
+    database_dir: str = os.getenv("DATABASE_DIR", "databases")
     
     # Grading settings
-    min_grade: int = 0
-    max_grade: int = 10
-    default_grade: int = 5
-    high_quality_threshold: int = 8
+    min_grade: int = int(os.getenv("MIN_GRADE", "0"))
+    max_grade: int = int(os.getenv("MAX_GRADE", "10"))
+    default_grade: int = int(os.getenv("DEFAULT_GRADE", "5"))
+    high_quality_threshold: int = int(os.getenv("HIGH_QUALITY_THRESHOLD", "8"))
     
     # Timing settings
-    response_window_min: int = 3  # minutes
-    response_window_max: int = 5  # minutes
-    panel_intro_delay: float = 1.0  # seconds
+    response_window_min: int = int(os.getenv("RESPONSE_WINDOW_MIN", "3"))  # minutes
+    response_window_max: int = int(os.getenv("RESPONSE_WINDOW_MAX", "5"))  # minutes
+    panel_intro_delay: float = float(os.getenv("PANEL_INTRO_DELAY", "1.0"))  # seconds
     
     # Database settings
-    max_similar_responses: int = 3
-    max_similar_candidates: int = 3
+    max_similar_responses: int = int(os.getenv("MAX_SIMILAR_RESPONSES", "3"))
+    max_similar_candidates: int = int(os.getenv("MAX_SIMILAR_CANDIDATES", "3"))
     
     @classmethod
     def from_env(cls) -> 'InterviewConfig':
         """Create config from environment variables"""
-        config = cls()
-        
-        # Override with environment variables if they exist
-        if num_q := os.getenv("AIPPRO_NUM_QUESTIONS"):
-            config.num_questions = int(num_q)
-        if multi := os.getenv("AIPPRO_MULTI_VOICE"):
-            config.multi_voice_enabled = multi.lower() == "true"
-        if mode := os.getenv("AIPPRO_INTERVIEW_MODE"):
-            config.interview_mode = mode
-        if model := os.getenv("AIPPRO_OPENAI_MODEL"):
-            config.openai_model = model
-            
-        return config
+        # Simply return a new instance since fields already load from env
+        return cls()
     
     def validate(self) -> bool:
         """Validate configuration settings"""
         errors = []
         
+        # Validate num_questions
         if self.num_questions < 1 or self.num_questions > 20:
             errors.append("num_questions must be between 1 and 20")
         
-        if self.interview_mode not in ["friendly", "normal", "challenging", "intimidating"]:
-            errors.append(f"Invalid interview_mode: {self.interview_mode}")
+        # Validate interview_mode
+        valid_modes = ["friendly", "normal", "challenging", "intimidating"]
+        if self.interview_mode not in valid_modes:
+            errors.append(f"Invalid interview_mode: {self.interview_mode}. Must be one of: {', '.join(valid_modes)}")
         
-        if self.sample_rate not in [8000, 16000, 44100, 48000]:
-            errors.append(f"Unusual sample_rate: {self.sample_rate}")
+        # Validate sample_rate
+        common_rates = [8000, 16000, 22050, 44100, 48000]
+        if self.sample_rate not in common_rates:
+            errors.append(f"Unusual sample_rate: {self.sample_rate}. Common rates are: {', '.join(map(str, common_rates))}")
+        
+        # Validate grade settings
+        if self.min_grade < 0:
+            errors.append("min_grade cannot be negative")
+        if self.max_grade <= self.min_grade:
+            errors.append("max_grade must be greater than min_grade")
+        if not (self.min_grade <= self.default_grade <= self.max_grade):
+            errors.append(f"default_grade ({self.default_grade}) must be between min_grade ({self.min_grade}) and max_grade ({self.max_grade})")
+        if not (self.min_grade <= self.high_quality_threshold <= self.max_grade):
+            errors.append(f"high_quality_threshold ({self.high_quality_threshold}) must be between min_grade ({self.min_grade}) and max_grade ({self.max_grade})")
+        
+        # Validate timing settings
+        if self.response_window_min < 1:
+            errors.append("response_window_min must be at least 1 minute")
+        if self.response_window_max <= self.response_window_min:
+            errors.append("response_window_max must be greater than response_window_min")
+        if self.panel_intro_delay < 0:
+            errors.append("panel_intro_delay cannot be negative")
+        
+        # Validate database settings
+        if self.max_similar_responses < 1:
+            errors.append("max_similar_responses must be at least 1")
+        if self.max_similar_candidates < 1:
+            errors.append("max_similar_candidates must be at least 1")
+        
+        # Validate models
+        valid_whisper_models = ["tiny", "base", "small", "medium", "large"]
+        if self.whisper_model not in valid_whisper_models:
+            errors.append(f"Invalid whisper_model: {self.whisper_model}. Must be one of: {', '.join(valid_whisper_models)}")
+        
+        # Validate paths exist or can be created
+        for path_name, path_value in [("resources_dir", self.resources_dir), 
+                                       ("output_dir", self.output_dir), 
+                                       ("database_dir", self.database_dir)]:
+            if not path_value:
+                errors.append(f"{path_name} cannot be empty")
         
         if errors:
             print("Configuration errors:")
@@ -86,6 +121,35 @@ class InterviewConfig:
             return False
         
         return True
+    
+    def get_summary(self) -> dict:
+        """Get a summary of current configuration"""
+        return {
+            "interview": {
+                "questions": self.num_questions,
+                "mode": self.interview_mode,
+                "multi_voice": self.multi_voice_enabled
+            },
+            "models": {
+                "openai": self.openai_model,
+                "whisper": self.whisper_model,
+                "embedding": self.embedding_model
+            },
+            "audio": {
+                "sample_rate": self.sample_rate,
+                "temp_file": self.temp_wav_file
+            },
+            "grading": {
+                "range": f"{self.min_grade}-{self.max_grade}",
+                "default": self.default_grade,
+                "high_quality": self.high_quality_threshold
+            },
+            "directories": {
+                "resources": self.resources_dir,
+                "output": self.output_dir,
+                "database": self.database_dir
+            }
+        }
 
 # Singleton instance
 config = InterviewConfig.from_env()

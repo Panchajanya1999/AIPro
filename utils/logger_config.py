@@ -7,6 +7,16 @@ from datetime import datetime
 import warnings
 import urllib3
 import sys
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# Logging configuration from environment
+LOG_DIR = os.getenv("LOG_DIR", "logs")
+LOG_FILE_PREFIX = os.getenv("LOG_FILE_PREFIX", "aippro")
+LOG_MAX_BYTES = int(os.getenv("LOG_MAX_BYTES", "10485760"))  # 10MB default
+LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", "5"))
 
 # Define what we want to see in console during interview
 ESSENTIAL_MESSAGES = [
@@ -75,8 +85,8 @@ def setup_logging(log_level=logging.INFO, console_only_essential=True):
     suppress_warnings()
     
     # Create logs directory if it doesn't exist
-    if not os.path.exists("logs"):
-        os.makedirs("logs")
+    if not os.path.exists(LOG_DIR):
+        os.makedirs(LOG_DIR)
     
     # Create formatters
     detailed_formatter = logging.Formatter(
@@ -96,15 +106,15 @@ def setup_logging(log_level=logging.INFO, console_only_essential=True):
     
     # File handler with detailed format (keeps everything)
     file_handler = logging.handlers.RotatingFileHandler(
-        f'logs/aippro_{datetime.now().strftime("%Y%m%d")}.log',
-        maxBytes=10*1024*1024,  # 10MB
-        backupCount=5
+        os.path.join(LOG_DIR, f'{LOG_FILE_PREFIX}_{datetime.now().strftime("%Y%m%d")}.log'),
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT
     )
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(detailed_formatter)
     
     # Error file handler
-    error_handler = logging.FileHandler('logs/errors.log')
+    error_handler = logging.FileHandler(os.path.join(LOG_DIR, 'errors.log'))
     error_handler.setLevel(logging.ERROR)
     error_handler.setFormatter(detailed_formatter)
     

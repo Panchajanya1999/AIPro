@@ -3,6 +3,13 @@ import uuid
 import json
 from datetime import datetime
 from utils import sanitize_filename
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# Output directory configuration
+OUTPUT_DIR = os.getenv("OUTPUT_DIR", "out")
 
 
 def generate_candidate_id():
@@ -14,14 +21,14 @@ def create_candidate_directory(candidate_id, candidate_name):
     """Create a directory structure for storing candidate-specific files."""
     
     # Create base output directory if it doesn't exist
-    if not os.path.exists("out"):
-        os.makedirs("out")
+    if not os.path.exists(OUTPUT_DIR):
+        os.makedirs(OUTPUT_DIR)
     
     # ADD SANITIZATION
     safe_name = sanitize_filename(candidate_name.replace(' ', '_'))
     
     # Create candidate-specific directory with ID and sanitized name
-    candidate_dir = os.path.join("out", f"{candidate_id}_{safe_name}")
+    candidate_dir = os.path.join(OUTPUT_DIR, f"{candidate_id}_{safe_name}")
     if not os.path.exists(candidate_dir):
         os.makedirs(candidate_dir)
     

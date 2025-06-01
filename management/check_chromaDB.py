@@ -2,21 +2,30 @@ import os
 import sys
 import chromadb
 from chromadb.utils import embedding_functions
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# ChromaDB configuration from environment
+CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "../databases/chroma_db")
+CHROMA_EMBEDDING_MODEL = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 
 def setup_chromadb():
     """Initialize ChromaDB client and collections."""
     # Ensure directories exist
-    if not os.path.exists("../databases"):
-        os.makedirs("../databases")
-    if not os.path.exists("../databases/chroma_db"):
-        os.makedirs("../databases/chroma_db")
+    db_dir = os.path.dirname(CHROMA_DB_PATH)
+    if not os.path.exists(db_dir):
+        os.makedirs(db_dir)
+    if not os.path.exists(CHROMA_DB_PATH):
+        os.makedirs(CHROMA_DB_PATH)
     
     # Initialize client
-    client = chromadb.PersistentClient(path="../databases/chroma_db")
+    client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
     
     # Set up embedding function
     embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
-        model_name="all-MiniLM-L6-v2"
+        model_name=CHROMA_EMBEDDING_MODEL
     )
     
     # Get collections
@@ -63,7 +72,7 @@ def main():
         collection_names = [c.name for c in collections]
         
         print("\n===== ChromaDB Database Status =====")
-        print(f"Database path: ../databases/chroma_db")
+        print(f"Database path: {CHROMA_DB_PATH}")
         print(f"Collections found: {', '.join(collection_names)}")
         
         # Questions collection details
@@ -91,7 +100,7 @@ def main():
                 print(f"{i}. {meta}")
         
         # Calculate approximate storage size
-        db_path = "./databases/chroma_db"
+        db_path = CHROMA_DB_PATH
         total_size = 0
         for dirpath, dirnames, filenames in os.walk(db_path):
             for f in filenames:

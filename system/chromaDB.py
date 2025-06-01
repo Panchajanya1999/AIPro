@@ -1,28 +1,38 @@
 import os
 import chromadb
 from chromadb.utils import embedding_functions
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# ChromaDB configuration from environment variables
+CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./databases/chroma_db")
+CHROMA_EMBEDDING_MODEL = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+CHROMA_SIMILARITY_SPACE = os.getenv("CHROMA_SIMILARITY_SPACE", "cosine")
 
 def setup_chromadb():
     """Initialize ChromaDB client and collections."""
     # Ensure directories exist
-    if not os.path.exists("./databases"):
-        os.makedirs("./databases")
-    if not os.path.exists("./databases/chroma_db"):
-        os.makedirs("./databases/chroma_db")
+    db_dir = os.path.dirname(CHROMA_DB_PATH)
+    if not os.path.exists(db_dir):
+        os.makedirs(db_dir)
+    if not os.path.exists(CHROMA_DB_PATH):
+        os.makedirs(CHROMA_DB_PATH)
     
     # Initialize client
-    client = chromadb.PersistentClient(path="./databases/chroma_db")
+    client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
     
     # Set up embedding function (uses sentence-transformers by default)
     embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
-        model_name="all-MiniLM-L6-v2"  # You could use this or another model
+        model_name=CHROMA_EMBEDDING_MODEL  # You could use this or another model
     )
     
     # Create collections for different types of data
     standard_questions_collection = client.get_or_create_collection(
         name="standard_questions",
         embedding_function=embedding_function,
-        metadata={"hnsw:space": "cosine"}  # Using cosine similarity
+        metadata={"hnsw:space": CHROMA_SIMILARITY_SPACE}  # Using cosine similarity
     )
     
     candidate_responses_collection = client.get_or_create_collection(

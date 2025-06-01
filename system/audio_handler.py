@@ -106,8 +106,13 @@ class AudioHandler:
             
             # Concatenate all audio chunks
             if not self.recording_buffer:
+                if auto_retry:
+                    print("\nNo audio data recorded.")
+                    retry = input("Would you like to try recording again? (y/n): ").strip().lower()
+                    if retry == 'y':
+                        return self.record_audio(resource_manager, auto_retry)
                 raise ValueError("No audio data recorded")
-            
+                    
             audio_data = np.concatenate(self.recording_buffer, axis=0)
             
             # Validate audio quality

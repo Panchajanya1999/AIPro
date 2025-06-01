@@ -3,12 +3,20 @@
 import gc
 import psutil
 import os
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# Memory configuration
+DEFAULT_MEMORY_THRESHOLD_MB = int(os.getenv("MEMORY_THRESHOLD_MB", "1000"))
+MEMORY_CHECK_INTERVAL = int(os.getenv("MEMORY_CHECK_INTERVAL", "3"))  # Check every N questions
 
 class MemoryManager:
     """Monitor and manage memory usage during interviews"""
     
-    def __init__(self, threshold_mb=1000):
-        self.threshold_mb = threshold_mb
+    def __init__(self, threshold_mb=None):
+        self.threshold_mb = threshold_mb or DEFAULT_MEMORY_THRESHOLD_MB
         self.process = psutil.Process(os.getpid())
         self.initial_memory = self.get_memory_usage()
         

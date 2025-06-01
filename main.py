@@ -25,6 +25,9 @@ logger = setup_logging(logging.INFO)
 # Load environment variables
 load_dotenv()
 
+# Memory management configuration
+MEMORY_THRESHOLD_MB = int(os.getenv("MEMORY_THRESHOLD_MB", "500"))
+
 def initialize_system():
     """Initialize system components."""
     # Validate configuration
@@ -55,7 +58,7 @@ def main():
     openai_client, whisper_model = initialize_system()
     
     # Create memory manager
-    memory_manager = MemoryManager(threshold_mb=500)
+    memory_manager = MemoryManager(threshold_mb=MEMORY_THRESHOLD_MB)
 
     # Run interview with resource management
     with interview_resources() as resource_manager:

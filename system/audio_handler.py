@@ -8,12 +8,22 @@ import logging
 import time
 from typing import Optional, Tuple, Union
 
+import os
+from dotenv import load_dotenv
+
 from utils import (
     validate_audio_quality,
     quiet_whisper,
     managed_temp_file
 )
 from utils.resource_manager import ResourceManager
+
+# Load environment variables
+load_dotenv()
+
+# Audio configuration from environment
+AUDIO_CHANNELS = int(os.getenv("AUDIO_CHANNELS", "1"))
+AUDIO_DTYPE = os.getenv("AUDIO_DTYPE", "float32")
 
 
 class AudioHandler:
@@ -34,7 +44,7 @@ class AudioHandler:
         
         # Audio recording settings
         self.sample_rate = config.sample_rate
-        self.channels = 1  # Mono recording
+        self.channels = AUDIO_CHANNELS  # Mono recording
         self.temp_wav_file = config.temp_wav_file
         
         # Initialize recording state
@@ -86,7 +96,7 @@ class AudioHandler:
                 samplerate=self.sample_rate,
                 channels=self.channels,
                 callback=audio_callback,
-                dtype=np.float32
+                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16
             ):
                 input()  # Wait for Enter to stop
             
@@ -302,7 +312,7 @@ class AudioHandler:
                 int(test_duration * self.sample_rate),
                 samplerate=self.sample_rate,
                 channels=self.channels,
-                dtype=np.float32
+                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16
             )
             sd.wait()
             

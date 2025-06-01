@@ -30,6 +30,16 @@ from utils import (
 from utils.resource_manager import ResourceManager
 from utils.memory_utils import MemoryManager
 
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# Email configuration from environment
+DEFAULT_EMAIL_DOMAIN = os.getenv("DEFAULT_EMAIL_DOMAIN", "interview.local")
+# Memory configuration
+MEMORY_CHECK_INTERVAL = int(os.getenv("MEMORY_CHECK_INTERVAL", "3"))
+
 # Database integration
 try:
     from system.db_integration import DatabaseIntegration
@@ -168,7 +178,7 @@ class InterviewSession:
             if self.db_integration:
                 try:
                     # Extract email from resume or use placeholder
-                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@interview.local"
+                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
                     
                     session_id = self.db_integration.start_interview_session(
                         candidate_name=self.candidate_name,
@@ -267,7 +277,7 @@ class InterviewSession:
                     self.logger.error(f"Failed to complete question {i}")
                 
                 # Memory check
-                if i % 3 == 0 and memory_manager.check_memory():
+                if i % MEMORY_CHECK_INTERVAL == 0 and memory_manager.check_memory():
                     self.logger.info("High memory usage detected, performing cleanup...")
                     memory_manager.cleanup()
             

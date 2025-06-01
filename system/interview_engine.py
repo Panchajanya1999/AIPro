@@ -3,6 +3,8 @@
 import logging
 from typing import List, Tuple, Optional, Dict, Any
 from datetime import datetime
+import os
+from dotenv import load_dotenv
 
 from utils import (
     validate_openai_response,
@@ -18,6 +20,14 @@ from system.chromaDB import (
     find_similar_candidates
 )
 
+# Load environment variables
+load_dotenv()
+
+# OpenAI API configuration from environment
+OPENAI_MAX_TOKENS_QUESTIONS = int(os.getenv("OPENAI_MAX_TOKENS_QUESTIONS", "500"))
+OPENAI_MAX_TOKENS_FOLLOWUP = int(os.getenv("OPENAI_MAX_TOKENS_FOLLOWUP", "100"))
+OPENAI_MAX_TOKENS_GRADE = int(os.getenv("OPENAI_MAX_TOKENS_GRADE", "10"))
+OPENAI_MAX_TOKENS_COMMENT = int(os.getenv("OPENAI_MAX_TOKENS_COMMENT", "100"))
 
 class InterviewEngine:
     """Handles interview question generation, response evaluation, and grading."""
@@ -183,7 +193,7 @@ class InterviewEngine:
             response = self.openai.chat.completions.create(
                 model=self.config.openai_model,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=500
+                max_tokens=OPENAI_MAX_TOKENS_QUESTIONS
             )
             self.logger.debug("OpenAI response received for questions")
             
@@ -256,7 +266,7 @@ class InterviewEngine:
             response = self.openai.chat.completions.create(
                 model=self.config.openai_model,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=100
+                max_tokens=OPENAI_MAX_TOKENS_FOLLOWUP
             )
             
             follow_up = response.choices[0].message.content.strip()
@@ -305,7 +315,7 @@ class InterviewEngine:
             response = self.openai.chat.completions.create(
                 model=self.config.openai_model,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=10
+                max_tokens=OPENAI_MAX_TOKENS_GRADE
             )
             
             grade_text = response.choices[0].message.content.strip()
@@ -381,7 +391,7 @@ class InterviewEngine:
             response = self.openai.chat.completions.create(
                 model=self.config.openai_model,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=100
+                max_tokens=OPENAI_MAX_TOKENS_COMMENT
             )
             
             comment = response.choices[0].message.content.strip()

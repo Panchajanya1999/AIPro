@@ -4,6 +4,7 @@ import os
 import time
 import logging
 from datetime import datetime
+import random
 from typing import List, Tuple, Dict, Optional, Any
 
 from system.file_handlers import FileHandler
@@ -350,37 +351,62 @@ class InterviewSession:
             # Find similar responses
             similar_responses = self._find_similar_responses(candidate_response)
             
-            # Generate and ask follow-up
-            follow_up = self.interview_engine.generate_follow_up(
-                question, candidate_response, self.jd, self.resume
+            # Determine number of follow-ups for this question
+            num_follow_ups = random.randint(
+                self.config.min_follow_ups, 
+                self.config.max_follow_ups
             )
-            print(f"Follow-up Question: {follow_up}")
-            self.tts_handler.speak_follow_up(follow_up)
+            self.logger.info(f"Will ask {num_follow_ups} follow-up questions")
+
+            # Store all follow-up Q&As
+            follow_up_pairs = []
+
+            # Ask multiple follow-ups
+            for follow_up_num in range(num_follow_ups):
+                # Generate follow-up based on accumulated context
+                context = candidate_response
+                for prev_follow_up, prev_response in follow_up_pairs:
+                    context += f"\nFollow-up: {prev_follow_up}\nResponse: {prev_response}"
+                
+                follow_up = self.interview_engine.generate_follow_up(
+                    question, context, self.jd, self.resume
+                )
+                
+                print(f"Follow-up Question {follow_up_num + 1}: {follow_up}")
+                self.tts_handler.speak_follow_up(follow_up)
+                
+                # Record follow-up response
+                follow_up_audio = self.audio_handler.record_audio(resource_manager)
+                follow_up_response = self.audio_handler.transcribe_audio(follow_up_audio)
+                self.logger.info(f"Follow-up Response {follow_up_num + 1}: {follow_up_response}")
+                
+                # Save follow-up audio
+                save_interview_data(self.candidate_dir, 'audio', follow_up_audio)
+                
+                # Save to database
+                follow_up_response_id = None
+                if self.db_integration:
+                    try:
+                        follow_up_response_id = self.db_integration.save_response(
+                            question_num,
+                            follow_up_response,
+                            follow_up_audio,
+                            is_follow_up=True
+                        )
+                    except Exception as e:
+                        self.logger.error(f"Failed to save follow-up response to database: {e}")
+                
+                # Store this follow-up pair
+                follow_up_pairs.append((follow_up, follow_up_response))
+
+            # Combine all responses for grading
+            all_responses = candidate_response
+            for follow_up, response in follow_up_pairs:
+                all_responses += f"\n{response}"
             
-            # Record follow-up response
-            follow_up_audio = self.audio_handler.record_audio(resource_manager)
-            follow_up_response = self.audio_handler.transcribe_audio(follow_up_audio)
-            self.logger.info(f"Follow-up Response: {follow_up_response}")
-            
-            # Save follow-up audio
-            save_interview_data(self.candidate_dir, 'audio', follow_up_audio)
-            
-            # Save follow-up response to database
-            follow_up_response_id = None
-            if self.db_integration:
-                try:
-                    follow_up_response_id = self.db_integration.save_response(
-                        question_num,
-                        follow_up_response,
-                        follow_up_audio,
-                        is_follow_up=True
-                    )
-                except Exception as e:
-                    self.logger.error(f"Failed to save follow-up response to database: {e}")
-            
-            # Grade responses
+            # Grade all responses together
             grade = self.interview_engine.grade_response(
-                question, candidate_response, follow_up_response, 
+                question, candidate_response, all_responses, 
                 self.jd, self.resume
             )
             self.grades.append(grade)
@@ -397,16 +423,17 @@ class InterviewSession:
                 except Exception as e:
                     self.logger.error(f"Failed to save grade to database: {e}")
             
-            # Store in database
+            # Store in database - main response with grade
             self._store_responses_in_db(
-                question, candidate_response, follow_up, 
-                follow_up_response, grade
+                question, candidate_response, follow_up_pairs, grade
             )
             
-            # Save to transcript
-            self.question_response_pairs.append(
-                (question, candidate_response, follow_up, follow_up_response)
-            )
+            # Save to transcript - now supporting multiple follow-ups
+            self.question_response_pairs.append({
+                "question": question,
+                "response": candidate_response,
+                "follow_ups": follow_up_pairs
+            })
             
             return True
             
@@ -431,8 +458,8 @@ class InterviewSession:
             return []
     
     def _store_responses_in_db(self, question: str, response: str, 
-                              follow_up: str, follow_up_response: str, 
-                              grade: int):
+                          follow_up_pairs: List[Tuple[str, str]], 
+                          grade: int):
         """Store responses in database."""
         try:
             # Store main response
@@ -441,11 +468,12 @@ class InterviewSession:
             )
             self.logger.info(f"Stored response with grade: {grade}/10")
             
-            # Store follow-up response
-            self.interview_engine.store_candidate_response_in_db(
-                follow_up, follow_up_response, grade, self.candidate_id
-            )
-            self.logger.info("Stored follow-up response")
+            # Store all follow-up responses
+            for follow_up, follow_up_response in follow_up_pairs:
+                self.interview_engine.store_candidate_response_in_db(
+                    follow_up, follow_up_response, grade, self.candidate_id
+                )
+            self.logger.info(f"Stored {len(follow_up_pairs)} follow-up responses")
             
         except Exception as e:
             self.logger.warning(f"Failed to store responses: {e}")
@@ -487,10 +515,14 @@ class InterviewSession:
                 extra_metadata=response_time_data
             )
             
-            # Store questions for future use
+            # Store questions for future use - need to extract just the questions
+            questions_list = []
+            for qr_pair in self.question_response_pairs:
+                questions_list.append(qr_pair["question"])
+
             self.interview_engine.store_questions_in_db(
                 self.job_title,
-                [q[0] for q in self.question_response_pairs]
+                questions_list
             )
             
             # Add questions to database question bank
@@ -498,7 +530,7 @@ class InterviewSession:
                 try:
                     count = self.db_integration.add_questions_to_bank(
                         self.job_title,
-                        [q[0] for q in self.question_response_pairs]
+                        questions_list  # Changed from [q[0] for q in self.question_response_pairs]
                     )
                     self.logger.info(f"Added {count} questions to database bank")
                 except Exception as e:
@@ -558,7 +590,7 @@ class InterviewSession:
         """Find candidates with similar response patterns."""
         try:
             combined_responses = " ".join([
-                pair[1] for pair in self.question_response_pairs
+                qr_pair["response"] for qr_pair in self.question_response_pairs
             ])
             
             candidates = self.interview_engine.find_similar_candidates_in_db(

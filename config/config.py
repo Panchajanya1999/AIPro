@@ -50,6 +50,10 @@ class InterviewConfig:
     response_window_max: int = int(os.getenv("RESPONSE_WINDOW_MAX", "5"))  # minutes
     panel_intro_delay: float = float(os.getenv("PANEL_INTRO_DELAY", "1.0"))  # seconds
     
+    # Follow-up questions settings
+    min_follow_ups: int = int(os.getenv("MIN_FOLLOW_UPS", "1"))
+    max_follow_ups: int = int(os.getenv("MAX_FOLLOW_UPS", "2"))
+    
     # Database settings
     max_similar_responses: int = int(os.getenv("MAX_SIMILAR_RESPONSES", "3"))
     max_similar_candidates: int = int(os.getenv("MAX_SIMILAR_CANDIDATES", "3"))
@@ -77,6 +81,14 @@ class InterviewConfig:
         common_rates = [8000, 16000, 22050, 44100, 48000]
         if self.sample_rate not in common_rates:
             errors.append(f"Unusual sample_rate: {self.sample_rate}. Common rates are: {', '.join(map(str, common_rates))}")
+        
+        # Validate follow-up settings
+        if self.min_follow_ups < 0:
+            errors.append("min_follow_ups cannot be negative")
+        if self.max_follow_ups < self.min_follow_ups:
+            errors.append("max_follow_ups must be greater than or equal to min_follow_ups")
+        if self.max_follow_ups > 5:
+            errors.append("max_follow_ups should not exceed 5 for reasonable interview duration")
         
         # Validate grade settings
         if self.min_grade < 0:

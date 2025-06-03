@@ -279,7 +279,7 @@ class InterviewEngine:
             return "Could you please provide more specific details about your approach?"
     
     def grade_response(self, question: str, candidate_response: str, 
-                      follow_up_response: str, jd: str, resume: str) -> int:
+                      all_responses: str, jd: str, resume: str) -> int:
         """
         Grade candidate's responses on a 0-10 scale.
         
@@ -295,9 +295,9 @@ class InterviewEngine:
         """
         prompt = f"""
         You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
-        The candidate responded: "{candidate_response}"
-        You followed up with a question or feedback, and the candidate responded: "{follow_up_response}"
-        Based on the job description and resume below, evaluate both responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10, where:
+        The candidate's initial response: "{candidate_response}"
+        All responses including follow-ups: "{all_responses}"
+        Based on the job description and resume below, evaluate all responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10, where:
         - 0: Completely irrelevant or no response.
         - 5: Moderately relevant, but lacks detail or clarity.
         - 10: Highly relevant, clear, and well-aligned with the job.
@@ -350,13 +350,13 @@ class InterviewEngine:
         average = sum(grades) / len(grades)
         return round(average, 2)
     
-    def generate_overall_comment(self, question_response_pairs: List[Tuple], 
-                               grades: List[int], jd: str, resume: str) -> str:
+    def generate_overall_comment(self, question_response_pairs: List[Dict[str, Any]], 
+                           grades: List[int], jd: str, resume: str) -> str:
         """
         Generate overall performance comment for candidate.
         
         Args:
-            question_response_pairs: List of (question, response, follow_up, follow_up_response)
+            question_response_pairs: List of dictionaries with question, response, and follow_ups
             grades: List of grades for each question
             jd: Job description
             resume: Resume content
@@ -368,10 +368,16 @@ class InterviewEngine:
         
         # Build summary
         summary = ""
-        for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):
-            summary += f"Question {i}: {question}\n"
-            summary += f"Response: {response}\n"
-            summary += f"Follow-up Response: {follow_up_response}\n"
+        for i, qr_pair in enumerate(question_response_pairs, 1):
+            summary += f"Question {i}: {qr_pair['question']}\n"
+            summary += f"Response: {qr_pair['response']}\n"
+            
+            # Include all follow-ups
+            if qr_pair['follow_ups']:
+                for j, (follow_up, follow_up_response) in enumerate(qr_pair['follow_ups'], 1):
+                    summary += f"Follow-up {j}: {follow_up}\n"
+                    summary += f"Follow-up Response {j}: {follow_up_response}\n"
+            
             summary += f"Grade: {grades[i-1]}/10\n\n"
         
         prompt = f"""

@@ -87,15 +87,15 @@ def save_interview_session(candidate_id, candidate_name, job_title, question_res
         session_metadata.update(extra_metadata)
     
     # Add each question and response to metadata
-    for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):
-        session_metadata["questions"].append({
+    for i, qr_data in enumerate(question_response_pairs, 1):
+        question_data = {
             "question_number": i,
-            "question": question,
-            "response": response,
-            "follow_up_question": follow_up,
-            "follow_up_response": follow_up_response,
+            "question": qr_data["question"],
+            "response": qr_data["response"],
+            "follow_ups": qr_data["follow_ups"],
             "grade": grades[i-1]
-        })
+        }
+        session_metadata["questions"].append(question_data)
     
     # Add final comment
     session_metadata["overall_comment"] = candidate_comment
@@ -111,11 +111,14 @@ def save_interview_session(candidate_id, candidate_name, job_title, question_res
     transcript += f"Position: {job_title}\n\n"
     transcript += "Questions and Responses:\n"
     
-    for i, (question, response, follow_up, follow_up_response) in enumerate(question_response_pairs, 1):
-        transcript += f"Question {i}: {question}\n"
-        transcript += f"Candidate Response: {response}\n"
-        transcript += f"Follow-up Question: {follow_up}\n"
-        transcript += f"Follow-up Response: {follow_up_response}\n"
+    for i, qr_data in enumerate(question_response_pairs, 1):
+        transcript += f"Question {i}: {qr_data['question']}\n"
+        transcript += f"Candidate Response: {qr_data['response']}\n"
+        
+        for j, (follow_up, follow_up_response) in enumerate(qr_data['follow_ups'], 1):
+            transcript += f"Follow-up {j}: {follow_up}\n"
+            transcript += f"Follow-up Response {j}: {follow_up_response}\n"
+        
         transcript += f"Grade: {grades[i-1]}/10\n\n"
     
     transcript += f"Average Grade: {average_grade}/10\n\n"

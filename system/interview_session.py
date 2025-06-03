@@ -348,9 +348,6 @@ class InterviewSession:
                 except Exception as e:
                     self.logger.error(f"Failed to save response to database: {e}")
             
-            # Find similar responses
-            similar_responses = self._find_similar_responses(candidate_response)
-            
             # Determine number of follow-ups for this question
             num_follow_ups = random.randint(
                 self.config.min_follow_ups, 
@@ -440,22 +437,6 @@ class InterviewSession:
         except Exception as e:
             self.logger.error(f"Error in question round: {e}")
             return False
-    
-    def _find_similar_responses(self, response: str) -> List[str]:
-        """Find similar high-quality responses from database."""
-        try:
-            with quiet_chromadb():
-                responses, metadata = self.interview_engine.find_similar_high_quality_responses(
-                    response, min_grade=8, n=2
-                )
-            
-            if responses:
-                self.logger.info(f"Found {len(responses)} similar high-quality responses")
-            return responses
-            
-        except Exception as e:
-            self.logger.error(f"Error finding similar responses: {e}")
-            return []
     
     def _store_responses_in_db(self, question: str, response: str, 
                           follow_up_pairs: List[Tuple[str, str]], 

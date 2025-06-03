@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ChromaDB configuration from environment
-CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "../databases/chroma_db")
+CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./databases/chroma_db")
 CHROMA_EMBEDDING_MODEL = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 
 def setup_chromadb():

@@ -53,6 +53,10 @@ class InterviewConfig:
     # Follow-up questions settings
     min_follow_ups: int = int(os.getenv("MIN_FOLLOW_UPS", "1"))
     max_follow_ups: int = int(os.getenv("MAX_FOLLOW_UPS", "2"))
+    # Adaptive follow-up settings
+    adaptive_follow_ups: bool = os.getenv("ADAPTIVE_FOLLOW_UPS", "true").lower() == "true"
+    grade_threshold_reduce_followups: int = int(os.getenv("GRADE_THRESHOLD_REDUCE_FOLLOWUPS", "8"))
+    grade_threshold_increase_followups: int = int(os.getenv("GRADE_THRESHOLD_INCREASE_FOLLOWUPS", "5"))
     
     # Database settings
     max_similar_responses: int = int(os.getenv("MAX_SIMILAR_RESPONSES", "3"))
@@ -89,7 +93,18 @@ class InterviewConfig:
             errors.append("max_follow_ups must be greater than or equal to min_follow_ups")
         if self.max_follow_ups > 5:
             errors.append("max_follow_ups should not exceed 5 for reasonable interview duration")
-        
+
+        # Validate adaptive follow-up settings
+        if self.adaptive_follow_ups:
+            if self.grade_threshold_reduce_followups <= self.grade_threshold_increase_followups:
+                errors.append("grade_threshold_reduce_followups must be greater than grade_threshold_increase_followups")
+            if self.grade_threshold_reduce_followups > self.max_grade:
+                errors.append(f"grade_threshold_reduce_followups cannot exceed max_grade ({self.max_grade})")
+            if self.grade_threshold_increase_followups < self.min_grade:
+                errors.append(f"grade_threshold_increase_followups cannot be less than min_grade ({self.min_grade})")
+        if not self.adaptive_follow_ups and (self.grade_threshold_reduce_followups != 8 or self.grade_threshold_increase_followups != 5):
+            errors.append("If adaptive_follow_ups is false, grade_threshold_reduce_followups must be 8 and grade_threshold_increase_followups must be 5")
+
         # Validate grade settings
         if self.min_grade < 0:
             errors.append("min_grade cannot be negative")

@@ -348,12 +348,34 @@ class InterviewSession:
                 except Exception as e:
                     self.logger.error(f"Failed to save response to database: {e}")
             
-            # Determine number of follow-ups for this question
-            num_follow_ups = random.randint(
-                self.config.min_follow_ups, 
-                self.config.max_follow_ups
-            )
-            self.logger.info(f"Will ask {num_follow_ups} follow-up questions")
+            # Grade the initial response first to determine follow-ups if adaptive mode is on
+            if self.config.adaptive_follow_ups:
+                initial_grade = self.interview_engine.grade_response(
+                    question, candidate_response, candidate_response,
+                    self.jd, self.resume
+                )
+                self.logger.info(f"Initial response grade: {initial_grade}/10")
+                
+                # Determine follow-ups based on grade
+                if initial_grade >= self.config.grade_threshold_reduce_followups:
+                    # Excellent response (8-10) - minimum follow-ups
+                    num_follow_ups = self.config.min_follow_ups
+                    self.logger.info(f"High-quality response (grade {initial_grade}), using minimum follow-ups: {num_follow_ups}")
+                elif initial_grade <= self.config.grade_threshold_increase_followups:
+                    # Poor response (0-5) - maximum follow-ups
+                    num_follow_ups = self.config.max_follow_ups
+                    self.logger.info(f"Low-quality response (grade {initial_grade}), using maximum follow-ups: {num_follow_ups}")
+                else:
+                    # Average response (6-7) - random between min and max
+                    num_follow_ups = random.randint(self.config.min_follow_ups, self.config.max_follow_ups)
+                    self.logger.info(f"Average response (grade {initial_grade}), using random follow-ups: {num_follow_ups}")
+            else:
+                # Non-adaptive mode - use random as before
+                num_follow_ups = random.randint(
+                    self.config.min_follow_ups, 
+                    self.config.max_follow_ups
+                )
+                self.logger.info(f"Non-adaptive mode: Will ask {num_follow_ups} follow-up questions")
 
             # Store all follow-up Q&As
             follow_up_pairs = []

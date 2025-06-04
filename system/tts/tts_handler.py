@@ -172,17 +172,19 @@ class TTSHandler:
             if self.config.multi_voice_enabled and self.multi_voice:
                 self._speak_multi_voice(text, emotion, force_speaker)
             else:
-                self._speak_single_voice(text)
+                self._speak_single_voice(text, emotion)
             return True
         except Exception as e:
             self.logger.error(f"Provider speak error: {e}")
             return False
     
-    def _speak_single_voice(self, text: str):
+    def _speak_single_voice(self, text: str, emotion: Optional[str] = None):
         """Speak using single voice TTS."""
         self.logger.debug(f"Speaking with single voice: {text[:50]}...")
-        if hasattr(self.single_voice, 'speak_with_emotion'):
-            self.single_voice.speak(text)
+
+        # Use provider-specific emotion support if available
+        if emotion and hasattr(self.single_voice, 'speak_with_emotion'):
+            self.single_voice.speak_with_emotion(text, emotion)
         else:
             self.single_voice.speak(text)
     

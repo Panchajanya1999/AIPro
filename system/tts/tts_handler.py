@@ -1,6 +1,7 @@
-# system/tts_handler.py
+# system/tts_handler.py - Updated version with OpenAI TTS support
 
 import logging
+import os
 import time
 from typing import Optional, List, Dict, Literal
 from enum import Enum
@@ -8,6 +9,20 @@ from enum import Enum
 from voice.edgeTTS import EdgeTTSVoice
 from voice.multiedgeTTS import MultiVoiceEdgeTTS
 from utils import quiet_edge_tts
+
+# Import OpenAI TTS if available
+try:
+    from voice.openaiTTS import OpenAITTSVoice, MultiVoiceOpenAITTS
+    OPENAI_TTS_AVAILABLE = True
+except ImportError:
+    OPENAI_TTS_AVAILABLE = False
+    logging.warning("OpenAI TTS not available")
+
+
+class TTSProvider(str, Enum):
+    """Available TTS providers"""
+    EDGE = "edge"
+    OPENAI = "openai"
 
 
 class InterviewMode(Enum):
@@ -19,7 +34,7 @@ class InterviewMode(Enum):
 
 
 class TTSHandler:
-    """Handles text-to-speech operations with support for single and multi-voice modes."""
+    """Handles text-to-speech operations with support for multiple providers and modes."""
     
     def __init__(self, config, logger: Optional[logging.Logger] = None):
         """
@@ -31,6 +46,10 @@ class TTSHandler:
         """
         self.config = config
         self.logger = logger or logging.getLogger(__name__)
+        
+        # Determine TTS provider from environment or config
+        provider_from_env = os.getenv('TTS_PROVIDER', 'edge').lower()
+        self.tts_provider = TTSProvider(config.__dict__.get('tts_provider', provider_from_env))
         
         # Voice instances
         self.single_voice = None
@@ -46,28 +65,54 @@ class TTSHandler:
     def _initialize_voices(self):
         """Initialize voice instances based on configuration."""
         try:
-            if not self.config.multi_voice_enabled:
-                self.logger.info("Initializing single voice TTS")
-                self.single_voice = EdgeTTSVoice(
-                    voice=self.config.default_voice,
-                    rate=self.config.voice_rate,
-                    volume=self.config.voice_volume
-                )
-                self.logger.info(f"Single voice initialized: {self.config.default_voice}")
-            else:
-                self.logger.info("Initializing multi-voice TTS panel")
-                self.multi_voice = MultiVoiceEdgeTTS()
-                self.multi_voice.set_interview_mode(self.config.interview_mode)
-                self.logger.info(f"Multi-voice panel initialized in {self.config.interview_mode} mode")
+            if self.tts_provider == TTSProvider.OPENAI:
+                if not OPENAI_TTS_AVAILABLE:
+                    self.logger.warning("OpenAI TTS requested but not available, falling back to Edge TTS")
+                    self.tts_provider = TTSProvider.EDGE
+                else:
+                    self._initialize_openai_voices()
+                    return
+            
+            # Default to Edge TTS
+            self._initialize_edge_voices()
+            
         except Exception as e:
             self.logger.error(f"Error initializing TTS voices: {e}")
-            # Fallback to single voice if multi-voice fails
-            self._fallback_to_single_voice()
+            # Fallback to Edge TTS single voice
+            self._fallback_to_edge_single_voice()
     
-    def _fallback_to_single_voice(self):
-        """Fallback to single voice mode if multi-voice initialization fails."""
+    def _initialize_edge_voices(self):
+        """Initialize Edge TTS voices"""
+        if not self.config.multi_voice_enabled:
+            self.logger.info("Initializing Edge TTS single voice")
+            self.single_voice = EdgeTTSVoice(
+                voice=self.config.default_voice,
+                rate=self.config.voice_rate,
+                volume=self.config.voice_volume
+            )
+            self.logger.info(f"Edge TTS single voice initialized: {self.config.default_voice}")
+        else:
+            self.logger.info("Initializing Edge TTS multi-voice panel")
+            self.multi_voice = MultiVoiceEdgeTTS()
+            self.multi_voice.set_interview_mode(self.config.interview_mode)
+            self.logger.info(f"Edge TTS multi-voice panel initialized in {self.config.interview_mode} mode")
+    
+    def _initialize_openai_voices(self):
+        """Initialize OpenAI TTS voices"""
+        if not self.config.multi_voice_enabled:
+            self.logger.info("Initializing OpenAI TTS single voice")
+            self.single_voice = OpenAITTSVoice()
+            self.logger.info("OpenAI TTS single voice initialized")
+        else:
+            self.logger.info("Initializing OpenAI TTS multi-voice panel")
+            self.multi_voice = MultiVoiceOpenAITTS()
+            self.multi_voice.set_interview_mode(self.config.interview_mode)
+            self.logger.info(f"OpenAI TTS multi-voice panel initialized in {self.config.interview_mode} mode")
+    
+    def _fallback_to_edge_single_voice(self):
+        """Fallback to Edge TTS single voice mode if other initialization fails."""
         try:
-            self.logger.warning("Falling back to single voice mode")
+            self.logger.warning("Falling back to Edge TTS single voice mode")
             self.multi_voice = None
             self.single_voice = EdgeTTSVoice(
                 voice=self.config.default_voice,
@@ -75,6 +120,7 @@ class TTSHandler:
                 volume=self.config.voice_volume
             )
             self.config.multi_voice_enabled = False
+            self.tts_provider = TTSProvider.EDGE
         except Exception as e:
             self.logger.error(f"Failed to initialize fallback voice: {e}")
             raise
@@ -100,14 +146,17 @@ class TTSHandler:
         self.speech_count += 1
         
         try:
-            with quiet_edge_tts():
-                if self.config.multi_voice_enabled and self.multi_voice:
-                    self._speak_multi_voice(text, emotion, force_speaker)
-                else:
-                    self._speak_single_voice(text)
+            # Use appropriate suppression based on provider
+            if self.tts_provider == TTSProvider.EDGE:
+                with quiet_edge_tts():
+                    success = self._speak_with_provider(text, emotion, force_speaker)
+            else:
+                # OpenAI TTS doesn't need special suppression
+                success = self._speak_with_provider(text, emotion, force_speaker)
             
-            self.logger.debug(f"Successfully spoke text ({len(text)} chars)")
-            return True
+            if success:
+                self.logger.debug(f"Successfully spoke text ({len(text)} chars)")
+            return success
             
         except Exception as e:
             self.logger.error(f"TTS error: {e}")
@@ -116,17 +165,33 @@ class TTSHandler:
         finally:
             self.is_speaking = False
     
+    def _speak_with_provider(self, text: str, emotion: Optional[str] = None,
+                           force_speaker: Optional[str] = None) -> bool:
+        """Speak using the configured provider"""
+        try:
+            if self.config.multi_voice_enabled and self.multi_voice:
+                self._speak_multi_voice(text, emotion, force_speaker)
+            else:
+                self._speak_single_voice(text)
+            return True
+        except Exception as e:
+            self.logger.error(f"Provider speak error: {e}")
+            return False
+    
     def _speak_single_voice(self, text: str):
         """Speak using single voice TTS."""
         self.logger.debug(f"Speaking with single voice: {text[:50]}...")
-        self.single_voice.speak(text)
+        if hasattr(self.single_voice, 'speak_with_emotion'):
+            self.single_voice.speak(text)
+        else:
+            self.single_voice.speak(text)
     
     def _speak_multi_voice(self, text: str, emotion: Optional[str] = None, 
                           force_speaker: Optional[str] = None):
         """Speak using multi-voice TTS panel."""
         self.logger.debug(f"Speaking with multi-voice panel: {text[:50]}...")
         
-        if emotion:
+        if emotion and hasattr(self.multi_voice, 'speak_with_emotion'):
             self.multi_voice.speak_with_emotion(text, emotion)
         elif force_speaker:
             self.multi_voice.speak(text, force_speaker=force_speaker)
@@ -137,8 +202,8 @@ class TTSHandler:
         """Fallback speech method if primary TTS fails."""
         try:
             self.logger.warning("Using fallback TTS method")
-            # Try to reinitialize and speak
-            self._fallback_to_single_voice()
+            # Try to reinitialize with Edge TTS and speak
+            self._fallback_to_edge_single_voice()
             if self.single_voice:
                 self.single_voice.speak(text)
                 return True
@@ -213,8 +278,12 @@ class TTSHandler:
         if self.config.multi_voice_enabled and self.multi_voice:
             self.speak(text, emotion=emotion)
         else:
-            # In single voice mode, just speak normally
-            self.speak(text)
+            # In single voice mode with OpenAI, we can still use emotions
+            if self.tts_provider == TTSProvider.OPENAI and hasattr(self.single_voice, 'speak_with_emotion'):
+                self.single_voice.speak_with_emotion(text, emotion)
+            else:
+                # Regular Edge TTS single voice
+                self.speak(text)
     
     def announce_grade(self, grade: int, max_grade: int = 10):
         """
@@ -244,29 +313,35 @@ class TTSHandler:
     
     def change_voice_settings(self, voice: Optional[str] = None, 
                             rate: Optional[str] = None, 
-                            volume: Optional[str] = None):
+                            volume: Optional[str] = None,
+                            speed: Optional[float] = None):
         """
-        Change voice settings for single voice mode.
+        Change voice settings.
         
         Args:
-            voice: New voice name
-            rate: New speech rate (e.g., "+10%")
-            volume: New volume (e.g., "+5%")
+            voice: New voice name (Edge TTS only)
+            rate: New speech rate (Edge TTS only)
+            volume: New volume (Edge TTS only)
+            speed: New speed (OpenAI TTS only, 0.25-4.0)
         """
         if not self.single_voice:
             self.logger.warning("Cannot change voice settings - single voice not initialized")
             return
         
         try:
-            if voice:
-                self.single_voice.set_voice(voice)
-                self.config.default_voice = voice
-            if rate:
-                self.single_voice.set_rate(rate)
-                self.config.voice_rate = rate
-            if volume:
-                self.single_voice.set_volume(volume)
-                self.config.voice_volume = volume
+            if self.tts_provider == TTSProvider.EDGE:
+                if voice:
+                    self.single_voice.set_voice(voice)
+                    self.config.default_voice = voice
+                if rate:
+                    self.single_voice.set_rate(rate)
+                    self.config.voice_rate = rate
+                if volume:
+                    self.single_voice.set_volume(volume)
+                    self.config.voice_volume = volume
+            elif self.tts_provider == TTSProvider.OPENAI:
+                if speed and hasattr(self.single_voice, 'set_speed'):
+                    self.single_voice.set_speed(speed)
             
             self.logger.info("Voice settings updated")
         except Exception as e:
@@ -280,9 +355,13 @@ class TTSHandler:
             List of available voice names
         """
         try:
-            if self.single_voice:
+            if self.tts_provider == TTSProvider.EDGE and self.single_voice:
                 voices = self.single_voice.list_voices()
                 return [v['Name'] for v in voices if 'en-' in v['Locale']]
+            elif self.tts_provider == TTSProvider.OPENAI:
+                # OpenAI voices are hardcoded
+                from voice.openaiTTS import OPENAI_VOICES
+                return OPENAI_VOICES
             return []
         except Exception as e:
             self.logger.error(f"Error getting available voices: {e}")
@@ -323,7 +402,7 @@ class TTSHandler:
         """Test TTS functionality with sample text."""
         test_text = "This is a test of the text-to-speech system."
         
-        print("Testing TTS voices...")
+        print(f"Testing {self.tts_provider.value.upper()} TTS voices...")
         
         if self.config.multi_voice_enabled and self.multi_voice:
             print("Testing multi-voice panel:")
@@ -346,11 +425,12 @@ class TTSHandler:
             Dictionary with usage statistics
         """
         return {
+            "provider": self.tts_provider.value,
             "mode": "multi-voice" if self.config.multi_voice_enabled else "single-voice",
             "speech_count": self.speech_count,
             "is_speaking": self.is_speaking,
             "interview_mode": self.config.interview_mode if self.config.multi_voice_enabled else None,
-            "default_voice": self.config.default_voice
+            "default_voice": self.config.default_voice if self.tts_provider == TTSProvider.EDGE else "random"
         }
     
     def cleanup(self):

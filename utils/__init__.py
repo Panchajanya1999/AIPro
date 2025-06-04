@@ -5,18 +5,18 @@ Utility modules for AIPPro Interview System
 """
 
 # Import noise suppressor first to initialize quiet mode
-from . import noise_suppressor
+from .audio import noise_suppressor
 
-from .resource_manager import (
+from .resources.resource_manager import (
     ResourceManager,
     interview_resources,
     managed_temp_file,
     cleanup_audio_files
 )
 
-from .logger_config import setup_logging, quiet_mode
+from .logging.logger_config import setup_logging, quiet_mode
 
-from .validation import (
+from .validation.validation import (
     ValidationError,
     sanitize_filename,
     validate_job_description,
@@ -26,7 +26,7 @@ from .validation import (
     validate_openai_response  # Backward compatibility
 )
 
-from .noise_suppressor import (
+from .audio.noise_suppressor import (
     suppress_stdout_stderr,
     suppress_specific_warnings,
     quiet_chromadb,

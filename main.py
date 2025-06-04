@@ -16,8 +16,8 @@ from system.interview.interview_session import InterviewSession
 
 # Utilities
 from utils import setup_logging, cleanup_audio_files, quiet_whisper
-from utils.resource_manager import interview_resources
-from utils.memory_utils import MemoryManager
+from utils.resources.resource_manager import interview_resources
+from utils.memory.memory_utils import MemoryManager
 
 # Setup logging
 logger = setup_logging(logging.INFO)

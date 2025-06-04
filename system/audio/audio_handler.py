@@ -16,7 +16,7 @@ from utils import (
     quiet_whisper,
     managed_temp_file
 )
-from utils.resource_manager import ResourceManager
+from utils.resources.resource_manager import ResourceManager
 
 # Load environment variables
 load_dotenv()

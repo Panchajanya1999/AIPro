@@ -28,8 +28,8 @@ from utils import (
     quiet_chromadb,
     ValidationError
 )
-from utils.resource_manager import ResourceManager
-from utils.memory_utils import MemoryManager
+from utils.resources.resource_manager import ResourceManager
+from utils.memory.memory_utils import MemoryManager
 
 from dotenv import load_dotenv
 

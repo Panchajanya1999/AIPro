@@ -3,7 +3,7 @@
 import os
 import sys
 import pygame
-from system.llm_provider import get_llm_client
+from system.llm_providers.llm_provider import get_llm_client
 import whisper
 import logging
 from dotenv import load_dotenv
@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from config import config
 
 # System components
-from system.interview_session import InterviewSession
+from system.interview.interview_session import InterviewSession
 
 # Utilities
 from utils import setup_logging, cleanup_audio_files, quiet_whisper

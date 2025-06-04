@@ -11,8 +11,8 @@ from utils import (
     quiet_chromadb,
     suppress_specific_warnings
 )
-from system.llm_provider import BaseLLMProvider
-from system.chromaDB import (
+from system.llm_providers.llm_provider import BaseLLMProvider
+from system.database.chromaDB import (
     setup_chromadb,
     find_relevant_questions,
     add_standard_questions,

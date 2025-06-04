@@ -7,17 +7,17 @@ from datetime import datetime
 import random
 from typing import List, Tuple, Dict, Optional, Any
 
-from system.file_handlers import FileHandler
-from system.interview_engine import InterviewEngine
-from system.audio_handler import AudioHandler
-from system.tts_handler import TTSHandler
-from system.unique_identifier import (
+from system.file_handling.file_handlers import FileHandler
+from system.interview.interview_engine import InterviewEngine
+from system.audio.audio_handler import AudioHandler
+from system.tts.tts_handler import TTSHandler
+from system.utils.unique_identifier import (
     generate_candidate_id,
     create_candidate_directory,
     save_interview_data,
     save_interview_session
 )
-from system.chromaDB import (
+from system.database.chromaDB import (
     get_chromadb_stats,
     store_candidate_response,
     find_similar_responses,
@@ -43,7 +43,7 @@ MEMORY_CHECK_INTERVAL = int(os.getenv("MEMORY_CHECK_INTERVAL", "3"))
 
 # Database integration
 try:
-    from system.db_integration import DatabaseIntegration
+    from system.database.db_integration import DatabaseIntegration
     DB_AVAILABLE = True
 except ImportError:
     DB_AVAILABLE = False

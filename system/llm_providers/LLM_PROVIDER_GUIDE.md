@@ -113,7 +113,7 @@ LLM_TIMEOUT=30
 Run the test script to verify your configuration:
 
 ```bash
-python test_llm_providers.py
+python system/llm_providers/test_llm_providers.py
 ```
 
 This will:
@@ -167,7 +167,7 @@ If you're upgrading from the OpenAI-only version:
 ### Getting Help
 
 1. **Check the logs** - the system provides detailed error messages
-2. **Run the test script** - `python test_llm_providers.py`
+2. **Run the test script** - `python system/llm_providers/test_llm_providers.py`
 3. **Verify your API keys** - make sure they're valid and have sufficient credits
 4. **Check provider status** - some providers may have outages
 

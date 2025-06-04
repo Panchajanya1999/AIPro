@@ -169,19 +169,22 @@ class InterviewEngine:
         )
     
     def _generate_questions_via_llm(self, jd: str, resume: str, num_questions: int) -> List[str]:
-        """
-        Generate interview questions using LLM.
         
-        Args:
-            jd: Job description
-            resume: Resume content
-            num_questions: Number of questions to generate
-            
-        Returns:
-            List of generated questions
-        """
+        # Add question style to prompt
+        style_instruction = ""
+        if self.config.question_style == "behavioral_only":
+            style_instruction = "Generate ONLY behavioral questions using the STAR method (Situation, Task, Action, Result). Start questions with phrases like 'Tell me about a time when...', 'Describe a situation where...', etc."
+        elif self.config.question_style == "technical_only":
+            style_instruction = "Generate ONLY technical questions about programming concepts, tools, and problem-solving."
+        else:  # mixed
+            style_instruction = f"Generate a mix of technical and behavioral questions. Aim for {num_questions//2} technical and {num_questions//2} behavioral questions."
+        
         prompt = f"""
-        You are an AI interviewer named AIPPro. Your task is to generate exactly {num_questions} relevant interview questions for a candidate based on the following job description and candidate resume. Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
+        You are an AI interviewer named AIPPro. Your task is to generate exactly {num_questions} relevant interview questions for a candidate based on the following job description and candidate resume. 
+        
+        {style_instruction}
+        
+        Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
 
         **Job Description**:
         {jd}
@@ -278,28 +281,31 @@ class InterviewEngine:
             return "Could you please provide more specific details about your approach?"
     
     def grade_response(self, question: str, candidate_response: str, 
-                      all_responses: str, jd: str, resume: str) -> int:
-        """
-        Grade candidate's responses on a 0-10 scale.
+                  all_responses: str, jd: str, resume: str) -> int:
         
-        Args:
-            question: Original question
-            candidate_response: Initial response
-            follow_up_response: Response to follow-up
-            jd: Job description
-            resume: Resume content
-            
-        Returns:
-            Grade (0-10)
-        """
+        # Check if it's a behavioral question
+        behavioral_indicators = ["tell me about a time", "describe a situation", 
+                            "give me an example", "have you ever"]
+        is_behavioral = any(indicator in question.lower() for indicator in behavioral_indicators)
+        
+        grading_criteria = ""
+        if is_behavioral:
+            grading_criteria = """
+            For this behavioral question, evaluate if the response includes:
+            - Situation: Clear context and background
+            - Task: What needed to be done
+            - Action: Specific steps taken
+            - Result: Outcome and learnings
+            """
+        
         prompt = f"""
         You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
         The candidate's initial response: "{candidate_response}"
         All responses including follow-ups: "{all_responses}"
-        Based on the job description and resume below, evaluate all responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10, where:
-        - 0: Completely irrelevant or no response.
-        - 5: Moderately relevant, but lacks detail or clarity.
-        - 10: Highly relevant, clear, and well-aligned with the job.
+        
+        {grading_criteria}
+        
+        Based on the job description and resume below, evaluate all responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10.
         Return only the numerical grade (e.g., 8).
 
         **Job Description**:

@@ -20,6 +20,7 @@ class InterviewConfig:
     num_questions: int = int(os.getenv("AIPPRO_NUM_QUESTIONS", "2"))
     multi_voice_enabled: bool = os.getenv("AIPPRO_MULTI_VOICE", "true").lower() == "true"
     interview_mode: str = os.getenv("AIPPRO_INTERVIEW_MODE", "normal")  # "friendly", "normal", "challenging", "intimidating"
+    question_style: str = os.getenv("QUESTION_STYLE", "mixed")  # "technical_only", "behavioral_only", "mixed"
     
     # Transcript setting
     transcript_file: str = os.getenv("TRANSCRIPT_FILE", "interview_transcript.txt")

@@ -112,7 +112,7 @@ def validate_llm_response(response: str, expected_type: str) -> Tuple[bool, Opti
     
     if expected_type == "grade":
         try:
-            grade = int(response.strip())
+            grade = float(response.strip())
             if 0 <= grade <= 10:
                 return True, None
             else:

@@ -321,8 +321,9 @@ class InterviewEngine:
             # Validate grade
             is_valid, error_msg = validate_llm_response(grade_text, "grade")
             if is_valid:
-                grade = int(grade_text)
-                self.logger.info(f"Response graded: {grade}/10")
+                grade_float = float(grade_text.strip())
+                grade = round(grade_float)  # Round to nearest integer
+                self.logger.info(f"Response graded: {grade_float}/10 (rounded to {grade})")
                 return grade
             else:
                 self.logger.warning(f"Invalid grade format: {error_msg}, using default")

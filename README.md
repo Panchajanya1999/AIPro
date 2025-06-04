@@ -143,7 +143,7 @@ OPENAI_API_KEY=your_api_key_here
 # AIPPRO_NUM_QUESTIONS=5
 # AIPPRO_MULTI_VOICE=true
 # AIPPRO_INTERVIEW_MODE=challenging
-# AIPPRO_OPENAI_MODEL=gpt-4
+# AIPPRO_LLM_MODEL=gpt-4
 ```
 
 5. Prepare interview files:
@@ -179,7 +179,7 @@ Configuration is managed through `config/config.py`. You can override defaults u
 - `AIPPRO_NUM_QUESTIONS`: Number of interview questions (default: 2)
 - `AIPPRO_MULTI_VOICE`: Enable/disable multi-voice panel (default: true)
 - `AIPPRO_INTERVIEW_MODE`: Interview tone - "friendly", "normal", "challenging", "intimidating" (default: "normal")
-- `AIPPRO_OPENAI_MODEL`: GPT model to use (default: "gpt-4.1")
+- `AIPPRO_LLM_MODEL`: LLM model to use (default: "gpt-4")
 
 ### Multi-Voice Panel Modes
 

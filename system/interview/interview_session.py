@@ -202,7 +202,7 @@ class InterviewSession:
                         config={
                             "num_questions": self.config.num_questions,
                             "whisper_model": self.config.whisper_model,
-                            "openai_model": self.config.openai_model
+                            "llm_model": self.config.llm_model
                         }
                     )
                     self.logger.info(f"Database session started: {session_id}")

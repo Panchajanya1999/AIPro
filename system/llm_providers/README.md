@@ -128,7 +128,7 @@ If you're upgrading from the OpenAI-only version:
 
 1. **Your existing configuration will continue to work** - the system maintains backward compatibility
 2. **Optional**: Update your `.env` file to use the new generic names:
-   - `AIPPRO_OPENAI_MODEL` → `LLM_MODEL`
+   - `AIPPRO_LLM_MODEL` → `LLM_MODEL`
    - `OPENAI_MAX_TOKENS_*` → `LLM_MAX_TOKENS_*`
 3. **No code changes required** - the interview system automatically uses the new provider system
 

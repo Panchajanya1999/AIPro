@@ -7,10 +7,11 @@ import os
 from dotenv import load_dotenv
 
 from utils import (
-    validate_openai_response,
+    validate_llm_response,
     quiet_chromadb,
     suppress_specific_warnings
 )
+from system.llm_provider import BaseLLMProvider
 from system.chromaDB import (
     setup_chromadb,
     find_relevant_questions,
@@ -23,25 +24,25 @@ from system.chromaDB import (
 # Load environment variables
 load_dotenv()
 
-# OpenAI API configuration from environment
-OPENAI_MAX_TOKENS_QUESTIONS = int(os.getenv("OPENAI_MAX_TOKENS_QUESTIONS", "500"))
-OPENAI_MAX_TOKENS_FOLLOWUP = int(os.getenv("OPENAI_MAX_TOKENS_FOLLOWUP", "100"))
-OPENAI_MAX_TOKENS_GRADE = int(os.getenv("OPENAI_MAX_TOKENS_GRADE", "10"))
-OPENAI_MAX_TOKENS_COMMENT = int(os.getenv("OPENAI_MAX_TOKENS_COMMENT", "100"))
+# LLM API configuration from environment
+LLM_MAX_TOKENS_QUESTIONS = int(os.getenv("LLM_MAX_TOKENS_QUESTIONS", os.getenv("OPENAI_MAX_TOKENS_QUESTIONS", "500")))
+LLM_MAX_TOKENS_FOLLOWUP = int(os.getenv("LLM_MAX_TOKENS_FOLLOWUP", os.getenv("OPENAI_MAX_TOKENS_FOLLOWUP", "100")))
+LLM_MAX_TOKENS_GRADE = int(os.getenv("LLM_MAX_TOKENS_GRADE", os.getenv("OPENAI_MAX_TOKENS_GRADE", "10")))
+LLM_MAX_TOKENS_COMMENT = int(os.getenv("LLM_MAX_TOKENS_COMMENT", os.getenv("OPENAI_MAX_TOKENS_COMMENT", "100")))
 
 class InterviewEngine:
     """Handles interview question generation, response evaluation, and grading."""
     
-    def __init__(self, openai_client, config, logger: Optional[logging.Logger] = None):
+    def __init__(self, llm_client: BaseLLMProvider, config, logger: Optional[logging.Logger] = None):
         """
         Initialize InterviewEngine with dependencies.
         
         Args:
-            openai_client: OpenAI client instance
+            llm_client: LLM provider client instance
             config: Application configuration
             logger: Logger instance for logging operations
         """
-        self.openai = openai_client
+        self.llm = llm_client
         self.config = config
         self.logger = logger or logging.getLogger(__name__)
         
@@ -190,19 +191,18 @@ class InterviewEngine:
         """
         
         try:
-            response = self.openai.chat.completions.create(
-                model=self.config.openai_model,
+            response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=OPENAI_MAX_TOKENS_QUESTIONS
+                max_tokens=LLM_MAX_TOKENS_QUESTIONS
             )
-            self.logger.debug("OpenAI response received for questions")
+            self.logger.debug(f"{self.config.llm_provider} response received for questions")
             
-            response_text = response.choices[0].message.content.strip()
+            response_text = response.content
             
             # Validate response
-            is_valid, error_msg = validate_openai_response(response_text, "questions")
+            is_valid, error_msg = validate_llm_response(response_text, "questions")
             if not is_valid:
-                self.logger.warning(f"Invalid questions from OpenAI: {error_msg}")
+                self.logger.warning(f"Invalid questions from LLM: {error_msg}")
                 return []
             
             # Parse questions
@@ -263,13 +263,12 @@ class InterviewEngine:
         
         try:
             self.logger.debug("Generating follow-up question")
-            response = self.openai.chat.completions.create(
-                model=self.config.openai_model,
+            response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=OPENAI_MAX_TOKENS_FOLLOWUP
+                max_tokens=LLM_MAX_TOKENS_FOLLOWUP
             )
             
-            follow_up = response.choices[0].message.content.strip()
+            follow_up = response.content
             self.logger.debug(f"Generated follow-up: {follow_up[:50]}...")
             return follow_up
             
@@ -312,16 +311,15 @@ class InterviewEngine:
         
         try:
             self.logger.debug("Grading candidate response")
-            response = self.openai.chat.completions.create(
-                model=self.config.openai_model,
+            response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=OPENAI_MAX_TOKENS_GRADE
+                max_tokens=LLM_MAX_TOKENS_GRADE
             )
             
-            grade_text = response.choices[0].message.content.strip()
+            grade_text = response.content
             
             # Validate grade
-            is_valid, error_msg = validate_openai_response(grade_text, "grade")
+            is_valid, error_msg = validate_llm_response(grade_text, "grade")
             if is_valid:
                 grade = int(grade_text)
                 self.logger.info(f"Response graded: {grade}/10")
@@ -394,13 +392,12 @@ class InterviewEngine:
         """
         
         try:
-            response = self.openai.chat.completions.create(
-                model=self.config.openai_model,
+            response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=OPENAI_MAX_TOKENS_COMMENT
+                max_tokens=LLM_MAX_TOKENS_COMMENT
             )
             
-            comment = response.choices[0].message.content.strip()
+            comment = response.content
             self.logger.info("Generated overall performance comment")
             return comment
             

@@ -105,8 +105,8 @@ def validate_audio_quality(audio_data, sample_rate: int) -> Tuple[bool, Optional
     
     return True, None
 
-def validate_openai_response(response: str, expected_type: str) -> Tuple[bool, Optional[str]]:
-    """Validate OpenAI API responses"""
+def validate_llm_response(response: str, expected_type: str) -> Tuple[bool, Optional[str]]:
+    """Validate LLM API responses"""
     if not response or len(response.strip()) == 0:
         return False, f"Empty {expected_type} response from API"
     
@@ -132,6 +132,9 @@ def validate_openai_response(response: str, expected_type: str) -> Tuple[bool, O
             return False, "Response does not contain valid questions"
     
     return True, None
+
+# Backward compatibility alias
+validate_openai_response = validate_llm_response
 
 # Usage example:
 # from validation import validate_job_description, validate_resume, ValidationError

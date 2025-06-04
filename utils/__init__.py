@@ -22,7 +22,8 @@ from .validation import (
     validate_job_description,
     validate_resume,
     validate_audio_quality,
-    validate_openai_response
+    validate_llm_response,
+    validate_openai_response  # Backward compatibility
 )
 
 from .noise_suppressor import (
@@ -45,7 +46,8 @@ __all__ = [
     'validate_job_description',
     'validate_resume',
     'validate_audio_quality',
-    'validate_openai_response',
+    'validate_llm_response',
+    'validate_openai_response',  # Backward compatibility
     'suppress_stdout_stderr',
     'suppress_specific_warnings',
     'quiet_chromadb',

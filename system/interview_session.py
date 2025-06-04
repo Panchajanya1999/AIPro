@@ -53,13 +53,13 @@ except ImportError:
 class InterviewSession:
     """Orchestrates a complete interview session from start to finish."""
     
-    def __init__(self, config, openai_client, whisper_model, logger: Optional[logging.Logger] = None):
+    def __init__(self, config, llm_client, whisper_model, logger: Optional[logging.Logger] = None):
         """
         Initialize InterviewSession with all necessary components.
         
         Args:
             config: Application configuration
-            openai_client: OpenAI client instance
+            llm_client: LLM provider client instance
             whisper_model: Pre-loaded Whisper model
             logger: Logger instance
         """
@@ -82,7 +82,7 @@ class InterviewSession:
         
         # Initialize handlers
         self.file_handler = FileHandler(logger)
-        self.interview_engine = InterviewEngine(openai_client, config, logger)
+        self.interview_engine = InterviewEngine(llm_client, config, logger)
         self.audio_handler = AudioHandler(config, whisper_model, logger)
         self.tts_handler = TTSHandler(config, logger)
         

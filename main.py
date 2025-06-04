@@ -3,7 +3,7 @@
 import os
 import sys
 import pygame
-import openai
+from system.llm_provider import get_llm_client
 import whisper
 import logging
 from dotenv import load_dotenv
@@ -34,10 +34,9 @@ def initialize_system():
     if not config.validate():
         raise ValueError("Invalid configuration. Please check the settings.")
     
-    # Initialize OpenAI
-    openai.api_key = os.getenv("OPENAI_API_KEY")
-    if not openai.api_key:
-        raise ValueError("Please set the OPENAI_API_KEY environment variable.")
+    # Initialize LLM client
+    logger.info(f"Initializing LLM provider: {config.llm_provider}")
+    llm_client = get_llm_client(logger=logger)
     
     # Initialize Whisper
     logger.info("Loading Whisper model...")
@@ -47,7 +46,7 @@ def initialize_system():
     # Initialize pygame
     pygame.mixer.init()
     
-    return openai, whisper_model
+    return llm_client, whisper_model
 
 def main():
     """Main interview execution function."""
@@ -55,7 +54,7 @@ def main():
     cleanup_audio_files(max_age_hours=1)
     
     # Initialize components
-    openai_client, whisper_model = initialize_system()
+    llm_client, whisper_model = initialize_system()
     
     # Create memory manager
     memory_manager = MemoryManager(threshold_mb=MEMORY_THRESHOLD_MB)
@@ -66,7 +65,7 @@ def main():
             # Create interview session
             session = InterviewSession(
                 config=config,
-                openai_client=openai_client,
+                llm_client=llm_client,
                 whisper_model=whisper_model,
                 logger=logger
             )

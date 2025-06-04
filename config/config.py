@@ -25,9 +25,14 @@ class InterviewConfig:
     transcript_file: str = os.getenv("TRANSCRIPT_FILE", "interview_transcript.txt")
     
     # Model settings
-    openai_model: str = os.getenv("AIPPRO_OPENAI_MODEL", "gpt-4.1")
+    llm_provider: str = os.getenv("LLM_PROVIDER", "openai")
+    llm_model: str = os.getenv("LLM_MODEL", os.getenv("AIPPRO_OPENAI_MODEL", "gpt-4"))  # Backward compatibility
     whisper_model: str = os.getenv("WHISPER_MODEL", "base")
     embedding_model: str = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    
+    # LLM configuration
+    llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0.7"))
+    llm_timeout: int = int(os.getenv("LLM_TIMEOUT", "30"))
     
     # Voice settings
     default_voice: str = os.getenv("TTS_DEFAULT_VOICE", "en-US-JennyNeural")
@@ -71,6 +76,11 @@ class InterviewConfig:
     def validate(self) -> bool:
         """Validate configuration settings"""
         errors = []
+        
+        # Validate LLM provider
+        valid_providers = ["openai", "groq", "anthropic", "ollama"]
+        if self.llm_provider not in valid_providers:
+            errors.append(f"Invalid llm_provider: {self.llm_provider}. Must be one of: {', '.join(valid_providers)}")
         
         # Validate num_questions
         if self.num_questions < 1 or self.num_questions > 20:
@@ -158,7 +168,8 @@ class InterviewConfig:
                 "multi_voice": self.multi_voice_enabled
             },
             "models": {
-                "openai": self.openai_model,
+                "llm_provider": self.llm_provider,
+                "llm_model": self.llm_model,
                 "whisper": self.whisper_model,
                 "embedding": self.embedding_model
             },

@@ -86,6 +86,14 @@ oauthlib==3.2.2
 onnxruntime==1.22.0
 openai==1.78.1
 openai-whisper @ git+https://github.com/openai/whisper.git@dd985ac4b90cafeef8712f2998d62c59c3e62d22
+
+# Optional LLM Provider Dependencies (install based on your LLM_PROVIDER choice)
+# For Groq: pip install groq
+# groq==0.8.0
+# For Anthropic: pip install anthropic  
+# anthropic==0.25.0
+# For Ollama: pip install ollama
+# ollama==0.2.1
 opencv-python==4.11.0.86
 opentelemetry-api==1.33.0
 opentelemetry-exporter-otlp-proto-common==1.33.0

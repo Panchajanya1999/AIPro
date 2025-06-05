@@ -35,6 +35,7 @@ class LLMProvider(str, Enum):
     GROQ = "groq"
     ANTHROPIC = "anthropic"
     OLLAMA = "ollama"
+    OPENROUTER = "openrouter"
 
 
 @dataclass
@@ -83,6 +84,15 @@ class LLMConfig:
                 provider=provider,
                 model=os.getenv("LLM_MODEL", "llama2"),
                 base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+                temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
+                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+            )
+        elif provider == LLMProvider.OPENROUTER:
+            return cls(
+                provider=provider,
+                model=os.getenv("LLM_MODEL", "deepseek/deepseek-r1-0528:free"),
+                api_key=os.getenv("OPENROUTER_API_KEY"),
+                base_url="https://openrouter.ai/api/v1",
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
                 timeout=int(os.getenv("LLM_TIMEOUT", "30"))
             )
@@ -342,6 +352,61 @@ class OllamaProvider(BaseLLMProvider):
             raise
 
 
+class OpenRouterProvider(BaseLLMProvider):
+    """OpenRouter provider implementation using OpenAI-compatible API"""
+
+    def _validate_dependencies(self):
+        if openai is None:
+            raise ImportError("OpenAI library not installed. Run: pip install openai")
+        if not self.config.api_key:
+            raise ValueError("OpenRouter API key not provided")
+
+    def _initialize_client(self):
+        # Create custom headers for OpenRouter
+        self.headers = {
+            'HTTP-Referer': os.getenv('OPENROUTER_APP_URL', 'http://localhost:3000'),
+            'X-Title': os.getenv('OPENROUTER_APP_NAME', 'AIPPRO')
+        }
+        
+        self.client = openai.OpenAI(
+            api_key=self.config.api_key,
+            base_url=self.config.base_url,
+            timeout=self.config.timeout,
+            default_headers=self.headers
+        )
+
+    def chat_completion(
+        self,
+        messages: List[Dict[str, str]],
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        **kwargs
+    ) -> LLMResponse:
+        try:
+            response = self.client.chat.completions.create(
+                model=self.config.model,
+                messages=messages,
+                max_tokens=max_tokens or self.config.max_tokens,
+                temperature=temperature or self.config.temperature,
+                **kwargs
+            )
+
+            return LLMResponse(
+                content=response.choices[0].message.content.strip(),
+                model=response.model,
+                provider="openrouter",
+                usage={
+                    "prompt_tokens": response.usage.prompt_tokens,
+                    "completion_tokens": response.usage.completion_tokens,
+                    "total_tokens": response.usage.total_tokens
+                } if response.usage else None,
+                finish_reason=response.choices[0].finish_reason
+            )
+        except Exception as e:
+            self.logger.error(f"OpenRouter API error: {e}")
+            raise
+
+
 class LLMProviderFactory:
     """Factory to create LLM provider instances"""
 
@@ -349,7 +414,8 @@ class LLMProviderFactory:
         LLMProvider.OPENAI: OpenAIProvider,
         LLMProvider.GROQ: GroqProvider,
         LLMProvider.ANTHROPIC: AnthropicProvider,
-        LLMProvider.OLLAMA: OllamaProvider
+        LLMProvider.OLLAMA: OllamaProvider,
+        LLMProvider.OPENROUTER: OpenRouterProvider
     }
 
     @classmethod

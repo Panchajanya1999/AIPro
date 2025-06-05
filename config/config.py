@@ -80,7 +80,7 @@ class InterviewConfig:
         errors = []
 
         # Validate LLM provider
-        valid_providers = ["openai", "groq", "anthropic", "ollama"]
+        valid_providers = ["openai", "groq", "anthropic", "ollama", "openrouter"]
         if self.llm_provider not in valid_providers:
             errors.append(f"Invalid llm_provider: {self.llm_provider}. Must be one of: {', '.join(valid_providers)}")
 

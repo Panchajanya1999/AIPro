@@ -82,7 +82,7 @@ def main():
     print(f"  Temperature: {config.llm_temperature}")
 
     # Test each provider
-    providers = ["openai", "groq", "anthropic", "ollama"]
+    providers = ["openai", "groq", "anthropic", "ollama", "openrouter"]
     results = {}
 
     for provider in providers:

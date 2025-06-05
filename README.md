@@ -206,18 +206,25 @@ aippro/
 │   ├── __init__.py
 │   └── config.py              # Centralized configuration
 ├── system/                     # System modules
-│   ├── chromaDB.py            # ChromaDB integration
-│   └── unique_identifier.py   # Candidate ID and file management
+│   ├── database/
+│   │   └── chromaDB.py        # ChromaDB integration
+│   └── utils/
+│       └── unique_identifier.py  # Candidate ID and file management
 ├── voice/                      # Voice modules
 │   ├── edgeTTS.py             # Single voice TTS
 │   └── multiedgeTTS.py        # Multi-voice panel TTS
 ├── utils/                      # Utility modules
 │   ├── __init__.py
-│   ├── resource_manager.py    # Resource and temp file management
-│   ├── logger_config.py       # Logging configuration
-│   ├── validation.py          # Input validation
-│   ├── memory_utils.py        # Memory management
-│   └── noise_suppressor.py    # Suppress third-party noise
+│   ├── resources/
+│   │   └── resource_manager.py  # Resource and temp file management
+│   ├── logging/
+│   │   └── logger_config.py     # Logging configuration
+│   ├── validation/
+│   │   └── validation.py        # Input validation
+│   ├── memory/
+│   │   └── memory_utils.py      # Memory management
+│   └── audio/
+│       └── noise_suppressor.py  # Suppress third-party noise
 ├── management/                 # Management tools
 │   └── check_chromaDB.py      # Database status checker
 ├── databases/                  # ChromaDB storage
@@ -395,6 +402,72 @@ Voice selection is automatic based on content:
 - Test with different voice modes to find the best fit for your use case
 - Monitor the `logs/` directory size and clean up old logs periodically
 - For long interviews, the system automatically manages memory
+
+## Code Quality & Linting
+
+### Linting with Ruff
+
+This project uses [Ruff](https://github.com/astral-sh/ruff) for fast Python linting and code formatting. Ruff is configured to check for code style issues, common errors, and maintain consistent formatting.
+
+### Running Linting Locally
+
+1. **Check for linting issues**:
+   ```bash
+   ruff check .
+   ```
+
+2. **Auto-fix linting issues** (where possible):
+   ```bash
+   ruff check . --fix
+   ```
+
+3. **Check code formatting**:
+   ```bash
+   ruff format --check .
+   ```
+
+4. **Format code automatically**:
+   ```bash
+   ruff format .
+   ```
+
+5. **Show linting statistics**:
+   ```bash
+   ruff check . --statistics
+   ```
+
+### Linting Configuration
+
+Ruff is configured in `pyproject.toml` with:
+- Line length: 88 characters (Black compatible)
+- Python version: 3.9+
+- Enabled rules: pycodestyle (E), Pyflakes (F), isort (I), and more
+- Excluded directories: venv, build, dist, migrations, etc.
+
+### CI/CD Integration
+
+Linting is automatically run on:
+- Every push to `master` or `main` branches
+- Every pull request targeting these branches
+
+The GitHub Actions workflow will fail if there are linting errors or formatting issues.
+
+### Pre-commit Hook (Optional)
+
+To run linting before every commit:
+```bash
+pip install pre-commit
+cat > .pre-commit-config.yaml << EOF
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.7
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+EOF
+pre-commit install
+```
 
 ### Debugging
 

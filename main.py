@@ -20,11 +20,13 @@ from utils import cleanup_audio_files, quiet_whisper, setup_logging
 from utils.memory.memory_utils import MemoryManager
 from utils.resources.resource_manager import interview_resources
 
-# Setup logging
-logger = setup_logging(logging.INFO)
-
 # Load environment variables
 load_dotenv()
+
+# Setup logging with level from environment
+log_level_str = os.getenv('LOG_LEVEL', 'INFO').upper()
+log_level = getattr(logging, log_level_str, logging.INFO)
+logger = setup_logging(log_level)
 
 # Memory management configuration
 MEMORY_THRESHOLD_MB = int(os.getenv("MEMORY_THRESHOLD_MB", "500"))

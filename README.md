@@ -473,7 +473,8 @@ pre-commit install
 
 - Check `logs/aippro_YYYYMMDD.log` for detailed execution logs
 - Check `logs/errors.log` for error stack traces
-- Enable DEBUG level logging by modifying `logger_config.py`
+- Enable DEBUG level logging by setting `LOG_LEVEL=DEBUG` in your `.env` file
+- Available log levels: DEBUG, INFO, WARNING, ERROR, CRITICAL
 - Use `check_chromaDB.py` to verify database state
 
 ## License

@@ -135,16 +135,36 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-4. Create a `.env` file with your OpenAI API key:
-```
-OPENAI_API_KEY=your_api_key_here
+4. Configure your environment:
+```bash
+# Copy the example environment file
+cp .env.example .env
 
-# Optional configuration overrides
-# AIPPRO_NUM_QUESTIONS=5
-# AIPPRO_MULTI_VOICE=true
-# AIPPRO_INTERVIEW_MODE=challenging
-# AIPPRO_LLM_MODEL=gpt-4
+# Edit the .env file and configure the required settings
 ```
+
+**Required Configuration** - Edit your `.env` file and set these values:
+
+```bash
+# 1. Choose your LLM provider and set the corresponding API key
+LLM_PROVIDER=openai  # Options: openai, groq, anthropic, ollama
+
+# Set the API key for your chosen provider:
+OPENAI_API_KEY=your_openai_api_key_here        # Required if using OpenAI
+# GROQ_API_KEY=your_groq_api_key_here          # Required if using Groq
+# ANTHROPIC_API_KEY=your_anthropic_api_key     # Required if using Anthropic
+# OLLAMA_BASE_URL=http://localhost:11434       # Required if using Ollama (ensure Ollama is running)
+
+# 2. Database credentials (only if using PostgreSQL features)
+DB_USER=aippro_user
+DB_PASSWORD=your_secure_password_here
+DB_NAME=aippro
+
+# 3. Optional: If using OpenAI TTS instead of Edge TTS
+# TTS_PROVIDER=openai  # Requires OPENAI_API_KEY above
+```
+
+**All other settings have sensible defaults and are optional.**
 
 5. Prepare interview files:
 ```bash
@@ -156,6 +176,18 @@ mkdir -p resources
    - Responsibilities or Duties
    - Requirements or Required Skills
    - Skills or Competencies
+
+## Quick Start
+
+For the fastest setup with OpenAI:
+
+```bash
+cp .env.example .env
+echo "OPENAI_API_KEY=your_actual_api_key_here" >> .env
+mkdir -p resources
+# Add your jd.txt and resume.pdf to resources/
+python main.py
+```
 
 ## Usage
 

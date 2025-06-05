@@ -423,6 +423,15 @@ Contributions are welcome! Please:
 4. Push to the branch
 5. Open a Pull Request
 
+## Linting
+
+Use Ruff to ensure consistent code style.
+
+```bash
+pip install ruff
+ruff .
+```
+
 ## Support
 
 For issues and questions:

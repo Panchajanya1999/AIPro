@@ -2,18 +2,28 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, desc, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import and_, or_, desc
+from sqlalchemy.orm import Session
 
 from .models import (
-    Organization, JobDescription, Candidate, InterviewSession,
-    InterviewQuestion, CandidateResponse, ResponseGrade,
-    SessionResult, QuestionBank, CandidateSimilarity,
-    SessionStatus, SessionMode, ClientType, QuestionType,
-    RecommendationType
+    Candidate,
+    CandidateResponse,
+    CandidateSimilarity,
+    ClientType,
+    InterviewQuestion,
+    InterviewSession,
+    JobDescription,
+    Organization,
+    QuestionBank,
+    QuestionType,
+    RecommendationType,
+    ResponseGrade,
+    SessionMode,
+    SessionResult,
+    SessionStatus,
 )
 
 # Organization CRUD
@@ -38,7 +48,7 @@ def get_organization_by_name(session: Session, name: str) -> Optional[Organizati
 
 # Candidate CRUD
 
-def create_candidate(session: Session, email: str, name: str, 
+def create_candidate(session: Session, email: str, name: str,
                     phone: str = None, resume_text: str = None,
                     resume_file_path: str = None, meta_data: dict = None) -> Candidate:
     """Create a new candidate or return existing one"""
@@ -46,7 +56,7 @@ def create_candidate(session: Session, email: str, name: str,
     existing = session.query(Candidate).filter(
         Candidate.email == email
     ).first()
-    
+
     if existing:
         # Update existing candidate info
         existing.name = name
@@ -59,7 +69,7 @@ def create_candidate(session: Session, email: str, name: str,
         if meta_data:
             existing.meta_data = meta_data
         return existing
-    
+
     # Create new candidate
     candidate = Candidate(
         email=email,
@@ -117,7 +127,7 @@ def get_active_job_descriptions(session: Session, organization_id: uuid.UUID) ->
 # Interview Session CRUD
 
 def create_interview_session(session: Session, candidate_id: uuid.UUID,
-                           job_description_id: uuid.UUID, 
+                           job_description_id: uuid.UUID,
                            session_mode: SessionMode = SessionMode.STANDARD,
                            client_type: ClientType = ClientType.TERMINAL,
                            config: dict = None) -> InterviewSession:
@@ -142,7 +152,7 @@ def get_session_by_id(session: Session, session_id: uuid.UUID) -> Optional[Inter
     ).first()
 
 
-def update_session_status(session: Session, session_id: uuid.UUID, 
+def update_session_status(session: Session, session_id: uuid.UUID,
                          status: SessionStatus, completed_at: datetime = None) -> Optional[InterviewSession]:
     """Update interview session status"""
     interview_session = get_session_by_id(session, session_id)
@@ -280,11 +290,11 @@ def add_to_question_bank(session: Session, job_role: str, question_text: str,
     existing = session.query(QuestionBank).filter(
         QuestionBank.question_text == question_text
     ).first()
-    
+
     if existing:
         existing.usage_count += 1
         return existing
-    
+
     question = QuestionBank(
         organization_id=organization_id,
         job_role=job_role,
@@ -307,7 +317,7 @@ def get_questions_from_bank(session: Session, job_role: str, limit: int = 10,
             QuestionBank.is_active == True
         )
     )
-    
+
     if organization_id:
         query = query.filter(
             or_(
@@ -315,7 +325,7 @@ def get_questions_from_bank(session: Session, job_role: str, limit: int = 10,
                 QuestionBank.organization_id == None
             )
         )
-    
+
     return query.order_by(
         desc(QuestionBank.usage_count)
     ).limit(limit).all()
@@ -329,7 +339,7 @@ def create_candidate_similarity(session: Session, candidate_id_1: uuid.UUID,
     # Ensure consistent ordering
     if candidate_id_1 > candidate_id_2:
         candidate_id_1, candidate_id_2 = candidate_id_2, candidate_id_1
-    
+
     # Check if already exists
     existing = session.query(CandidateSimilarity).filter(
         and_(
@@ -337,12 +347,12 @@ def create_candidate_similarity(session: Session, candidate_id_1: uuid.UUID,
             CandidateSimilarity.candidate_id_2 == candidate_id_2
         )
     ).first()
-    
+
     if existing:
         existing.similarity_score = similarity_score
         existing.calculated_at = datetime.now(timezone.utc)  # Use UTC timezone
         return existing
-    
+
     similarity = CandidateSimilarity(
         candidate_id_1=candidate_id_1,
         candidate_id_2=candidate_id_2,
@@ -353,7 +363,7 @@ def create_candidate_similarity(session: Session, candidate_id_1: uuid.UUID,
     return similarity
 
 
-def get_similar_candidates(session: Session, candidate_id: uuid.UUID, 
+def get_similar_candidates(session: Session, candidate_id: uuid.UUID,
                           min_score: float = 0.7, limit: int = 5) -> List[Dict[str, Any]]:
     """Get similar candidates"""
     similarities = session.query(CandidateSimilarity, Candidate).join(
@@ -373,7 +383,7 @@ def get_similar_candidates(session: Session, candidate_id: uuid.UUID,
     ).order_by(
         desc(CandidateSimilarity.similarity_score)
     ).limit(limit).all()
-    
+
     return [
         {
             "candidate": candidate,

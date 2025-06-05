@@ -1,4 +1,5 @@
 import os
+
 import chromadb
 from chromadb.utils import embedding_functions
 from dotenv import load_dotenv
@@ -19,34 +20,34 @@ def setup_chromadb():
         os.makedirs(db_dir)
     if not os.path.exists(CHROMA_DB_PATH):
         os.makedirs(CHROMA_DB_PATH)
-    
+
     # Initialize client
     client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
-    
+
     # Set up embedding function (uses sentence-transformers by default)
     embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
         model_name=CHROMA_EMBEDDING_MODEL  # You could use this or another model
     )
-    
+
     # Create collections for different types of data
     standard_questions_collection = client.get_or_create_collection(
         name="standard_questions",
         embedding_function=embedding_function,
         metadata={"hnsw:space": CHROMA_SIMILARITY_SPACE}  # Using cosine similarity
     )
-    
+
     candidate_responses_collection = client.get_or_create_collection(
         name="candidate_responses",
         embedding_function=embedding_function
     )
-    
+
     return client, standard_questions_collection, candidate_responses_collection
 
 def add_standard_questions(collection, job_title, questions):
     """Add standard questions for a job role to the database."""
     if not questions:
         return
-        
+
     try:
         collection.add(
             documents=questions,
@@ -96,7 +97,7 @@ def find_similar_responses(collection, response, min_grade=8, n=3):
             n_results=n,
             where={"grade": {"$gte": min_grade}}
         )
-        
+
         if results["documents"] and len(results["documents"]) > 0:
             return results["documents"][0], results["metadatas"][0]
         else:
@@ -122,14 +123,14 @@ def find_similar_candidates(collection, combined_responses, n=3):
             n_results=n,
             include=["metadatas"]
         )
-        
+
         # Extract unique candidate IDs
         candidate_ids = set()
         if results["metadatas"] and len(results["metadatas"]) > 0:
             for metadata in results["metadatas"][0]:
                 if "candidate_id" in metadata:
                     candidate_ids.add(metadata["candidate_id"])
-        
+
         return list(candidate_ids)
     except Exception as e:
         print(f"Error finding similar candidates: {e}")

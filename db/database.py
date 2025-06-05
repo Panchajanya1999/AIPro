@@ -1,14 +1,14 @@
 # db/database.py
 
 import logging
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator, Optional
+from typing import Optional
 
-from sqlalchemy import create_engine, pool
 from sqlalchemy import create_engine, pool, text
-from sqlalchemy.orm import sessionmaker, Session
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 
 from .config import db_config
 from .models import Base
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 class DatabaseConnection:
     """Manages database connections and sessions"""
-    
+
     def __init__(self, config=None):
         """Initialize database connection
         
@@ -28,7 +28,7 @@ class DatabaseConnection:
         self.config = config or db_config
         self._engine: Optional[Engine] = None
         self._session_factory: Optional[sessionmaker] = None
-        
+
     @property
     def engine(self) -> Engine:
         """Get or create database engine"""
@@ -43,7 +43,7 @@ class DatabaseConnection:
             )
             logger.info("Database engine created")
         return self._engine
-    
+
     @property
     def session_factory(self) -> sessionmaker:
         """Get or create session factory"""
@@ -56,7 +56,7 @@ class DatabaseConnection:
             )
             logger.info("Session factory created")
         return self._session_factory
-    
+
     def create_tables(self):
         """Create all database tables"""
         try:
@@ -65,7 +65,7 @@ class DatabaseConnection:
         except SQLAlchemyError as e:
             logger.error(f"Error creating tables: {e}")
             raise
-    
+
     def drop_tables(self):
         """Drop all database tables (use with caution!)"""
         try:
@@ -74,7 +74,7 @@ class DatabaseConnection:
         except SQLAlchemyError as e:
             logger.error(f"Error dropping tables: {e}")
             raise
-    
+
     @contextmanager
     def get_session(self) -> Generator[Session, None, None]:
         """Get a database session with automatic cleanup
@@ -92,7 +92,7 @@ class DatabaseConnection:
             raise
         finally:
             session.close()
-    
+
     def test_connection(self) -> bool:
         """Test database connection
         
@@ -108,7 +108,7 @@ class DatabaseConnection:
         except Exception as e:
             logger.error(f"Database connection test failed: {e}")
             return False
-    
+
     def get_table_stats(self) -> dict:
         """Get statistics about database tables
         
@@ -124,7 +124,7 @@ class DatabaseConnection:
         except Exception as e:
             logger.error(f"Error getting table stats: {e}")
         return stats
-    
+
     def close(self):
         """Close database connections"""
         if self._engine:
@@ -160,23 +160,23 @@ def init_db(create_tables: bool = True) -> DatabaseConnection:
         DatabaseConnection: Initialized database instance
     """
     db = get_db()
-    
+
     # Validate configuration
     if not db.config.validate():
         raise ValueError("Invalid database configuration")
-    
+
     # Test connection
     if not db.test_connection():
         raise ConnectionError("Failed to connect to database")
-    
+
     # Create tables if requested
     if create_tables:
         db.create_tables()
-    
+
     # Log table statistics
     stats = db.get_table_stats()
     logger.info(f"Database initialized. Tables: {stats}")
-    
+
     return db
 
 

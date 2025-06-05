@@ -5,10 +5,9 @@ import sys
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
 from alembic import context
 from dotenv import load_dotenv
+from sqlalchemy import engine_from_config, pool
 
 # Add parent directories to path
 sys.path.append(str(Path(__file__).parent.parent.parent))
@@ -17,8 +16,8 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 load_dotenv()
 
 # Import your models' Base
-from db.models import Base
 from db.config import db_config
+from db.models import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

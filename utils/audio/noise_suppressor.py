@@ -1,14 +1,15 @@
 # utils/noise_suppressor.py
 
-import os
-import sys
-import warnings
-import logging
-from contextlib import contextmanager, redirect_stdout, redirect_stderr
 import io
+import logging
+import os
 
 # Disable SSL verification for problematic libraries
 import ssl
+import sys
+import warnings
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+
 ssl._create_default_https_context = ssl._create_unverified_context
 
 # Environment variables to suppress various warnings
@@ -70,13 +71,13 @@ def quiet_chromadb():
             'torch',
             'transformers'
         ]
-        
+
         original_levels = {}
         for logger_name in chromadb_loggers:
             logger = logging.getLogger(logger_name)
             original_levels[logger_name] = logger.level
             logger.setLevel(logging.CRITICAL)
-        
+
         try:
             yield
         finally:
@@ -101,12 +102,12 @@ def quiet_edge_tts():
     """Suppress Edge TTS connection errors"""
     edge_loggers = ['edge_tts', 'aiohttp', 'asyncio']
     original_levels = {}
-    
+
     for logger_name in edge_loggers:
         logger = logging.getLogger(logger_name)
         original_levels[logger_name] = logger.level
         logger.setLevel(logging.CRITICAL)
-    
+
     try:
         yield
     finally:
@@ -117,7 +118,7 @@ def initialize_quiet_mode():
     """Initialize all suppressions at startup"""
     # Set up warnings
     warnings.filterwarnings("ignore")
-    
+
     # Configure logging for noisy libraries
     noisy_loggers = [
         'chromadb', 'chromadb.telemetry', 'chromadb.telemetry.posthog',
@@ -125,17 +126,17 @@ def initialize_quiet_mode():
         'urllib3', 'requests', 'aiohttp', 'asyncio', 'posthog',
         'backoff', 'pdfplumber', 'pdfminer', 'filelock', 'huggingface_hub'
     ]
-    
+
     for logger_name in noisy_loggers:
         logging.getLogger(logger_name).setLevel(logging.CRITICAL)
-    
+
     # Disable specific features that cause noise
     try:
         import chromadb.telemetry as telemetry
         telemetry.posthog = None
-    except:
+    except (ImportError, AttributeError):
         pass
-    
+
     # Suppress SSL warnings
     import urllib3
     urllib3.disable_warnings()

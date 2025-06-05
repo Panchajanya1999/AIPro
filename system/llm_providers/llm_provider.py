@@ -1,11 +1,11 @@
 # system/llm_provider.py
 
-import os
 import logging
+import os
 from abc import ABC, abstractmethod
-from typing import List, Dict, Optional, Any, Union
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any, Dict, List, Optional, Union
 
 # Import provider-specific libraries conditionally
 try:
@@ -47,12 +47,12 @@ class LLMConfig:
     temperature: float = 0.7
     max_tokens: Optional[int] = None
     timeout: int = 30
-    
+
     @classmethod
     def from_env(cls) -> 'LLMConfig':
         """Create config from environment variables"""
         provider = LLMProvider(os.getenv("LLM_PROVIDER", "openai").lower())
-        
+
         # Provider-specific configurations
         if provider == LLMProvider.OPENAI:
             return cls(
@@ -102,23 +102,23 @@ class LLMResponse:
 
 class BaseLLMProvider(ABC):
     """Abstract base class for LLM providers"""
-    
+
     def __init__(self, config: LLMConfig, logger: Optional[logging.Logger] = None):
         self.config = config
         self.logger = logger or logging.getLogger(__name__)
         self._validate_dependencies()
         self._initialize_client()
-    
+
     @abstractmethod
     def _validate_dependencies(self):
         """Validate that required dependencies are installed"""
         pass
-    
+
     @abstractmethod
     def _initialize_client(self):
         """Initialize the provider-specific client"""
         pass
-    
+
     @abstractmethod
     def chat_completion(
         self,
@@ -129,7 +129,7 @@ class BaseLLMProvider(ABC):
     ) -> LLMResponse:
         """Generate chat completion"""
         pass
-    
+
     def _format_messages(self, messages: List[Dict[str, str]]) -> List[Dict[str, str]]:
         """Format messages for the provider (can be overridden)"""
         return messages
@@ -137,19 +137,19 @@ class BaseLLMProvider(ABC):
 
 class OpenAIProvider(BaseLLMProvider):
     """OpenAI provider implementation"""
-    
+
     def _validate_dependencies(self):
         if openai is None:
             raise ImportError("OpenAI library not installed. Run: pip install openai")
         if not self.config.api_key:
             raise ValueError("OpenAI API key not provided")
-    
+
     def _initialize_client(self):
         self.client = openai.OpenAI(
             api_key=self.config.api_key,
             timeout=self.config.timeout
         )
-    
+
     def chat_completion(
         self,
         messages: List[Dict[str, str]],
@@ -165,7 +165,7 @@ class OpenAIProvider(BaseLLMProvider):
                 temperature=temperature or self.config.temperature,
                 **kwargs
             )
-            
+
             return LLMResponse(
                 content=response.choices[0].message.content.strip(),
                 model=response.model,
@@ -184,19 +184,19 @@ class OpenAIProvider(BaseLLMProvider):
 
 class GroqProvider(BaseLLMProvider):
     """Groq provider implementation"""
-    
+
     def _validate_dependencies(self):
         if Groq is None:
             raise ImportError("Groq library not installed. Run: pip install groq")
         if not self.config.api_key:
             raise ValueError("Groq API key not provided")
-    
+
     def _initialize_client(self):
         self.client = Groq(
             api_key=self.config.api_key,
             timeout=self.config.timeout
         )
-    
+
     def chat_completion(
         self,
         messages: List[Dict[str, str]],
@@ -212,7 +212,7 @@ class GroqProvider(BaseLLMProvider):
                 temperature=temperature or self.config.temperature,
                 **kwargs
             )
-            
+
             return LLMResponse(
                 content=response.choices[0].message.content.strip(),
                 model=response.model,
@@ -231,24 +231,24 @@ class GroqProvider(BaseLLMProvider):
 
 class AnthropicProvider(BaseLLMProvider):
     """Anthropic provider implementation"""
-    
+
     def _validate_dependencies(self):
         if anthropic is None:
             raise ImportError("Anthropic library not installed. Run: pip install anthropic")
         if not self.config.api_key:
             raise ValueError("Anthropic API key not provided")
-    
+
     def _initialize_client(self):
         self.client = anthropic.Anthropic(
             api_key=self.config.api_key,
             timeout=self.config.timeout
         )
-    
+
     def _format_messages(self, messages: List[Dict[str, str]]) -> tuple:
         """Convert OpenAI format to Anthropic format"""
         system_message = ""
         conversation = []
-        
+
         for msg in messages:
             if msg["role"] == "system":
                 system_message = msg["content"]
@@ -257,9 +257,9 @@ class AnthropicProvider(BaseLLMProvider):
                     "role": msg["role"],
                     "content": msg["content"]
                 })
-        
+
         return system_message, conversation
-    
+
     def chat_completion(
         self,
         messages: List[Dict[str, str]],
@@ -269,7 +269,7 @@ class AnthropicProvider(BaseLLMProvider):
     ) -> LLMResponse:
         try:
             system_message, conversation = self._format_messages(messages)
-            
+
             response = self.client.messages.create(
                 model=self.config.model,
                 system=system_message if system_message else None,
@@ -278,7 +278,7 @@ class AnthropicProvider(BaseLLMProvider):
                 temperature=temperature or self.config.temperature,
                 **kwargs
             )
-            
+
             return LLMResponse(
                 content=response.content[0].text.strip(),
                 model=response.model,
@@ -297,16 +297,16 @@ class AnthropicProvider(BaseLLMProvider):
 
 class OllamaProvider(BaseLLMProvider):
     """Ollama provider implementation"""
-    
+
     def _validate_dependencies(self):
         if ollama is None:
             raise ImportError("Ollama library not installed. Run: pip install ollama")
-    
+
     def _initialize_client(self):
         self.client = ollama.Client(
             host=self.config.base_url
         )
-    
+
     def chat_completion(
         self,
         messages: List[Dict[str, str]],
@@ -325,7 +325,7 @@ class OllamaProvider(BaseLLMProvider):
                     **kwargs.get('options', {})
                 }
             )
-            
+
             return LLMResponse(
                 content=response['message']['content'].strip(),
                 model=response['model'],
@@ -344,23 +344,23 @@ class OllamaProvider(BaseLLMProvider):
 
 class LLMProviderFactory:
     """Factory to create LLM provider instances"""
-    
+
     _providers = {
         LLMProvider.OPENAI: OpenAIProvider,
         LLMProvider.GROQ: GroqProvider,
         LLMProvider.ANTHROPIC: AnthropicProvider,
         LLMProvider.OLLAMA: OllamaProvider
     }
-    
+
     @classmethod
     def create(cls, config: LLMConfig, logger: Optional[logging.Logger] = None) -> BaseLLMProvider:
         """Create an LLM provider instance"""
         provider_class = cls._providers.get(config.provider)
         if not provider_class:
             raise ValueError(f"Unsupported provider: {config.provider}")
-        
+
         return provider_class(config, logger)
-    
+
     @classmethod
     def create_from_env(cls, logger: Optional[logging.Logger] = None) -> BaseLLMProvider:
         """Create an LLM provider from environment variables"""
@@ -373,5 +373,5 @@ def get_llm_client(provider: Optional[str] = None, logger: Optional[logging.Logg
     """Get an LLM client instance"""
     if provider:
         os.environ["LLM_PROVIDER"] = provider
-    
+
     return LLMProviderFactory.create_from_env(logger)

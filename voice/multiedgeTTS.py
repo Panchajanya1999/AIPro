@@ -1,12 +1,12 @@
+import asyncio
+import logging
+import os
+import random
+import time
+import warnings
+
 import edge_tts
 import pygame
-import asyncio
-import os
-import time
-import logging
-import warnings
-import random
-
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -51,7 +51,7 @@ class MultiVoiceEdgeTTS:
                 "description": "Lead Interviewer"
             },
             "technical": {
-                "voice": TTS_VOICE_JENNY, 
+                "voice": TTS_VOICE_JENNY,
                 "rate": TTS_TECHNICAL_RATE,
                 "volume": TTS_TECHNICAL_VOLUME,
                 "description": "Technical Interviewer"
@@ -75,20 +75,20 @@ class MultiVoiceEdgeTTS:
                 "description": "Strict Evaluator"
             }
         }
-        
+
         self.temp_audio_file = TTS_TEMP_FILE
         self.current_speaker = "lead"
-        
+
         # Initialize pygame mixer if not already initialized
         if not pygame.mixer.get_init():
             pygame.mixer.init()
-    
+
     def select_speaker(self, text):
         """
         Select appropriate speaker based on context
         """
         text_lower = text.lower()
-        
+
         # Pattern matching for different types of content
         if "follow-up" in text_lower:
             return "technical"
@@ -107,7 +107,7 @@ class MultiVoiceEdgeTTS:
         else:
             # Default - rotate between voices
             return random.choice(list(self.interviewers.keys()))
-    
+
     async def _generate_speech(self, text, speaker_config):
         """Async function to generate speech using EdgeTTS with specific voice"""
         try:
@@ -118,7 +118,7 @@ class MultiVoiceEdgeTTS:
                 volume=speaker_config["volume"]
             )
             await communicate.save(self.temp_audio_file)
-        except Exception as e:
+        except Exception:
             # If this voice fails, try with default voice
             print(f"Error with {speaker_config['voice']}, trying default voice...")
             communicate = edge_tts.Communicate(
@@ -128,7 +128,7 @@ class MultiVoiceEdgeTTS:
                 volume="+0%"
             )
             await communicate.save(self.temp_audio_file)
-    
+
     def speak(self, text, force_speaker=None):
         """
         Convert text to speech with appropriate voice selection
@@ -140,44 +140,44 @@ class MultiVoiceEdgeTTS:
         # Select speaker
         speaker = force_speaker or self.select_speaker(text)
         speaker_config = self.interviewers[speaker]
-        
+
         # Occasionally announce speaker (for debugging/effect)
         if random.random() < 0.2:  # 20% chance
             print(f"[{speaker_config['description']}]")
-        
+
         # Create a new event loop for this call
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
+
         try:
             # Run the async function
             loop.run_until_complete(self._generate_speech(text, speaker_config))
-            
+
             # Check if file was created
             if not os.path.exists(self.temp_audio_file):
                 print(f"Warning: Audio file was not created for: {text[:50]}...")
                 return
-            
+
             # Play the audio file
             pygame.mixer.music.load(self.temp_audio_file)
             pygame.mixer.music.play()
-            
+
             # Wait for the audio to finish playing
             while pygame.mixer.music.get_busy():
                 time.sleep(0.05)
-            
+
             # Unload and remove the temporary file
             pygame.mixer.music.unload()
             if os.path.exists(self.temp_audio_file):
                 os.remove(self.temp_audio_file)
-            
+
         except Exception as e:
             print(f"TTS skipped due to error: {type(e).__name__}")
             # Clean up if needed
             if os.path.exists(self.temp_audio_file):
                 try:
                     os.remove(self.temp_audio_file)
-                except:
+                except OSError:
                     pass
         finally:
             # Properly close the loop to suppress warnings
@@ -186,10 +186,10 @@ class MultiVoiceEdgeTTS:
                 for task in pending:
                     task.cancel()
                 loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
-            except:
+            except Exception:
                 pass
             loop.close()
-    
+
     def speak_with_emotion(self, text, emotion="neutral"):
         """
         Speak with specific emotion by selecting appropriate voice
@@ -203,10 +203,10 @@ class MultiVoiceEdgeTTS:
             "strict": "strict",
             "calm": "senior"
         }
-        
+
         speaker = emotion_map.get(emotion, "lead")
         self.speak(text, force_speaker=speaker)
-    
+
     def panel_introduction(self):
         """
         Create an intimidating panel introduction with multiple voices
@@ -218,16 +218,16 @@ class MultiVoiceEdgeTTS:
             ("senior", "We value precision and clarity in your answers."),
             ("lead", "Let's begin with the first question.")
         ]
-        
+
         for speaker, text in intros:
             try:
                 self.speak(text, force_speaker=speaker)
                 time.sleep(0.5)  # Pause between speakers for effect
-            except Exception as e:
-                print(f"Skipping intro line due to error")
+            except Exception:
+                print("Skipping intro line due to error")
                 # Continue with next speaker even if one fails
                 continue
-    
+
     def set_interview_mode(self, mode="normal"):
         """
         Set interview mode to adjust overall tone
@@ -248,7 +248,7 @@ class MultiVoiceEdgeTTS:
             # Make voices more stern and varied
             rates = ["-10%", "+15%", "+0%", "+20%", "-5%"]
             volumes = ["+15%", "+20%", "+10%", "+25%", "+15%"]
-            
+
             for i, (key, config) in enumerate(self.interviewers.items()):
                 config["rate"] = rates[i % len(rates)]
                 config["volume"] = volumes[i % len(volumes)]
@@ -261,28 +261,28 @@ class SimpleEdgeTTSVoice:
         self.rate = rate or TTS_DEFAULT_RATE
         self.volume = volume or TTS_DEFAULT_VOLUME
         self.temp_audio_file = TTS_TEMP_FILE
-        
+
         if not pygame.mixer.get_init():
             pygame.mixer.init()
-    
+
     async def _generate_speech(self, text):
         communicate = edge_tts.Communicate(text, self.voice, rate=self.rate, volume=self.volume)
         await communicate.save(self.temp_audio_file)
-    
+
     def speak(self, text):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
+
         try:
             loop.run_until_complete(self._generate_speech(text))
-            
+
             if os.path.exists(self.temp_audio_file):
                 pygame.mixer.music.load(self.temp_audio_file)
                 pygame.mixer.music.play()
-                
+
                 while pygame.mixer.music.get_busy():
                     time.sleep(0.05)
-                
+
                 pygame.mixer.music.unload()
                 os.remove(self.temp_audio_file)
         except Exception as e:
@@ -293,6 +293,6 @@ class SimpleEdgeTTSVoice:
                 for task in pending:
                     task.cancel()
                 loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
-            except:
+            except Exception:
                 pass
             loop.close()

@@ -1,13 +1,14 @@
 # voice/openaiTTS.py
 
-import os
-import pygame
-import time
 import logging
-import warnings
+import os
 import random
+import time
+import warnings
 from pathlib import Path
-from typing import Optional, Dict, List
+from typing import Dict, List, Optional
+
+import pygame
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -32,7 +33,7 @@ TTS_STRICT_SPEED = float(os.getenv("TTS_STRICT_SPEED", "0.85"))
 EMOTION_INSTRUCTIONS = {
     "neutral": "Speak in a clear, professional tone.",
     "friendly": "Speak in a warm, friendly, and welcoming tone.",
-    "serious": "Speak in a serious, formal, and authoritative tone.", 
+    "serious": "Speak in a serious, formal, and authoritative tone.",
     "strict": "Speak in a stern, strict, and evaluative tone.",
     "calm": "Speak in a calm, measured, and thoughtful tone.",
     "enthusiastic": "Speak in an enthusiastic, energetic, and excited tone.",
@@ -55,7 +56,7 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 class OpenAITTSVoice:
     """OpenAI TTS Voice wrapper for single voice mode"""
-    
+
     def __init__(self, model=None, speed=None):
         """
         Initialize OpenAI TTS Voice wrapper
@@ -68,7 +69,7 @@ class OpenAITTSVoice:
         self.speed = speed or TTS_DEFAULT_SPEED
         self.temp_audio_file = TTS_TEMP_FILE
         self.current_voice = None
-        
+
         # Initialize OpenAI client
         try:
             from openai import OpenAI
@@ -76,19 +77,19 @@ class OpenAITTSVoice:
             if not api_key:
                 raise ValueError("OPENAI_API_KEY not found in environment variables")
             self.client = OpenAI(api_key=api_key)
-        except ImportError:
-            raise ImportError("OpenAI library not installed. Run: pip install openai")
+        except ImportError as e:
+            raise ImportError("OpenAI library not installed. Run: pip install openai") from e
         except Exception as e:
-            raise Exception(f"Failed to initialize OpenAI client: {e}")
-        
+            raise Exception(f"Failed to initialize OpenAI client: {e}") from e
+
         # Initialize pygame mixer if not already initialized
         if not pygame.mixer.get_init():
             pygame.mixer.init()
-    
+
     def _select_random_voice(self) -> str:
         """Select a random voice from available options"""
         return random.choice(OPENAI_VOICES)
-    
+
     def speak(self, text: str, instruction: Optional[str] = None):
         """
         Convert text to speech and play it
@@ -99,11 +100,11 @@ class OpenAITTSVoice:
         """
         if not text or not text.strip():
             return
-        
+
         try:
             # Select a random voice for this utterance
             voice = self._select_random_voice()
-            
+
             # Create TTS with streaming
             with self.client.audio.speech.with_streaming_response.create(
                 model=self.model,
@@ -113,25 +114,25 @@ class OpenAITTSVoice:
                 speed=self.speed
             ) as response:
                 response.stream_to_file(self.temp_audio_file)
-            
+
             # Play the audio file
             pygame.mixer.music.load(self.temp_audio_file)
             pygame.mixer.music.play()
-            
+
             # Wait for the audio to finish playing
             while pygame.mixer.music.get_busy():
                 time.sleep(0.05)
-            
+
             # Unload and remove the temporary file
             pygame.mixer.music.unload()
             if os.path.exists(self.temp_audio_file):
                 os.remove(self.temp_audio_file)
-                
+
         except Exception as e:
             logging.error(f"OpenAI TTS error: {e}")
             # Fallback - just print the text
             print(f"[TTS Failed] {text}")
-    
+
     def speak_with_emotion(self, text: str, emotion: str = "neutral"):
         """
         Speak with specific emotion
@@ -142,7 +143,7 @@ class OpenAITTSVoice:
         """
         instruction = EMOTION_INSTRUCTIONS.get(emotion, EMOTION_INSTRUCTIONS["neutral"])
         self.speak(text, instruction)
-    
+
     def set_speed(self, speed: float):
         """Change the speech speed (0.25-4.0)"""
         self.speed = max(0.25, min(4.0, speed))
@@ -150,13 +151,13 @@ class OpenAITTSVoice:
 
 class MultiVoiceOpenAITTS:
     """Multi-Voice OpenAI TTS for panel interview simulation"""
-    
+
     def __init__(self):
         """Initialize Multi-Voice OpenAI TTS panel"""
         self.model = TTS_MODEL
         self.temp_audio_file = TTS_TEMP_FILE
         self.interview_mode = "normal"
-        
+
         # Initialize OpenAI client
         try:
             from openai import OpenAI
@@ -164,11 +165,11 @@ class MultiVoiceOpenAITTS:
             if not api_key:
                 raise ValueError("OPENAI_API_KEY not found in environment variables")
             self.client = OpenAI(api_key=api_key)
-        except ImportError:
-            raise ImportError("OpenAI library not installed. Run: pip install openai")
+        except ImportError as e:
+            raise ImportError("OpenAI library not installed. Run: pip install openai") from e
         except Exception as e:
-            raise Exception(f"Failed to initialize OpenAI client: {e}")
-        
+            raise Exception(f"Failed to initialize OpenAI client: {e}") from e
+
         # Define interviewer personalities with instructions
         self.interviewers = {
             "lead": {
@@ -197,19 +198,19 @@ class MultiVoiceOpenAITTS:
                 "description": "Strict Evaluator"
             }
         }
-        
+
         # Initialize pygame mixer
         if not pygame.mixer.get_init():
             pygame.mixer.init()
-    
+
     def _select_random_voice(self) -> str:
         """Select a random voice from available options"""
         return random.choice(OPENAI_VOICES)
-    
+
     def select_speaker(self, text: str) -> str:
         """Select appropriate speaker based on context"""
         text_lower = text.lower()
-        
+
         if "follow-up" in text_lower:
             return "technical"
         elif any(word in text_lower for word in ["question", "tell me", "explain", "describe"]):
@@ -222,7 +223,7 @@ class MultiVoiceOpenAITTS:
             return random.choice(["technical", "senior"])
         else:
             return random.choice(list(self.interviewers.keys()))
-    
+
     def speak(self, text: str, force_speaker: Optional[str] = None):
         """
         Convert text to speech with appropriate voice selection
@@ -233,22 +234,22 @@ class MultiVoiceOpenAITTS:
         """
         if not text or not text.strip():
             return
-        
+
         # Select speaker
         speaker = force_speaker or self.select_speaker(text)
         speaker_config = self.interviewers[speaker]
-        
+
         # Occasionally announce speaker
         if random.random() < 0.2:  # 20% chance
             print(f"[{speaker_config['description']}]")
-        
+
         try:
             # Select a random voice
             voice = self._select_random_voice()
-            
+
             # Adjust instruction based on interview mode
             instruction = self._get_mode_adjusted_instruction(speaker_config["instruction"])
-            
+
             # Create TTS with streaming
             with self.client.audio.speech.with_streaming_response.create(
                 model=self.model,
@@ -258,22 +259,22 @@ class MultiVoiceOpenAITTS:
                 speed=speaker_config["speed"]
             ) as response:
                 response.stream_to_file(self.temp_audio_file)
-            
+
             # Play the audio
             pygame.mixer.music.load(self.temp_audio_file)
             pygame.mixer.music.play()
-            
+
             while pygame.mixer.music.get_busy():
                 time.sleep(0.05)
-            
+
             pygame.mixer.music.unload()
             if os.path.exists(self.temp_audio_file):
                 os.remove(self.temp_audio_file)
-                
+
         except Exception as e:
             logging.error(f"OpenAI TTS error: {e}")
             print(f"[TTS Failed] {text}")
-    
+
     def _get_mode_adjusted_instruction(self, base_instruction: str) -> str:
         """Adjust instruction based on interview mode"""
         mode_adjustments = {
@@ -282,10 +283,10 @@ class MultiVoiceOpenAITTS:
             "challenging": " Be more rigorous and probing.",
             "intimidating": " Be stern and intense."
         }
-        
+
         adjustment = mode_adjustments.get(self.interview_mode, "")
         return base_instruction + adjustment
-    
+
     def speak_with_emotion(self, text: str, emotion: str = "neutral"):
         """
         Speak with specific emotion
@@ -302,10 +303,10 @@ class MultiVoiceOpenAITTS:
             "strict": "strict",
             "calm": "senior"
         }
-        
+
         speaker = emotion_speaker_map.get(emotion, "lead")
         self.speak(text, force_speaker=speaker)
-    
+
     def panel_introduction(self):
         """Create a panel introduction with multiple voices"""
         intros = [
@@ -315,7 +316,7 @@ class MultiVoiceOpenAITTS:
             ("senior", "We value precision and clarity in your answers."),
             ("lead", "Let's begin with the first question.")
         ]
-        
+
         for speaker, text in intros:
             try:
                 self.speak(text, force_speaker=speaker)
@@ -323,7 +324,7 @@ class MultiVoiceOpenAITTS:
             except Exception as e:
                 logging.error(f"Error in panel introduction: {e}")
                 continue
-    
+
     def set_interview_mode(self, mode: str = "normal"):
         """
         Set interview mode to adjust overall tone
@@ -333,7 +334,7 @@ class MultiVoiceOpenAITTS:
         """
         if mode in INTERVIEW_MODE_EMOTIONS:
             self.interview_mode = mode
-            
+
             # Adjust speaker instructions based on mode
             if mode == "friendly":
                 for config in self.interviewers.values():
@@ -352,13 +353,13 @@ class MultiVoiceOpenAITTS:
 def test_openai_tts():
     """Test OpenAI TTS functionality"""
     print("Testing OpenAI TTS...")
-    
+
     # Test single voice
     print("\nTesting single voice mode:")
     single_voice = OpenAITTSVoice()
     single_voice.speak("This is a test of the OpenAI text-to-speech system.")
     time.sleep(1)
-    
+
     # Test emotions
     print("\nTesting emotions:")
     emotions = ["friendly", "serious", "professional"]
@@ -366,12 +367,12 @@ def test_openai_tts():
         print(f"  Testing {emotion} emotion...")
         single_voice.speak_with_emotion(f"Speaking with {emotion} emotion.", emotion)
         time.sleep(1)
-    
+
     # Test multi-voice
     print("\nTesting multi-voice panel:")
     multi_voice = MultiVoiceOpenAITTS()
     multi_voice.panel_introduction()
-    
+
     print("OpenAI TTS test completed!")
 
 

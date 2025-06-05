@@ -6,32 +6,36 @@ Provides hooks to save interview data to PostgreSQL
 """
 
 import logging
-from typing import Optional, List, Dict, Any
-from datetime import datetime
-import uuid
 import os
+import uuid
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
 from dotenv import load_dotenv
 
 from db import get_session
 from db.crud import (
-    create_organization,
-    get_organization_by_name,
+    add_to_question_bank,
     create_candidate,
-    create_job_description,
+    create_candidate_similarity,
+    create_grade,
     create_interview_session,
+    create_job_description,
+    create_organization,
     create_question,
     create_response,
-    create_grade,
     create_session_result,
-    update_session_status,
-    add_to_question_bank,
+    get_organization_by_name,
     get_questions_from_bank,
-    create_candidate_similarity,
-    get_similar_candidates as db_get_similar_candidates
+    update_session_status,
 )
+from db.crud import get_similar_candidates as db_get_similar_candidates
 from db.models import (
-    SessionStatus, SessionMode, ClientType, 
-    QuestionType, RecommendationType
+    ClientType,
+    QuestionType,
+    RecommendationType,
+    SessionMode,
+    SessionStatus,
 )
 
 # Load environment variables
@@ -48,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 class DatabaseIntegration:
     """Integrates the interview system with PostgreSQL database"""
-    
+
     def __init__(self, client_type: ClientType = ClientType.TERMINAL):
         """Initialize database integration
         
@@ -61,10 +65,10 @@ class DatabaseIntegration:
         self.current_candidate_id = None
         self.current_jd_id = None
         self.question_map = {}  # Maps question numbers to database IDs
-        
+
         # Initialize default organization
         self._init_default_org()
-    
+
     def _init_default_org(self):
         """Initialize or get default organization"""
         try:
@@ -72,7 +76,7 @@ class DatabaseIntegration:
                 org = get_organization_by_name(session, DEFAULT_ORG_NAME)
                 if not org:
                     org = create_organization(
-                        session, 
+                        session,
                         DEFAULT_ORG_NAME,
                         {"description": DEFAULT_ORG_DESCRIPTION}
                     )
@@ -80,7 +84,7 @@ class DatabaseIntegration:
                 logger.info(f"Using organization: {org.name}")
         except Exception as e:
             logger.error(f"Failed to initialize organization: {e}")
-    
+
     def start_interview_session(self, candidate_name: str, candidate_email: str,
                               job_title: str, jd_content: str, resume_text: str,
                               resume_path: Optional[str] = None,
@@ -97,7 +101,7 @@ class DatabaseIntegration:
                 if not candidate_email:
                     # Generate email from name for terminal sessions
                     candidate_email = f"{candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
-                
+
                 candidate = create_candidate(
                     session,
                     email=candidate_email,
@@ -106,7 +110,7 @@ class DatabaseIntegration:
                     resume_file_path=resume_path
                 )
                 self.current_candidate_id = candidate.id
-                
+
                 # Create job description
                 jd = create_job_description(
                     session,
@@ -115,7 +119,7 @@ class DatabaseIntegration:
                     content=jd_content
                 )
                 self.current_jd_id = jd.id
-                
+
                 # Create interview session
                 mode_map = {
                     "standard": SessionMode.STANDARD,
@@ -125,7 +129,7 @@ class DatabaseIntegration:
                     "culture_fit": SessionMode.CULTURE_FIT,
                     "stress_test": SessionMode.STRESS_TEST
                 }
-                
+
                 interview = create_interview_session(
                     session,
                     candidate_id=candidate.id,
@@ -135,17 +139,17 @@ class DatabaseIntegration:
                     config=config or {}
                 )
                 self.current_session_id = interview.id
-                
+
                 # Update status to in_progress
                 update_session_status(session, interview.id, SessionStatus.IN_PROGRESS)
-                
+
                 logger.info(f"Started interview session: {interview.id}")
                 return str(interview.id)
-                
+
         except Exception as e:
             logger.error(f"Failed to start interview session: {e}")
             return None
-    
+
     def save_question(self, question_number: int, question_text: str,
                      question_type: str = "standard") -> Optional[str]:
         """Save a question to the database
@@ -156,7 +160,7 @@ class DatabaseIntegration:
         if not self.current_session_id:
             logger.warning("No active session to save question")
             return None
-        
+
         try:
             with get_session() as session:
                 type_map = {
@@ -166,7 +170,7 @@ class DatabaseIntegration:
                     "behavioral": QuestionType.BEHAVIORAL,
                     "scenario": QuestionType.SCENARIO
                 }
-                
+
                 question = create_question(
                     session,
                     session_id=self.current_session_id,
@@ -174,15 +178,15 @@ class DatabaseIntegration:
                     question_text=question_text,
                     question_type=type_map.get(question_type, QuestionType.STANDARD)
                 )
-                
+
                 self.question_map[question_number] = question.id
                 logger.debug(f"Saved question {question_number}: {question.id}")
                 return str(question.id)
-                
+
         except Exception as e:
             logger.error(f"Failed to save question: {e}")
             return None
-    
+
     def save_response(self, question_number: int, response_text: str,
                      audio_path: Optional[str] = None,
                      response_time: Optional[float] = None,
@@ -196,7 +200,7 @@ class DatabaseIntegration:
         if not question_id:
             logger.warning(f"No question found for number {question_number}")
             return None
-        
+
         try:
             with get_session() as session:
                 response = create_response(
@@ -207,15 +211,15 @@ class DatabaseIntegration:
                     response_time_seconds=response_time,
                     is_follow_up=is_follow_up
                 )
-                
+
                 logger.debug(f"Saved response for question {question_number}")
                 return str(response.id)
-                
+
         except Exception as e:
             logger.error(f"Failed to save response: {e}")
             return None
-    
-    def save_grade(self, response_id: str, grade: int, 
+
+    def save_grade(self, response_id: str, grade: int,
                   feedback: Optional[str] = None) -> bool:
         """Save a grade for a response
         
@@ -232,11 +236,11 @@ class DatabaseIntegration:
                 )
                 logger.debug(f"Saved grade {grade} for response {response_id}")
                 return True
-                
+
         except Exception as e:
             logger.error(f"Failed to save grade: {e}")
             return False
-    
+
     def save_session_result(self, average_grade: float, ai_feedback: str,
                           strengths: List[str] = None,
                           improvements: List[str] = None) -> bool:
@@ -248,7 +252,7 @@ class DatabaseIntegration:
         if not self.current_session_id:
             logger.warning("No active session to save result")
             return False
-        
+
         try:
             with get_session() as session:
                 # Determine recommendation based on grade
@@ -262,7 +266,7 @@ class DatabaseIntegration:
                     recommendation = RecommendationType.NOT_RECOMMEND
                 else:
                     recommendation = RecommendationType.STRONGLY_NOT_RECOMMEND
-                
+
                 create_session_result(
                     session,
                     session_id=self.current_session_id,
@@ -272,21 +276,21 @@ class DatabaseIntegration:
                     improvements=improvements or [],
                     recommendation=recommendation
                 )
-                
+
                 # Update session status to completed
                 update_session_status(
-                    session, 
-                    self.current_session_id, 
+                    session,
+                    self.current_session_id,
                     SessionStatus.COMPLETED
                 )
-                
+
                 logger.info(f"Saved session result with average grade: {average_grade}")
                 return True
-                
+
         except Exception as e:
             logger.error(f"Failed to save session result: {e}")
             return False
-    
+
     def add_questions_to_bank(self, job_title: str, questions: List[str],
                             category: str = "general") -> int:
         """Add questions to the question bank
@@ -306,14 +310,14 @@ class DatabaseIntegration:
                         question_category=category
                     )
                     count += 1
-                
+
                 logger.info(f"Added {count} questions to bank")
-                
+
         except Exception as e:
             logger.error(f"Failed to add questions to bank: {e}")
-        
+
         return count
-    
+
     def get_questions_from_bank(self, job_title: str, limit: int = 10) -> List[str]:
         """Get questions from the question bank
         
@@ -331,13 +335,13 @@ class DatabaseIntegration:
                 )
                 questions = [q.question_text for q in db_questions]
                 logger.debug(f"Retrieved {len(questions)} questions from bank")
-                
+
         except Exception as e:
             logger.error(f"Failed to get questions from bank: {e}")
-        
+
         return questions
-    
-    def save_candidate_similarity(self, other_candidate_id: str, 
+
+    def save_candidate_similarity(self, other_candidate_id: str,
                                 similarity_score: float) -> bool:
         """Save similarity score between current candidate and another
         
@@ -347,7 +351,7 @@ class DatabaseIntegration:
         if not self.current_candidate_id:
             logger.warning("No current candidate to save similarity")
             return False
-        
+
         try:
             with get_session() as session:
                 create_candidate_similarity(
@@ -358,12 +362,12 @@ class DatabaseIntegration:
                 )
                 logger.debug(f"Saved similarity score: {similarity_score}")
                 return True
-                
+
         except Exception as e:
             logger.error(f"Failed to save similarity: {e}")
             return False
-    
-    def get_similar_candidates(self, min_score: float = 0.7, 
+
+    def get_similar_candidates(self, min_score: float = 0.7,
                              limit: int = 5) -> List[Dict[str, Any]]:
         """Get candidates similar to the current candidate
         
@@ -373,7 +377,7 @@ class DatabaseIntegration:
         if not self.current_candidate_id:
             logger.warning("No current candidate to find similarities")
             return []
-        
+
         try:
             with get_session() as session:
                 similar = db_get_similar_candidates(
@@ -382,7 +386,7 @@ class DatabaseIntegration:
                     min_score=min_score,
                     limit=limit
                 )
-                
+
                 result = []
                 for item in similar:
                     result.append({
@@ -391,14 +395,14 @@ class DatabaseIntegration:
                         "email": item["candidate"].email,
                         "similarity_score": item["similarity_score"]
                     })
-                
+
                 logger.debug(f"Found {len(result)} similar candidates")
                 return result
-                
+
         except Exception as e:
             logger.error(f"Failed to get similar candidates: {e}")
             return []
-    
+
     def end_session(self, status: str = "completed") -> bool:
         """End the current interview session
         
@@ -408,7 +412,7 @@ class DatabaseIntegration:
         if not self.current_session_id:
             logger.warning("No active session to end")
             return False
-        
+
         try:
             with get_session() as session:
                 status_map = {
@@ -416,21 +420,21 @@ class DatabaseIntegration:
                     "cancelled": SessionStatus.CANCELLED,
                     "failed": SessionStatus.FAILED
                 }
-                
+
                 update_session_status(
                     session,
                     self.current_session_id,
                     status_map.get(status, SessionStatus.COMPLETED)
                 )
-                
+
                 logger.info(f"Ended session with status: {status}")
-                
+
                 # Clear current session data
                 self.current_session_id = None
                 self.question_map = {}
-                
+
                 return True
-                
+
         except Exception as e:
             logger.error(f"Failed to end session: {e}")
             return False

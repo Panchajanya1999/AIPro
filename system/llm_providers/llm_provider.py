@@ -5,7 +5,7 @@ import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional, Union
+from typing import Any, ClassVar, Optional, Union
 
 # Import provider-specific libraries conditionally
 try:
@@ -417,7 +417,7 @@ class OpenRouterProvider(BaseLLMProvider):
 class LLMProviderFactory:
     """Factory to create LLM provider instances"""
 
-    _providers = {
+    _providers: ClassVar[dict[LLMProvider, type[BaseLLMProvider]]] = {
         LLMProvider.OPENAI: OpenAIProvider,
         LLMProvider.GROQ: GroqProvider,
         LLMProvider.ANTHROPIC: AnthropicProvider,

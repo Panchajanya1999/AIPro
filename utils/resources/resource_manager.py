@@ -7,7 +7,7 @@ import logging
 import os
 import shutil
 import tempfile
-from typing import List, Optional
+from typing import Optional
 
 import pygame
 

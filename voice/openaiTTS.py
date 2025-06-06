@@ -6,7 +6,7 @@ import random
 import time
 import warnings
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 import pygame
 from dotenv import load_dotenv

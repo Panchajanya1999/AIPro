@@ -3,7 +3,7 @@
 import logging
 import os
 import time
-from typing import Optional, Tuple, Union
+from typing import Optional, Union
 
 import numpy as np
 import scipy.io.wavfile as wavfile

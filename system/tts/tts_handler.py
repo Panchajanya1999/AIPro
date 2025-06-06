@@ -4,7 +4,7 @@ import logging
 import os
 import time
 from enum import Enum
-from typing import Dict, List, Literal, Optional
+from typing import Literal, Optional
 
 from utils import quiet_edge_tts
 from voice.edgeTTS import EdgeTTSVoice

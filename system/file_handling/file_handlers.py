@@ -95,16 +95,15 @@ class FileHandler:
         try:
             self.logger.info(f"Reading resume from: {file_path}")
 
-            with suppress_specific_warnings():
-                with pdfplumber.open(file_path) as pdf:
-                    text = ""
-                    for page in pdf.pages:
-                        page_text = page.extract_text()
-                        if page_text:
-                            text += page_text
+            with suppress_specific_warnings(), pdfplumber.open(file_path) as pdf:
+                text = ""
+                for page in pdf.pages:
+                    page_text = page.extract_text()
+                    if page_text:
+                        text += page_text
 
-                    if not text.strip():
-                        raise ValueError("No text could be extracted from the PDF.")
+                if not text.strip():
+                    raise ValueError("No text could be extracted from the PDF.")
 
             # Extract candidate name
             candidate_name = self._extract_candidate_name(text)

@@ -11,7 +11,9 @@ import sys
 from dotenv import load_dotenv
 
 # Add backend directory to path for imports
-backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+backend_dir = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
 sys.path.insert(0, backend_dir)
 
 from config import config
@@ -24,11 +26,12 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 def test_llm_provider(provider_name: str):
     """Test a specific LLM provider"""
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"Testing {provider_name.upper()} Provider")
-    print(f"{'='*50}")
+    print(f"{'=' * 50}")
 
     try:
         # Set provider in environment
@@ -41,8 +44,10 @@ def test_llm_provider(provider_name: str):
         # Test simple chat completion
         test_message = "Say 'Hello from {provider}' and nothing else."
         response = llm_client.chat_completion(
-            messages=[{"role": "user", "content": test_message.format(provider=provider_name)}],
-            max_tokens=50
+            messages=[
+                {"role": "user", "content": test_message.format(provider=provider_name)}
+            ],
+            max_tokens=50,
         )
 
         print(f"✅ SUCCESS: {provider_name}")
@@ -72,6 +77,7 @@ def test_llm_provider(provider_name: str):
         elif "LLM_PROVIDER" in os.environ:
             del os.environ["LLM_PROVIDER"]
 
+
 def main():
     """Main test function"""
     print("AIPPro LLM Provider Test")
@@ -89,24 +95,24 @@ def main():
         results[provider] = test_llm_provider(provider)
 
     # Summary
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print("Test Summary")
-    print(f"{'='*50}")
+    print(f"{'=' * 50}")
 
     for provider, success in results.items():
         status = "✅ PASS" if success else "❌ FAIL"
         print(f"{provider:12}: {status}")
 
     # Test current configured provider
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print("Testing Current Configuration")
-    print(f"{'='*50}")
+    print(f"{'=' * 50}")
 
     try:
         llm_client = get_llm_client(logger=logger)
         response = llm_client.chat_completion(
             messages=[{"role": "user", "content": "Test current configuration"}],
-            max_tokens=50
+            max_tokens=50,
         )
         print(f"✅ Current provider ({config.llm_provider}) working")
         print(f"   Response: {response.content}")
@@ -114,6 +120,7 @@ def main():
     except Exception as e:
         print(f"❌ Current provider ({config.llm_provider}) failed")
         print(f"   Error: {e}")
+
 
 if __name__ == "__main__":
     main()

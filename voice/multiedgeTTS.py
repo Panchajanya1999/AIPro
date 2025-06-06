@@ -33,9 +33,10 @@ TTS_DEFAULT_RATE = os.getenv("TTS_DEFAULT_RATE", "+10%")
 TTS_DEFAULT_VOLUME = os.getenv("TTS_DEFAULT_VOLUME", "+0%")
 
 # Suppress specific warnings and errors from aiohttp and asyncio
-logging.getLogger('aiohttp').setLevel(logging.ERROR)
-logging.getLogger('asyncio').setLevel(logging.ERROR)
+logging.getLogger("aiohttp").setLevel(logging.ERROR)
+logging.getLogger("asyncio").setLevel(logging.ERROR)
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="asyncio")
+
 
 class MultiVoiceEdgeTTS:
     def __init__(self):
@@ -49,32 +50,32 @@ class MultiVoiceEdgeTTS:
                 "voice": TTS_VOICE_ARIA,
                 "rate": TTS_LEAD_RATE,
                 "volume": TTS_LEAD_VOLUME,
-                "description": "Lead Interviewer"
+                "description": "Lead Interviewer",
             },
             "technical": {
                 "voice": TTS_VOICE_JENNY,
                 "rate": TTS_TECHNICAL_RATE,
                 "volume": TTS_TECHNICAL_VOLUME,
-                "description": "Technical Interviewer"
+                "description": "Technical Interviewer",
             },
             "senior": {
                 "voice": TTS_VOICE_ARIA,
                 "rate": TTS_SENIOR_RATE,
                 "volume": TTS_SENIOR_VOLUME,
-                "description": "Senior Interviewer"
+                "description": "Senior Interviewer",
             },
             "hr": {
                 "voice": TTS_VOICE_JENNY,
                 "rate": TTS_HR_RATE,
                 "volume": TTS_HR_VOLUME,
-                "description": "HR Representative"
+                "description": "HR Representative",
             },
             "strict": {
                 "voice": TTS_VOICE_ARIA,
                 "rate": TTS_STRICT_RATE,
                 "volume": TTS_STRICT_VOLUME,
-                "description": "Strict Evaluator"
-            }
+                "description": "Strict Evaluator",
+            },
         }
 
         self.temp_audio_file = TTS_TEMP_FILE
@@ -93,16 +94,24 @@ class MultiVoiceEdgeTTS:
         # Pattern matching for different types of content
         if "follow-up" in text_lower:
             return "technical"
-        elif any(word in text_lower for word in ["question", "tell me", "explain", "describe"]):
+        elif any(
+            word in text_lower
+            for word in ["question", "tell me", "explain", "describe"]
+        ):
             # Main questions - rotate between lead, technical, and senior
             return random.choice(["lead", "technical", "senior"])
-        elif any(word in text_lower for word in ["grade", "score", "performance", "overall"]):
+        elif any(
+            word in text_lower for word in ["grade", "score", "performance", "overall"]
+        ):
             # Evaluation - use strict voice
             return "strict"
         elif any(word in text_lower for word in ["thank you", "welcome", "appreciate"]):
             # Friendly content - use HR voice
             return "hr"
-        elif any(word in text_lower for word in ["clarify", "elaborate", "specific", "example"]):
+        elif any(
+            word in text_lower
+            for word in ["clarify", "elaborate", "specific", "example"]
+        ):
             # Follow-up questions - use technical or senior
             return random.choice(["technical", "senior"])
         else:
@@ -116,7 +125,7 @@ class MultiVoiceEdgeTTS:
                 text,  # Plain text, no SSML
                 speaker_config["voice"],
                 rate=speaker_config["rate"],
-                volume=speaker_config["volume"]
+                volume=speaker_config["volume"],
             )
             await communicate.save(self.temp_audio_file)
         except Exception:
@@ -126,7 +135,7 @@ class MultiVoiceEdgeTTS:
                 text,
                 "en-US-JennyNeural",  # Fallback to Jenny
                 rate="+0%",
-                volume="+0%"
+                volume="+0%",
             )
             await communicate.save(self.temp_audio_file)
 
@@ -184,7 +193,9 @@ class MultiVoiceEdgeTTS:
                 pending = asyncio.all_tasks(loop)
                 for task in pending:
                     task.cancel()
-                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.run_until_complete(
+                    asyncio.gather(*pending, return_exceptions=True)
+                )
             except Exception:
                 pass
             loop.close()
@@ -200,7 +211,7 @@ class MultiVoiceEdgeTTS:
             "friendly": "hr",
             "serious": "technical",
             "strict": "strict",
-            "calm": "senior"
+            "calm": "senior",
         }
 
         speaker = emotion_map.get(emotion, "lead")
@@ -212,10 +223,13 @@ class MultiVoiceEdgeTTS:
         """
         intros = [
             ("lead", "Good afternoon. We are the interview panel for today's session."),
-            ("strict", "We have reviewed your resume and have prepared several technical questions."),
+            (
+                "strict",
+                "We have reviewed your resume and have prepared several technical questions.",
+            ),
             ("technical", "Please ensure your responses are specific and detailed."),
             ("senior", "We value precision and clarity in your answers."),
-            ("lead", "Let's begin with the first question.")
+            ("lead", "Let's begin with the first question."),
         ]
 
         for speaker, text in intros:
@@ -252,9 +266,11 @@ class MultiVoiceEdgeTTS:
                 config["rate"] = rates[i % len(rates)]
                 config["volume"] = volumes[i % len(volumes)]
 
+
 # Simple fallback voice class
 class SimpleEdgeTTSVoice:
     """Fallback to simple single voice if multi-voice fails"""
+
     def __init__(self, voice=None, rate=None, volume=None):
         self.voice = voice or TTS_VOICE_JENNY
         self.rate = rate or TTS_DEFAULT_RATE
@@ -265,7 +281,9 @@ class SimpleEdgeTTSVoice:
             pygame.mixer.init()
 
     async def _generate_speech(self, text):
-        communicate = edge_tts.Communicate(text, self.voice, rate=self.rate, volume=self.volume)
+        communicate = edge_tts.Communicate(
+            text, self.voice, rate=self.rate, volume=self.volume
+        )
         await communicate.save(self.temp_audio_file)
 
     def speak(self, text):
@@ -291,7 +309,9 @@ class SimpleEdgeTTSVoice:
                 pending = asyncio.all_tasks(loop)
                 for task in pending:
                     task.cancel()
-                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.run_until_complete(
+                    asyncio.gather(*pending, return_exceptions=True)
+                )
             except Exception:
                 pass
             loop.close()

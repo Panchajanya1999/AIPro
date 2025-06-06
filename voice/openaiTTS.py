@@ -17,10 +17,23 @@ load_dotenv()
 # Configuration from environment - using generic TTS_ prefix
 TTS_MODEL = os.getenv("TTS_MODEL", os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"))
 TTS_TEMP_FILE = os.getenv("TTS_TEMP_FILE", "temp_tts.mp3")
-TTS_DEFAULT_SPEED = float(os.getenv("TTS_DEFAULT_SPEED", os.getenv("OPENAI_TTS_DEFAULT_SPEED", "1.0")))
+TTS_DEFAULT_SPEED = float(
+    os.getenv("TTS_DEFAULT_SPEED", os.getenv("OPENAI_TTS_DEFAULT_SPEED", "1.0"))
+)
 
 # Available voices
-OPENAI_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
+OPENAI_VOICES = [
+    "alloy",
+    "ash",
+    "ballad",
+    "coral",
+    "echo",
+    "fable",
+    "nova",
+    "onyx",
+    "sage",
+    "shimmer",
+]
 
 # Multi-voice configuration - read speeds from environment
 TTS_LEAD_SPEED = float(os.getenv("TTS_LEAD_SPEED", "1.0"))
@@ -38,7 +51,7 @@ EMOTION_INSTRUCTIONS = {
     "calm": "Speak in a calm, measured, and thoughtful tone.",
     "enthusiastic": "Speak in an enthusiastic, energetic, and excited tone.",
     "concerned": "Speak in a concerned, thoughtful tone with slight worry.",
-    "professional": "Speak in a professional, business-like tone."
+    "professional": "Speak in a professional, business-like tone.",
 }
 
 # Interview mode to emotion mapping
@@ -46,11 +59,11 @@ INTERVIEW_MODE_EMOTIONS = {
     "friendly": ["friendly", "enthusiastic", "calm"],
     "normal": ["professional", "neutral", "calm"],
     "challenging": ["serious", "professional", "strict"],
-    "intimidating": ["strict", "serious", "concerned"]
+    "intimidating": ["strict", "serious", "concerned"],
 }
 
 # Suppress warnings
-logging.getLogger('openai').setLevel(logging.ERROR)
+logging.getLogger("openai").setLevel(logging.ERROR)
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 
@@ -73,12 +86,15 @@ class OpenAITTSVoice:
         # Initialize OpenAI client
         try:
             from openai import OpenAI
+
             api_key = os.getenv("OPENAI_API_KEY")
             if not api_key:
                 raise ValueError("OPENAI_API_KEY not found in environment variables")
             self.client = OpenAI(api_key=api_key)
         except ImportError as e:
-            raise ImportError("OpenAI library not installed. Run: pip install openai") from e
+            raise ImportError(
+                "OpenAI library not installed. Run: pip install openai"
+            ) from e
         except Exception as e:
             raise Exception(f"Failed to initialize OpenAI client: {e}") from e
 
@@ -111,7 +127,7 @@ class OpenAITTSVoice:
                 voice=voice,
                 input=text,
                 instructions=instruction or "Speak naturally.",
-                speed=self.speed
+                speed=self.speed,
             ) as response:
                 response.stream_to_file(self.temp_audio_file)
 
@@ -161,12 +177,15 @@ class MultiVoiceOpenAITTS:
         # Initialize OpenAI client
         try:
             from openai import OpenAI
+
             api_key = os.getenv("OPENAI_API_KEY")
             if not api_key:
                 raise ValueError("OPENAI_API_KEY not found in environment variables")
             self.client = OpenAI(api_key=api_key)
         except ImportError as e:
-            raise ImportError("OpenAI library not installed. Run: pip install openai") from e
+            raise ImportError(
+                "OpenAI library not installed. Run: pip install openai"
+            ) from e
         except Exception as e:
             raise Exception(f"Failed to initialize OpenAI client: {e}") from e
 
@@ -175,28 +194,28 @@ class MultiVoiceOpenAITTS:
             "lead": {
                 "instruction": "You are the lead interviewer. Speak in a clear, professional, and authoritative tone.",
                 "speed": TTS_LEAD_SPEED,
-                "description": "Lead Interviewer"
+                "description": "Lead Interviewer",
             },
             "technical": {
                 "instruction": "You are a technical interviewer. Speak with precision, clarity, and focus on details.",
                 "speed": TTS_TECHNICAL_SPEED,
-                "description": "Technical Interviewer"
+                "description": "Technical Interviewer",
             },
             "senior": {
                 "instruction": "You are a senior interviewer with years of experience. Speak calmly, thoughtfully, and with wisdom.",
                 "speed": TTS_SENIOR_SPEED,
-                "description": "Senior Interviewer"
+                "description": "Senior Interviewer",
             },
             "hr": {
                 "instruction": "You are an HR representative. Speak in a warm, friendly, and encouraging tone.",
                 "speed": TTS_HR_SPEED,
-                "description": "HR Representative"
+                "description": "HR Representative",
             },
             "strict": {
                 "instruction": "You are a strict evaluator. Speak in a stern, serious, and evaluative tone.",
                 "speed": TTS_STRICT_SPEED,
-                "description": "Strict Evaluator"
-            }
+                "description": "Strict Evaluator",
+            },
         }
 
         # Initialize pygame mixer
@@ -213,13 +232,21 @@ class MultiVoiceOpenAITTS:
 
         if "follow-up" in text_lower:
             return "technical"
-        elif any(word in text_lower for word in ["question", "tell me", "explain", "describe"]):
+        elif any(
+            word in text_lower
+            for word in ["question", "tell me", "explain", "describe"]
+        ):
             return random.choice(["lead", "technical", "senior"])
-        elif any(word in text_lower for word in ["grade", "score", "performance", "overall"]):
+        elif any(
+            word in text_lower for word in ["grade", "score", "performance", "overall"]
+        ):
             return "strict"
         elif any(word in text_lower for word in ["thank you", "welcome", "appreciate"]):
             return "hr"
-        elif any(word in text_lower for word in ["clarify", "elaborate", "specific", "example"]):
+        elif any(
+            word in text_lower
+            for word in ["clarify", "elaborate", "specific", "example"]
+        ):
             return random.choice(["technical", "senior"])
         else:
             return random.choice(list(self.interviewers.keys()))
@@ -248,7 +275,9 @@ class MultiVoiceOpenAITTS:
             voice = self._select_random_voice()
 
             # Adjust instruction based on interview mode
-            instruction = self._get_mode_adjusted_instruction(speaker_config["instruction"])
+            instruction = self._get_mode_adjusted_instruction(
+                speaker_config["instruction"]
+            )
 
             # Create TTS with streaming
             with self.client.audio.speech.with_streaming_response.create(
@@ -256,7 +285,7 @@ class MultiVoiceOpenAITTS:
                 voice=voice,
                 input=text,
                 instructions=instruction,
-                speed=speaker_config["speed"]
+                speed=speaker_config["speed"],
             ) as response:
                 response.stream_to_file(self.temp_audio_file)
 
@@ -281,7 +310,7 @@ class MultiVoiceOpenAITTS:
             "friendly": " Be warm and encouraging.",
             "normal": "",
             "challenging": " Be more rigorous and probing.",
-            "intimidating": " Be stern and intense."
+            "intimidating": " Be stern and intense.",
         }
 
         adjustment = mode_adjustments.get(self.interview_mode, "")
@@ -301,7 +330,7 @@ class MultiVoiceOpenAITTS:
             "friendly": "hr",
             "serious": "technical",
             "strict": "strict",
-            "calm": "senior"
+            "calm": "senior",
         }
 
         speaker = emotion_speaker_map.get(emotion, "lead")
@@ -311,10 +340,13 @@ class MultiVoiceOpenAITTS:
         """Create a panel introduction with multiple voices"""
         intros = [
             ("lead", "Good afternoon. We are the interview panel for today's session."),
-            ("strict", "We have reviewed your resume and have prepared several technical questions."),
+            (
+                "strict",
+                "We have reviewed your resume and have prepared several technical questions.",
+            ),
             ("technical", "Please ensure your responses are specific and detailed."),
             ("senior", "We value precision and clarity in your answers."),
-            ("lead", "Let's begin with the first question.")
+            ("lead", "Let's begin with the first question."),
         ]
 
         for speaker, text in intros:

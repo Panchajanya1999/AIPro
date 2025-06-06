@@ -22,15 +22,31 @@ from utils import quiet_chromadb, suppress_specific_warnings, validate_llm_respo
 load_dotenv()
 
 # LLM API configuration from environment
-LLM_MAX_TOKENS_QUESTIONS = int(os.getenv("LLM_MAX_TOKENS_QUESTIONS", os.getenv("OPENAI_MAX_TOKENS_QUESTIONS", "500")))
-LLM_MAX_TOKENS_FOLLOWUP = int(os.getenv("LLM_MAX_TOKENS_FOLLOWUP", os.getenv("OPENAI_MAX_TOKENS_FOLLOWUP", "100")))
-LLM_MAX_TOKENS_GRADE = int(os.getenv("LLM_MAX_TOKENS_GRADE", os.getenv("OPENAI_MAX_TOKENS_GRADE", "10")))
-LLM_MAX_TOKENS_COMMENT = int(os.getenv("LLM_MAX_TOKENS_COMMENT", os.getenv("OPENAI_MAX_TOKENS_COMMENT", "100")))
+LLM_MAX_TOKENS_QUESTIONS = int(
+    os.getenv(
+        "LLM_MAX_TOKENS_QUESTIONS", os.getenv("OPENAI_MAX_TOKENS_QUESTIONS", "500")
+    )
+)
+LLM_MAX_TOKENS_FOLLOWUP = int(
+    os.getenv("LLM_MAX_TOKENS_FOLLOWUP", os.getenv("OPENAI_MAX_TOKENS_FOLLOWUP", "100"))
+)
+LLM_MAX_TOKENS_GRADE = int(
+    os.getenv("LLM_MAX_TOKENS_GRADE", os.getenv("OPENAI_MAX_TOKENS_GRADE", "10"))
+)
+LLM_MAX_TOKENS_COMMENT = int(
+    os.getenv("LLM_MAX_TOKENS_COMMENT", os.getenv("OPENAI_MAX_TOKENS_COMMENT", "100"))
+)
+
 
 class InterviewEngine:
     """Handles interview question generation, response evaluation, and grading."""
 
-    def __init__(self, llm_client: BaseLLMProvider, config, logger: Optional[logging.Logger] = None):
+    def __init__(
+        self,
+        llm_client: BaseLLMProvider,
+        config,
+        logger: Optional[logging.Logger] = None,
+    ):
         """
         Initialize InterviewEngine with dependencies.
 
@@ -53,7 +69,9 @@ class InterviewEngine:
         """Initialize ChromaDB collections for questions and responses."""
         try:
             with quiet_chromadb():
-                self.client, self.questions_collection, self.responses_collection = setup_chromadb()
+                self.client, self.questions_collection, self.responses_collection = (
+                    setup_chromadb()
+                )
             self.logger.info("ChromaDB collections initialized successfully")
         except Exception as e:
             self.logger.error(f"Failed to initialize ChromaDB: {e}")
@@ -110,9 +128,11 @@ class InterviewEngine:
                         self.questions_collection,
                         jd,
                         resume,
-                        n=self.config.num_questions
+                        n=self.config.num_questions,
                     )
-                self.logger.debug(f"Found {len(standard_questions)} questions from database")
+                self.logger.debug(
+                    f"Found {len(standard_questions)} questions from database"
+                )
 
                 # Validate questions
                 for q in standard_questions:
@@ -131,7 +151,7 @@ class InterviewEngine:
             )
             questions.extend(additional_questions[:remaining_questions])
 
-        return questions[:self.config.num_questions]
+        return questions[: self.config.num_questions]
 
     def _is_valid_question(self, question: str) -> bool:
         """
@@ -153,10 +173,22 @@ class InterviewEngine:
 
         # Check if contains question indicators
         question_indicators = [
-            '?',  # Question mark
-            'what', 'how', 'why', 'when', 'where', 'who',
-            'tell', 'explain', 'describe', 'discuss', 'elaborate',
-            'can you', 'could you', 'would you', 'will you'
+            "?",  # Question mark
+            "what",
+            "how",
+            "why",
+            "when",
+            "where",
+            "who",
+            "tell",
+            "explain",
+            "describe",
+            "discuss",
+            "elaborate",
+            "can you",
+            "could you",
+            "would you",
+            "will you",
         ]
 
         question_lower = question.lower().strip()
@@ -165,8 +197,9 @@ class InterviewEngine:
             for indicator in question_indicators
         )
 
-    def _generate_questions_via_llm(self, jd: str, resume: str, num_questions: int) -> list[str]:
-
+    def _generate_questions_via_llm(
+        self, jd: str, resume: str, num_questions: int
+    ) -> list[str]:
         # Add question style to prompt
         style_instruction = ""
         if self.config.question_style == "behavioral_only":
@@ -174,7 +207,7 @@ class InterviewEngine:
         elif self.config.question_style == "technical_only":
             style_instruction = "Generate ONLY technical questions about programming concepts, tools, and problem-solving."
         else:  # mixed
-            style_instruction = f"Generate a mix of technical and behavioral questions. Aim for {num_questions//2} technical and {num_questions//2} behavioral questions."
+            style_instruction = f"Generate a mix of technical and behavioral questions. Aim for {num_questions // 2} technical and {num_questions // 2} behavioral questions."
 
         prompt = f"""
         You are an AI interviewer named AIPPro. Your task is to generate exactly {num_questions} relevant interview questions for a candidate based on the following job description and candidate resume.
@@ -193,9 +226,11 @@ class InterviewEngine:
         try:
             response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=LLM_MAX_TOKENS_QUESTIONS
+                max_tokens=LLM_MAX_TOKENS_QUESTIONS,
             )
-            self.logger.debug(f"{self.config.llm_provider} response received for questions")
+            self.logger.debug(
+                f"{self.config.llm_provider} response received for questions"
+            )
 
             response_text = response.content
 
@@ -223,20 +258,23 @@ class InterviewEngine:
     def _remove_numbering(self, text: str) -> str:
         """Remove numbering from beginning of text (e.g., '1.', '1)', 'Q1:')."""
         import re
+
         # Remove patterns like "1.", "1)", "Q1:", etc.
         patterns = [
-            r'^\d+\.\s*',  # 1.
-            r'^\d+\)\s*',  # 1)
-            r'^Q\d+:\s*',  # Q1:
-            r'^Question\s*\d+:\s*',  # Question 1:
+            r"^\d+\.\s*",  # 1.
+            r"^\d+\)\s*",  # 1)
+            r"^Q\d+:\s*",  # Q1:
+            r"^Question\s*\d+:\s*",  # Question 1:
         ]
 
         for pattern in patterns:
-            text = re.sub(pattern, '', text, flags=re.IGNORECASE)
+            text = re.sub(pattern, "", text, flags=re.IGNORECASE)
 
         return text.strip()
 
-    def generate_follow_up(self, question: str, response: str, jd: str, resume: str) -> str:
+    def generate_follow_up(
+        self, question: str, response: str, jd: str, resume: str
+    ) -> str:
         """
         Generate a follow-up question based on candidate's response.
 
@@ -265,7 +303,7 @@ class InterviewEngine:
             self.logger.debug("Generating follow-up question")
             response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=LLM_MAX_TOKENS_FOLLOWUP
+                max_tokens=LLM_MAX_TOKENS_FOLLOWUP,
             )
 
             follow_up = response.content
@@ -277,13 +315,24 @@ class InterviewEngine:
             # Fallback follow-up question
             return "Could you please provide more specific details about your approach?"
 
-    def grade_response(self, question: str, candidate_response: str,
-                  all_responses: str, jd: str, resume: str) -> int:
-
+    def grade_response(
+        self,
+        question: str,
+        candidate_response: str,
+        all_responses: str,
+        jd: str,
+        resume: str,
+    ) -> int:
         # Check if it's a behavioral question
-        behavioral_indicators = ["tell me about a time", "describe a situation",
-                            "give me an example", "have you ever"]
-        is_behavioral = any(indicator in question.lower() for indicator in behavioral_indicators)
+        behavioral_indicators = [
+            "tell me about a time",
+            "describe a situation",
+            "give me an example",
+            "have you ever",
+        ]
+        is_behavioral = any(
+            indicator in question.lower() for indicator in behavioral_indicators
+        )
 
         grading_criteria = ""
         if is_behavioral:
@@ -316,7 +365,7 @@ class InterviewEngine:
             self.logger.debug("Grading candidate response")
             response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=LLM_MAX_TOKENS_GRADE
+                max_tokens=LLM_MAX_TOKENS_GRADE,
             )
 
             grade_text = response.content
@@ -326,7 +375,9 @@ class InterviewEngine:
             if is_valid:
                 grade_float = float(grade_text.strip())
                 grade = round(grade_float)  # Round to nearest integer
-                self.logger.info(f"Response graded: {grade_float}/10 (rounded to {grade})")
+                self.logger.info(
+                    f"Response graded: {grade_float}/10 (rounded to {grade})"
+                )
                 return grade
             else:
                 self.logger.warning(f"Invalid grade format: {error_msg}, using default")
@@ -352,8 +403,13 @@ class InterviewEngine:
         average = sum(grades) / len(grades)
         return round(average, 2)
 
-    def generate_overall_comment(self, question_response_pairs: list[dict[str, Any]],
-                           grades: list[int], jd: str, resume: str) -> str:
+    def generate_overall_comment(
+        self,
+        question_response_pairs: list[dict[str, Any]],
+        grades: list[int],
+        jd: str,
+        resume: str,
+    ) -> str:
         """
         Generate overall performance comment for candidate.
 
@@ -375,12 +431,14 @@ class InterviewEngine:
             summary += f"Response: {qr_pair['response']}\n"
 
             # Include all follow-ups
-            if qr_pair['follow_ups']:
-                for j, (follow_up, follow_up_response) in enumerate(qr_pair['follow_ups'], 1):
+            if qr_pair["follow_ups"]:
+                for j, (follow_up, follow_up_response) in enumerate(
+                    qr_pair["follow_ups"], 1
+                ):
                     summary += f"Follow-up {j}: {follow_up}\n"
                     summary += f"Follow-up Response {j}: {follow_up_response}\n"
 
-            summary += f"Grade: {grades[i-1]}/10\n\n"
+            summary += f"Grade: {grades[i - 1]}/10\n\n"
 
         prompt = f"""
         You are AIPPro, an AI interviewer. Based on the following interview summary, provide a concise comment (2-3 sentences) on the candidate's overall performance. Highlight strengths and areas for improvement, keeping the tone professional and constructive.
@@ -398,7 +456,7 @@ class InterviewEngine:
         try:
             response = self.llm.chat_completion(
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=LLM_MAX_TOKENS_COMMENT
+                max_tokens=LLM_MAX_TOKENS_COMMENT,
             )
 
             comment = response.content
@@ -432,9 +490,7 @@ class InterviewEngine:
 
         try:
             success = add_standard_questions(
-                self.questions_collection,
-                job_title,
-                questions
+                self.questions_collection, job_title, questions
             )
             if success:
                 self.logger.info(f"Stored {len(questions)} questions in database")
@@ -443,8 +499,9 @@ class InterviewEngine:
             self.logger.error(f"Failed to store questions: {e}")
             return False
 
-    def store_candidate_response_in_db(self, question: str, response: str,
-                                     grade: int, candidate_id: str) -> bool:
+    def store_candidate_response_in_db(
+        self, question: str, response: str, grade: int, candidate_id: str
+    ) -> bool:
         """
         Store candidate response in database.
 
@@ -462,11 +519,7 @@ class InterviewEngine:
 
         try:
             success = store_candidate_response(
-                self.responses_collection,
-                question,
-                response,
-                grade,
-                candidate_id
+                self.responses_collection, question, response, grade, candidate_id
             )
             if success:
                 self.logger.debug(f"Stored response with grade {grade}")
@@ -475,8 +528,9 @@ class InterviewEngine:
             self.logger.error(f"Failed to store response: {e}")
             return False
 
-    def find_similar_high_quality_responses(self, response: str, min_grade: int = 8,
-                                          n: int = 3) -> tuple[list[str], list[dict]]:
+    def find_similar_high_quality_responses(
+        self, response: str, min_grade: int = 8, n: int = 3
+    ) -> tuple[list[str], list[dict]]:
         """
         Find similar high-quality responses from database.
 
@@ -493,21 +547,22 @@ class InterviewEngine:
 
         try:
             responses, metadata = find_similar_responses(
-                self.responses_collection,
-                response,
-                min_grade=min_grade,
-                n=n
+                self.responses_collection, response, min_grade=min_grade, n=n
             )
 
             if responses:
-                self.logger.info(f"Found {len(responses)} similar high-quality responses")
+                self.logger.info(
+                    f"Found {len(responses)} similar high-quality responses"
+                )
 
             return responses, metadata
         except Exception as e:
             self.logger.error(f"Error finding similar responses: {e}")
             return [], []
 
-    def find_similar_candidates_in_db(self, combined_responses: str, n: int = 3) -> list[str]:
+    def find_similar_candidates_in_db(
+        self, combined_responses: str, n: int = 3
+    ) -> list[str]:
         """
         Find candidates with similar response patterns.
 
@@ -523,9 +578,7 @@ class InterviewEngine:
 
         try:
             candidates = find_similar_candidates(
-                self.responses_collection,
-                combined_responses,
-                n=n
+                self.responses_collection, combined_responses, n=n
             )
 
             if candidates:
@@ -552,12 +605,14 @@ class InterviewEngine:
 
         try:
             # Create unique ID for JD
-            jd_id = f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
+            jd_id = (
+                f"jd_{job_title.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}"
+            )
 
             self.questions_collection.upsert(
                 documents=[jd_content],
                 ids=[jd_id],
-                metadatas=[{"job_title": job_title, "type": "job_description"}]
+                metadatas=[{"job_title": job_title, "type": "job_description"}],
             )
 
             self.logger.info(f"Job description stored with ID: {jd_id}")

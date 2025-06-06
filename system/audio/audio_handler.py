@@ -25,7 +25,9 @@ AUDIO_DTYPE = os.getenv("AUDIO_DTYPE", "float32")
 class AudioHandler:
     """Handles audio recording and transcription operations."""
 
-    def __init__(self, config, whisper_model=None, logger: Optional[logging.Logger] = None):
+    def __init__(
+        self, config, whisper_model=None, logger: Optional[logging.Logger] = None
+    ):
         """
         Initialize AudioHandler with configuration and dependencies.
 
@@ -56,8 +58,11 @@ class AudioHandler:
                 self._whisper_model = whisper.load_model(self.config.whisper_model)
         return self._whisper_model
 
-    def record_audio(self, resource_manager: Optional[ResourceManager] = None,
-                    auto_retry: bool = True) -> str:
+    def record_audio(
+        self,
+        resource_manager: Optional[ResourceManager] = None,
+        auto_retry: bool = True,
+    ) -> str:
         """
         Record audio from microphone until Enter is pressed.
 
@@ -92,20 +97,26 @@ class AudioHandler:
                 samplerate=self.sample_rate,
                 channels=self.channels,
                 callback=audio_callback,
-                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16
+                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16,
             ):
                 input()  # Wait for Enter to stop
 
             self.is_recording = False
             recording_duration = time.time() - start_time
-            self.logger.info(f"Recording completed. Duration: {recording_duration:.2f} seconds")
+            self.logger.info(
+                f"Recording completed. Duration: {recording_duration:.2f} seconds"
+            )
 
             # Concatenate all audio chunks
             if not self.recording_buffer:
                 if auto_retry:
                     print("\nNo audio data recorded.")
-                    retry = input("Would you like to try recording again? (y/n): ").strip().lower()
-                    if retry == 'y':
+                    retry = (
+                        input("Would you like to try recording again? (y/n): ")
+                        .strip()
+                        .lower()
+                    )
+                    if retry == "y":
                         return self.record_audio(resource_manager, auto_retry)
                 raise ValueError("No audio data recorded")
 
@@ -120,7 +131,7 @@ class AudioHandler:
                 if auto_retry:
                     print(f"\nWarning: {error_msg}")
                     retry = input("Would you like to try recording again? (y/n): ")
-                    if retry.lower() == 'y':
+                    if retry.lower() == "y":
                         return self.record_audio(resource_manager, auto_retry)
                 else:
                     # Continue with potentially problematic audio
@@ -137,8 +148,9 @@ class AudioHandler:
             self.logger.error(f"Error during audio recording: {e}")
             raise
 
-    def _save_audio(self, audio_data: np.ndarray,
-                   resource_manager: Optional[ResourceManager] = None) -> str:
+    def _save_audio(
+        self, audio_data: np.ndarray, resource_manager: Optional[ResourceManager] = None
+    ) -> str:
         """
         Save audio data to a WAV file.
 
@@ -161,7 +173,7 @@ class AudioHandler:
                 return self.temp_wav_file
             else:
                 # Use managed temp file
-                with managed_temp_file(suffix='.wav') as temp_wav:
+                with managed_temp_file(suffix=".wav") as temp_wav:
                     wavfile.write(temp_wav, self.sample_rate, audio_int16)
                     self.logger.debug(f"Audio saved to temp file: {temp_wav}")
                     return temp_wav
@@ -206,7 +218,7 @@ class AudioHandler:
             result = self.whisper_model.transcribe(
                 audio_path,
                 language=language,
-                fp16=False  # Disable FP16 for better compatibility
+                fp16=False,  # Disable FP16 for better compatibility
             )
 
             transcribed_text = result["text"].strip()
@@ -218,13 +230,16 @@ class AudioHandler:
 
             # Log transcription confidence if available
             if result.get("segments"):
-                avg_confidence = np.mean([
-                    segment.get("confidence", 1.0)
-                    for segment in result["segments"]
-                ])
-                self.logger.debug(f"Average transcription confidence: {avg_confidence:.2f}")
+                avg_confidence = np.mean(
+                    [segment.get("confidence", 1.0) for segment in result["segments"]]
+                )
+                self.logger.debug(
+                    f"Average transcription confidence: {avg_confidence:.2f}"
+                )
 
-            self.logger.info(f"Transcription completed: {len(transcribed_text)} characters")
+            self.logger.info(
+                f"Transcription completed: {len(transcribed_text)} characters"
+            )
             return transcribed_text
 
         except FileNotFoundError:
@@ -234,8 +249,11 @@ class AudioHandler:
             self.logger.error(f"Error during transcription: {e}")
             return "[Transcription failed]"
 
-    def record_and_transcribe(self, resource_manager: Optional[ResourceManager] = None,
-                            prompt: Optional[str] = None) -> tuple[str, str, float]:
+    def record_and_transcribe(
+        self,
+        resource_manager: Optional[ResourceManager] = None,
+        prompt: Optional[str] = None,
+    ) -> tuple[str, str, float]:
         """
         Combined method to record and transcribe audio in one step.
 
@@ -271,11 +289,11 @@ class AudioHandler:
             input_devices = {}
 
             for idx, device in enumerate(devices):
-                if device['max_input_channels'] > 0:
+                if device["max_input_channels"] > 0:
                     input_devices[idx] = {
-                        'name': device['name'],
-                        'channels': device['max_input_channels'],
-                        'sample_rate': device['default_samplerate']
+                        "name": device["name"],
+                        "channels": device["max_input_channels"],
+                        "sample_rate": device["default_samplerate"],
                     }
 
             return input_devices
@@ -313,7 +331,7 @@ class AudioHandler:
                 int(test_duration * self.sample_rate),
                 samplerate=self.sample_rate,
                 channels=self.channels,
-                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16
+                dtype=np.float32 if AUDIO_DTYPE == "float32" else np.int16,
             )
             sd.wait()
 

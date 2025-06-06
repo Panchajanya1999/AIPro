@@ -43,7 +43,9 @@ load_dotenv()
 
 # Organization configuration from environment
 DEFAULT_ORG_NAME = os.getenv("DEFAULT_ORG_NAME", "Default Organization")
-DEFAULT_ORG_DESCRIPTION = os.getenv("DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro")
+DEFAULT_ORG_DESCRIPTION = os.getenv(
+    "DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro"
+)
 # Email configuration from environment
 DEFAULT_EMAIL_DOMAIN = os.getenv("DEFAULT_EMAIL_DOMAIN", "interview.local")
 
@@ -78,18 +80,24 @@ class DatabaseIntegration:
                     org = create_organization(
                         session,
                         DEFAULT_ORG_NAME,
-                        {"description": DEFAULT_ORG_DESCRIPTION}
+                        {"description": DEFAULT_ORG_DESCRIPTION},
                     )
                 self.current_org_id = org.id
                 logger.info(f"Using organization: {org.name}")
         except Exception as e:
             logger.error(f"Failed to initialize organization: {e}")
 
-    def start_interview_session(self, candidate_name: str, candidate_email: str,
-                              job_title: str, jd_content: str, resume_text: str,
-                              resume_path: Optional[str] = None,
-                              session_mode: str = "standard",
-                              config: Optional[dict[str, Any]] = None) -> Optional[str]:
+    def start_interview_session(
+        self,
+        candidate_name: str,
+        candidate_email: str,
+        job_title: str,
+        jd_content: str,
+        resume_text: str,
+        resume_path: Optional[str] = None,
+        session_mode: str = "standard",
+        config: Optional[dict[str, Any]] = None,
+    ) -> Optional[str]:
         """Start a new interview session in the database
 
         Returns:
@@ -107,7 +115,7 @@ class DatabaseIntegration:
                     email=candidate_email,
                     name=candidate_name,
                     resume_text=resume_text,
-                    resume_file_path=resume_path
+                    resume_file_path=resume_path,
                 )
                 self.current_candidate_id = candidate.id
 
@@ -116,7 +124,7 @@ class DatabaseIntegration:
                     session,
                     organization_id=self.current_org_id,
                     title=job_title,
-                    content=jd_content
+                    content=jd_content,
                 )
                 self.current_jd_id = jd.id
 
@@ -127,7 +135,7 @@ class DatabaseIntegration:
                     "behavioral": SessionMode.BEHAVIORAL,
                     "case_study": SessionMode.CASE_STUDY,
                     "culture_fit": SessionMode.CULTURE_FIT,
-                    "stress_test": SessionMode.STRESS_TEST
+                    "stress_test": SessionMode.STRESS_TEST,
                 }
 
                 interview = create_interview_session(
@@ -136,7 +144,7 @@ class DatabaseIntegration:
                     job_description_id=jd.id,
                     session_mode=mode_map.get(session_mode, SessionMode.STANDARD),
                     client_type=self.client_type,
-                    config=config or {}
+                    config=config or {},
                 )
                 self.current_session_id = interview.id
 
@@ -150,8 +158,9 @@ class DatabaseIntegration:
             logger.error(f"Failed to start interview session: {e}")
             return None
 
-    def save_question(self, question_number: int, question_text: str,
-                     question_type: str = "standard") -> Optional[str]:
+    def save_question(
+        self, question_number: int, question_text: str, question_type: str = "standard"
+    ) -> Optional[str]:
         """Save a question to the database
 
         Returns:
@@ -168,7 +177,7 @@ class DatabaseIntegration:
                     "follow_up": QuestionType.FOLLOW_UP,
                     "technical": QuestionType.TECHNICAL,
                     "behavioral": QuestionType.BEHAVIORAL,
-                    "scenario": QuestionType.SCENARIO
+                    "scenario": QuestionType.SCENARIO,
                 }
 
                 question = create_question(
@@ -176,7 +185,7 @@ class DatabaseIntegration:
                     session_id=self.current_session_id,
                     question_number=question_number,
                     question_text=question_text,
-                    question_type=type_map.get(question_type, QuestionType.STANDARD)
+                    question_type=type_map.get(question_type, QuestionType.STANDARD),
                 )
 
                 self.question_map[question_number] = question.id
@@ -187,10 +196,14 @@ class DatabaseIntegration:
             logger.error(f"Failed to save question: {e}")
             return None
 
-    def save_response(self, question_number: int, response_text: str,
-                     audio_path: Optional[str] = None,
-                     response_time: Optional[float] = None,
-                     is_follow_up: bool = False) -> Optional[str]:
+    def save_response(
+        self,
+        question_number: int,
+        response_text: str,
+        audio_path: Optional[str] = None,
+        response_time: Optional[float] = None,
+        is_follow_up: bool = False,
+    ) -> Optional[str]:
         """Save a candidate response to the database
 
         Returns:
@@ -209,7 +222,7 @@ class DatabaseIntegration:
                     response_text=response_text,
                     response_audio_path=audio_path,
                     response_time_seconds=response_time,
-                    is_follow_up=is_follow_up
+                    is_follow_up=is_follow_up,
                 )
 
                 logger.debug(f"Saved response for question {question_number}")
@@ -219,8 +232,9 @@ class DatabaseIntegration:
             logger.error(f"Failed to save response: {e}")
             return None
 
-    def save_grade(self, response_id: str, grade: int,
-                  feedback: Optional[str] = None) -> bool:
+    def save_grade(
+        self, response_id: str, grade: int, feedback: Optional[str] = None
+    ) -> bool:
         """Save a grade for a response
 
         Returns:
@@ -232,7 +246,7 @@ class DatabaseIntegration:
                     session,
                     response_id=uuid.UUID(response_id),
                     grade=grade,
-                    feedback_text=feedback
+                    feedback_text=feedback,
                 )
                 logger.debug(f"Saved grade {grade} for response {response_id}")
                 return True
@@ -241,9 +255,13 @@ class DatabaseIntegration:
             logger.error(f"Failed to save grade: {e}")
             return False
 
-    def save_session_result(self, average_grade: float, ai_feedback: str,
-                          strengths: Optional[list[str]] = None,
-                          improvements: Optional[list[str]] = None) -> bool:
+    def save_session_result(
+        self,
+        average_grade: float,
+        ai_feedback: str,
+        strengths: Optional[list[str]] = None,
+        improvements: Optional[list[str]] = None,
+    ) -> bool:
         """Save the final session result
 
         Returns:
@@ -274,14 +292,12 @@ class DatabaseIntegration:
                     ai_feedback=ai_feedback,
                     strengths=strengths or [],
                     improvements=improvements or [],
-                    recommendation=recommendation
+                    recommendation=recommendation,
                 )
 
                 # Update session status to completed
                 update_session_status(
-                    session,
-                    self.current_session_id,
-                    SessionStatus.COMPLETED
+                    session, self.current_session_id, SessionStatus.COMPLETED
                 )
 
                 logger.info(f"Saved session result with average grade: {average_grade}")
@@ -291,8 +307,9 @@ class DatabaseIntegration:
             logger.error(f"Failed to save session result: {e}")
             return False
 
-    def add_questions_to_bank(self, job_title: str, questions: list[str],
-                            category: str = "general") -> int:
+    def add_questions_to_bank(
+        self, job_title: str, questions: list[str], category: str = "general"
+    ) -> int:
         """Add questions to the question bank
 
         Returns:
@@ -307,7 +324,7 @@ class DatabaseIntegration:
                         job_role=job_title,
                         question_text=question,
                         organization_id=self.current_org_id,
-                        question_category=category
+                        question_category=category,
                     )
                     count += 1
 
@@ -331,7 +348,7 @@ class DatabaseIntegration:
                     session,
                     job_role=job_title,
                     limit=limit,
-                    organization_id=self.current_org_id
+                    organization_id=self.current_org_id,
                 )
                 questions = [q.question_text for q in db_questions]
                 logger.debug(f"Retrieved {len(questions)} questions from bank")
@@ -341,8 +358,9 @@ class DatabaseIntegration:
 
         return questions
 
-    def save_candidate_similarity(self, other_candidate_id: str,
-                                similarity_score: float) -> bool:
+    def save_candidate_similarity(
+        self, other_candidate_id: str, similarity_score: float
+    ) -> bool:
         """Save similarity score between current candidate and another
 
         Returns:
@@ -358,7 +376,7 @@ class DatabaseIntegration:
                     session,
                     candidate_id_1=self.current_candidate_id,
                     candidate_id_2=uuid.UUID(other_candidate_id),
-                    similarity_score=similarity_score
+                    similarity_score=similarity_score,
                 )
                 logger.debug(f"Saved similarity score: {similarity_score}")
                 return True
@@ -367,8 +385,9 @@ class DatabaseIntegration:
             logger.error(f"Failed to save similarity: {e}")
             return False
 
-    def get_similar_candidates(self, min_score: float = 0.7,
-                             limit: int = 5) -> list[dict[str, Any]]:
+    def get_similar_candidates(
+        self, min_score: float = 0.7, limit: int = 5
+    ) -> list[dict[str, Any]]:
         """Get candidates similar to the current candidate
 
         Returns:
@@ -384,17 +403,19 @@ class DatabaseIntegration:
                     session,
                     candidate_id=self.current_candidate_id,
                     min_score=min_score,
-                    limit=limit
+                    limit=limit,
                 )
 
                 result = []
                 for item in similar:
-                    result.append({
-                        "id": str(item["candidate"].id),
-                        "name": item["candidate"].name,
-                        "email": item["candidate"].email,
-                        "similarity_score": item["similarity_score"]
-                    })
+                    result.append(
+                        {
+                            "id": str(item["candidate"].id),
+                            "name": item["candidate"].name,
+                            "email": item["candidate"].email,
+                            "similarity_score": item["similarity_score"],
+                        }
+                    )
 
                 logger.debug(f"Found {len(result)} similar candidates")
                 return result
@@ -418,13 +439,13 @@ class DatabaseIntegration:
                 status_map = {
                     "completed": SessionStatus.COMPLETED,
                     "cancelled": SessionStatus.CANCELLED,
-                    "failed": SessionStatus.FAILED
+                    "failed": SessionStatus.FAILED,
                 }
 
                 update_session_status(
                     session,
                     self.current_session_id,
-                    status_map.get(status, SessionStatus.COMPLETED)
+                    status_map.get(status, SessionStatus.COMPLETED),
                 )
 
                 logger.info(f"Ended session with status: {status}")

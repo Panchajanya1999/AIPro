@@ -13,6 +13,7 @@ import pygame
 
 logger = logging.getLogger(__name__)
 
+
 class ResourceManager:
     """Manages temporary files and system resources for interview sessions"""
 
@@ -60,7 +61,7 @@ class ResourceManager:
             try:
                 if os.path.exists(temp_file):
                     # If it's an audio file being used by pygame, unload it first
-                    if temp_file.endswith(('.mp3', '.wav', '.ogg')):
+                    if temp_file.endswith((".mp3", ".wav", ".ogg")):
                         with contextlib.suppress(pygame.error, AttributeError):
                             pygame.mixer.music.unload()
 
@@ -88,7 +89,12 @@ class ResourceManager:
     def cleanup_pattern_files(self, patterns: Optional[list[str]] = None):
         """Clean up files matching specific patterns"""
         if patterns is None:
-            patterns = ["temp_*.wav", "temp_*.mp3", "temp_edge_tts*.mp3", "temp_recording*.wav"]
+            patterns = [
+                "temp_*.wav",
+                "temp_*.mp3",
+                "temp_edge_tts*.mp3",
+                "temp_recording*.wav",
+            ]
 
         for pattern in patterns:
             for file in glob.glob(pattern):
@@ -141,12 +147,14 @@ def interview_resources():
 
 
 @contextlib.contextmanager
-def managed_temp_file(suffix=None, prefix='temp_', dir=None, delete=True):
+def managed_temp_file(suffix=None, prefix="temp_", dir=None, delete=True):
     """Context manager for a single temporary file with automatic cleanup"""
     temp_file = None
     try:
         # Create a named temporary file
-        with tempfile.NamedTemporaryFile(suffix=suffix, prefix=prefix, dir=dir, delete=False) as tf:
+        with tempfile.NamedTemporaryFile(
+            suffix=suffix, prefix=prefix, dir=dir, delete=False
+        ) as tf:
             temp_file = tf.name
 
         yield temp_file

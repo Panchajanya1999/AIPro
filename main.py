@@ -24,12 +24,13 @@ from utils.resources.resource_manager import interview_resources
 load_dotenv()
 
 # Setup logging with level from environment
-log_level_str = os.getenv('LOG_LEVEL', 'INFO').upper()
+log_level_str = os.getenv("LOG_LEVEL", "INFO").upper()
 log_level = getattr(logging, log_level_str, logging.INFO)
 logger = setup_logging(log_level)
 
 # Memory management configuration
 MEMORY_THRESHOLD_MB = int(os.getenv("MEMORY_THRESHOLD_MB", "500"))
+
 
 def initialize_system():
     """Initialize system components."""
@@ -51,6 +52,7 @@ def initialize_system():
 
     return llm_client, whisper_model
 
+
 def main():
     """Main interview execution function."""
     # Clean up old files
@@ -70,7 +72,7 @@ def main():
                 config=config,
                 llm_client=llm_client,
                 whisper_model=whisper_model,
-                logger=logger
+                logger=logger,
             )
 
             # Check system health
@@ -100,19 +102,23 @@ def main():
 
             if results["success"]:
                 # Display results
-                print("\n" + "="*50)
+                print("\n" + "=" * 50)
                 print("INTERVIEW COMPLETED SUCCESSFULLY")
-                print("="*50)
+                print("=" * 50)
                 print(f"Candidate: {results['candidate_name']}")
                 print(f"Average Grade: {results['average_grade']}/10")
-                print(f"Average Response Time: {results['average_response_time']} seconds")
+                print(
+                    f"Average Response Time: {results['average_response_time']} seconds"
+                )
                 print(f"Session Duration: {results['session_duration']} seconds")
                 print(f"Data saved to: {results['saved_paths']['candidate_dir']}")
 
-                if results['similar_candidates']:
-                    print(f"Similar candidates found: {len(results['similar_candidates'])}")
+                if results["similar_candidates"]:
+                    print(
+                        f"Similar candidates found: {len(results['similar_candidates'])}"
+                    )
 
-                print("="*50)
+                print("=" * 50)
                 return 0
             else:
                 logger.error(f"Interview finalization failed: {results.get('error')}")
@@ -126,17 +132,20 @@ def main():
             return 1
         finally:
             # Cleanup
-            if 'session' in locals():
+            if "session" in locals():
                 session.cleanup()
+
 
 if __name__ == "__main__":
     exit_code = 0
     try:
-        logger.info("="*50)
+        logger.info("=" * 50)
         logger.info("Starting AIPPro Interview System")
-        logger.info(f"Configuration: {config.num_questions} questions, "
-                   f"{'multi-voice' if config.multi_voice_enabled else 'single-voice'} mode")
-        logger.info("="*50)
+        logger.info(
+            f"Configuration: {config.num_questions} questions, "
+            f"{'multi-voice' if config.multi_voice_enabled else 'single-voice'} mode"
+        )
+        logger.info("=" * 50)
 
         exit_code = main()
 

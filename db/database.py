@@ -39,7 +39,7 @@ class DatabaseConnection:
                 pool_size=self.config.pool_min_size,
                 max_overflow=self.config.pool_max_size - self.config.pool_min_size,
                 pool_pre_ping=True,  # Verify connections before using
-                pool_recycle=3600,   # Recycle connections after 1 hour
+                pool_recycle=3600,  # Recycle connections after 1 hour
             )
             logger.info("Database engine created")
         return self._engine
@@ -52,7 +52,7 @@ class DatabaseConnection:
                 bind=self.engine,
                 autocommit=False,
                 autoflush=False,
-                expire_on_commit=False
+                expire_on_commit=False,
             )
             logger.info("Session factory created")
         return self._session_factory
@@ -119,7 +119,9 @@ class DatabaseConnection:
         try:
             with self.get_session() as session:
                 for table in Base.metadata.tables:
-                    count = session.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
+                    count = session.execute(
+                        text(f"SELECT COUNT(*) FROM {table}")
+                    ).scalar()
                     stats[table] = count
         except Exception as e:
             logger.error(f"Error getting table stats: {e}")

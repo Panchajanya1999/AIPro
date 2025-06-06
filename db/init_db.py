@@ -27,7 +27,9 @@ load_dotenv()
 
 # Organization configuration from environment
 DEFAULT_ORG_NAME = os.getenv("DEFAULT_ORG_NAME", "Default Organization")
-DEFAULT_ORG_DESCRIPTION = os.getenv("DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro")
+DEFAULT_ORG_DESCRIPTION = os.getenv(
+    "DEFAULT_ORG_DESCRIPTION", "Default organization for AIPPro"
+)
 DEFAULT_ORG_MAX_QUESTIONS = int(os.getenv("DEFAULT_ORG_MAX_QUESTIONS", "20"))
 DEFAULT_ORG_DEFAULT_QUESTIONS = int(os.getenv("DEFAULT_ORG_DEFAULT_QUESTIONS", "5"))
 
@@ -60,8 +62,8 @@ def initialize_database():
                         "description": DEFAULT_ORG_DESCRIPTION,
                         "interview_modes": ["standard", "technical", "behavioral"],
                         "max_questions": DEFAULT_ORG_MAX_QUESTIONS,
-                        "default_question_count": DEFAULT_ORG_DEFAULT_QUESTIONS
-                    }
+                        "default_question_count": DEFAULT_ORG_DEFAULT_QUESTIONS,
+                    },
                 )
                 logger.info(f"Created default organization: {org.name}")
             else:
@@ -70,19 +72,52 @@ def initialize_database():
             # Add some sample questions to the bank
             sample_questions = [
                 # Technical questions
-                ("Software Developer", "Can you explain the difference between a list and a tuple in Python?", "technical", 3),
-                ("Software Developer", "What is your experience with microservices architecture?", "technical", 5),
-                ("Software Developer", "How do you ensure code quality in your projects?", "technical", 4),
-
+                (
+                    "Software Developer",
+                    "Can you explain the difference between a list and a tuple in Python?",
+                    "technical",
+                    3,
+                ),
+                (
+                    "Software Developer",
+                    "What is your experience with microservices architecture?",
+                    "technical",
+                    5,
+                ),
+                (
+                    "Software Developer",
+                    "How do you ensure code quality in your projects?",
+                    "technical",
+                    4,
+                ),
                 # Behavioral questions
-                ("Any", "Tell me about a time when you had to work under pressure.", "behavioral", 4),
-                ("Any", "How do you handle conflicts with team members?", "behavioral", 5),
-                ("Any", "Describe a challenging problem you solved recently.", "behavioral", 5),
-
+                (
+                    "Any",
+                    "Tell me about a time when you had to work under pressure.",
+                    "behavioral",
+                    4,
+                ),
+                (
+                    "Any",
+                    "How do you handle conflicts with team members?",
+                    "behavioral",
+                    5,
+                ),
+                (
+                    "Any",
+                    "Describe a challenging problem you solved recently.",
+                    "behavioral",
+                    5,
+                ),
                 # General questions
                 ("Any", "Why are you interested in this position?", "general", 2),
                 ("Any", "Where do you see yourself in 5 years?", "general", 3),
-                ("Any", "What are your greatest strengths and weaknesses?", "general", 3),
+                (
+                    "Any",
+                    "What are your greatest strengths and weaknesses?",
+                    "general",
+                    3,
+                ),
             ]
 
             for role, question, category, difficulty in sample_questions:
@@ -92,7 +127,7 @@ def initialize_database():
                     question_text=question,
                     organization_id=org.id,
                     question_category=category,
-                    difficulty_level=difficulty
+                    difficulty_level=difficulty,
                 )
 
             logger.info(f"Added {len(sample_questions)} sample questions to the bank")

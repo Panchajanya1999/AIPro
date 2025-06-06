@@ -55,12 +55,16 @@ class FileHandler:
 
             # Extract job title
             job_title_match = re.search(r"Job Title:\s*(.+)", content, re.IGNORECASE)
-            job_title = job_title_match.group(1).strip() if job_title_match else "Unknown"
+            job_title = (
+                job_title_match.group(1).strip() if job_title_match else "Unknown"
+            )
 
             # Sanitize job title for safe file naming
             job_title = sanitize_filename(job_title)
 
-            self.logger.info(f"Successfully read job description. Job title: {job_title}")
+            self.logger.info(
+                f"Successfully read job description. Job title: {job_title}"
+            )
             return content, job_title
 
         except FileNotFoundError:
@@ -157,7 +161,11 @@ class FileHandler:
         first_line = resume_text.split("\n")[0].strip()
 
         # Check if first line looks like a name (contains only letters and spaces)
-        if first_line and re.match(r'^[a-zA-Z\s\'-]+$', first_line) and len(first_line.split()) <= 4:
+        if (
+            first_line
+            and re.match(r"^[a-zA-Z\s\'-]+$", first_line)
+            and len(first_line.split()) <= 4
+        ):
             self.logger.debug(f"Using first line as name: {first_line}")
             return first_line
 

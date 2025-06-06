@@ -12,6 +12,7 @@ CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./databases/chroma_db")
 CHROMA_EMBEDDING_MODEL = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 CHROMA_SIMILARITY_SPACE = os.getenv("CHROMA_SIMILARITY_SPACE", "cosine")
 
+
 def setup_chromadb():
     """Initialize ChromaDB client and collections."""
     # Ensure directories exist
@@ -33,15 +34,15 @@ def setup_chromadb():
     standard_questions_collection = client.get_or_create_collection(
         name="standard_questions",
         embedding_function=embedding_function,
-        metadata={"hnsw:space": CHROMA_SIMILARITY_SPACE}  # Using cosine similarity
+        metadata={"hnsw:space": CHROMA_SIMILARITY_SPACE},  # Using cosine similarity
     )
 
     candidate_responses_collection = client.get_or_create_collection(
-        name="candidate_responses",
-        embedding_function=embedding_function
+        name="candidate_responses", embedding_function=embedding_function
     )
 
     return client, standard_questions_collection, candidate_responses_collection
+
 
 def add_standard_questions(collection, job_title, questions):
     """Add standard questions for a job role to the database."""
@@ -52,25 +53,28 @@ def add_standard_questions(collection, job_title, questions):
         collection.add(
             documents=questions,
             ids=[f"q_{job_title}_{i}" for i in range(len(questions))],
-            metadatas=[{"job_title": job_title} for _ in questions]
+            metadatas=[{"job_title": job_title} for _ in questions],
         )
         return True
     except Exception as e:
         print(f"Error adding questions to database: {e}")
         return False
 
+
 def find_relevant_questions(collection, job_description, resume_text, n=5):
     """Find relevant questions based on job description and resume."""
     try:
         query = f"Job: {job_description}. Resume: {resume_text}"
-        results = collection.query(
-            query_texts=[query],
-            n_results=n
+        results = collection.query(query_texts=[query], n_results=n)
+        return (
+            results["documents"][0]
+            if results["documents"] and len(results["documents"]) > 0
+            else []
         )
-        return results["documents"][0] if results["documents"] and len(results["documents"]) > 0 else []
     except Exception as e:
         print(f"Error finding relevant questions: {e}")
         return []
+
 
 def store_candidate_response(collection, question, response, grade, candidate_id):
     """Store a candidate's response and its grade."""
@@ -78,24 +82,21 @@ def store_candidate_response(collection, question, response, grade, candidate_id
         collection.add(
             documents=[response],
             ids=[f"resp_{candidate_id}_{collection.count()}"],
-            metadatas=[{
-                "question": question,
-                "grade": grade,
-                "candidate_id": candidate_id
-            }]
+            metadatas=[
+                {"question": question, "grade": grade, "candidate_id": candidate_id}
+            ],
         )
         return True
     except Exception as e:
         print(f"Error storing candidate response: {e}")
         return False
 
+
 def find_similar_responses(collection, response, min_grade=8, n=3):
     """Find high-quality responses similar to the given response."""
     try:
         results = collection.query(
-            query_texts=[response],
-            n_results=n,
-            where={"grade": {"$gte": min_grade}}
+            query_texts=[response], n_results=n, where={"grade": {"$gte": min_grade}}
         )
 
         if results["documents"] and len(results["documents"]) > 0:
@@ -106,22 +107,22 @@ def find_similar_responses(collection, response, min_grade=8, n=3):
         print(f"Error finding similar responses: {e}")
         return [], []
 
+
 def get_chromadb_stats():
     """Get statistics about ChromaDB collections."""
     client, questions_collection, responses_collection = setup_chromadb()
     stats = {
         "standard_questions_count": questions_collection.count(),
-        "candidate_responses_count": responses_collection.count()
+        "candidate_responses_count": responses_collection.count(),
     }
     return stats
+
 
 def find_similar_candidates(collection, combined_responses, n=3):
     """Find candidates with similar response patterns."""
     try:
         results = collection.query(
-            query_texts=[combined_responses],
-            n_results=n,
-            include=["metadatas"]
+            query_texts=[combined_responses], n_results=n, include=["metadatas"]
         )
 
         # Extract unique candidate IDs

@@ -1,3 +1,5 @@
+[![Lint](https://github.com/Panchajanya1999/AIPro/actions/workflows/lint.yml/badge.svg)](https://github.com/Panchajanya1999/AIPro/actions/workflows/lint.yml)
+
 # AIPPro - AI-Powered Interview System
 
 AIPPro is an advanced AI-driven interview system that conducts automated technical interviews, providing a seamless and objective evaluation experience for both candidates and recruiters.

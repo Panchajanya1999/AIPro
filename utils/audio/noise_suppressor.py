@@ -31,17 +31,16 @@ os.environ["POSTHOG_DISABLED"] = "1"
 @contextmanager
 def suppress_stdout_stderr():
     """Context manager to suppress all stdout and stderr"""
-    null_file = open(os.devnull, "w")
-    old_stdout = sys.stdout
-    old_stderr = sys.stderr
-    try:
-        sys.stdout = null_file
-        sys.stderr = null_file
-        yield
-    finally:
-        sys.stdout = old_stdout
-        sys.stderr = old_stderr
-        null_file.close()
+    with open(os.devnull, "w") as null_file:
+        old_stdout = sys.stdout
+        old_stderr = sys.stderr
+        try:
+            sys.stdout = null_file
+            sys.stderr = null_file
+            yield
+        finally:
+            sys.stdout = old_stdout
+            sys.stderr = old_stderr
 
 
 @contextmanager

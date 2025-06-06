@@ -12,6 +12,7 @@ load_dotenv()
 CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./databases/chroma_db")
 CHROMA_EMBEDDING_MODEL = os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 
+
 def setup_chromadb():
     """Initialize ChromaDB client and collections."""
     # Ensure directories exist
@@ -31,16 +32,15 @@ def setup_chromadb():
 
     # Get collections
     standard_questions_collection = client.get_or_create_collection(
-        name="standard_questions",
-        embedding_function=embedding_function
+        name="standard_questions", embedding_function=embedding_function
     )
 
     candidate_responses_collection = client.get_or_create_collection(
-        name="candidate_responses",
-        embedding_function=embedding_function
+        name="candidate_responses", embedding_function=embedding_function
     )
 
     return client, standard_questions_collection, candidate_responses_collection
+
 
 def get_collection_details(collection):
     """Get detailed information about a collection."""
@@ -58,10 +58,8 @@ def get_collection_details(collection):
         except Exception as e:
             print(f"Error getting sample items: {e}")
 
-    return {
-        "count": count,
-        "sample_items": sample_items
-    }
+    return {"count": count, "sample_items": sample_items}
+
 
 def main():
     """Display information about ChromaDB collections."""
@@ -81,9 +79,9 @@ def main():
         print("\n----- Standard Questions Collection -----")
         print(f"Total questions stored: {q_details['count']}")
 
-        if q_details['count'] > 0 and q_details['sample_items']:
+        if q_details["count"] > 0 and q_details["sample_items"]:
             print("\nSample Questions:")
-            for i, doc in enumerate(q_details['sample_items']['documents'][:3], 1):
+            for i, doc in enumerate(q_details["sample_items"]["documents"][:3], 1):
                 print(f"{i}. {doc[:100]}..." if len(doc) > 100 else f"{i}. {doc}")
 
         # Responses collection details
@@ -91,24 +89,24 @@ def main():
         print("\n----- Candidate Responses Collection -----")
         print(f"Total responses stored: {r_details['count']}")
 
-        if r_details['count'] > 0 and r_details['sample_items']:
+        if r_details["count"] > 0 and r_details["sample_items"]:
             print("\nSample Responses:")
-            for i, doc in enumerate(r_details['sample_items']['documents'][:3], 1):
+            for i, doc in enumerate(r_details["sample_items"]["documents"][:3], 1):
                 print(f"{i}. {doc[:100]}..." if len(doc) > 100 else f"{i}. {doc}")
 
             print("\nSample Metadata:")
-            for i, meta in enumerate(r_details['sample_items']['metadatas'][:3], 1):
+            for i, meta in enumerate(r_details["sample_items"]["metadatas"][:3], 1):
                 print(f"{i}. {meta}")
 
         # Calculate approximate storage size
         db_path = CHROMA_DB_PATH
         total_size = 0
-        for dirpath, dirnames, filenames in os.walk(db_path):
+        for dirpath, _dirnames, filenames in os.walk(db_path):
             for f in filenames:
                 fp = os.path.join(dirpath, f)
                 total_size += os.path.getsize(fp)
 
-        print(f"\nApproximate storage size: {total_size / (1024*1024):.2f} MB")
+        print(f"\nApproximate storage size: {total_size / (1024 * 1024):.2f} MB")
 
     except Exception as e:
         print(f"Error: {e}")
@@ -116,6 +114,6 @@ def main():
 
     return 0
 
+
 if __name__ == "__main__":
     sys.exit(main())
-

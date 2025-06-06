@@ -5,7 +5,7 @@ import os
 import random
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Optional
 
 from dotenv import load_dotenv
 
@@ -40,6 +40,7 @@ MEMORY_CHECK_INTERVAL = int(os.getenv("MEMORY_CHECK_INTERVAL", "3"))
 # Database integration
 try:
     from system.database.db_integration import DatabaseIntegration
+
     DB_AVAILABLE = True
 except ImportError:
     DB_AVAILABLE = False
@@ -49,10 +50,12 @@ except ImportError:
 class InterviewSession:
     """Orchestrates a complete interview session from start to finish."""
 
-    def __init__(self, config, llm_client, whisper_model, logger: Optional[logging.Logger] = None):
+    def __init__(
+        self, config, llm_client, whisper_model, logger: Optional[logging.Logger] = None
+    ):
         """
         Initialize InterviewSession with all necessary components.
-        
+
         Args:
             config: Application configuration
             llm_client: LLM provider client instance
@@ -87,6 +90,7 @@ class InterviewSession:
         if DB_AVAILABLE:
             try:
                 from db.models import ClientType
+
                 client_type = ClientType.TERMINAL  # Default for terminal mode
                 self.db_integration = DatabaseIntegration(client_type)
                 self.logger.info("Database integration initialized")
@@ -96,10 +100,10 @@ class InterviewSession:
 
         self.logger.info("InterviewSession initialized")
 
-    def check_system_health(self) -> Dict[str, Any]:
+    def check_system_health(self) -> dict[str, Any]:
         """
         Perform system health checks before starting interview.
-        
+
         Returns:
             Dictionary with health check results
         """
@@ -107,7 +111,7 @@ class InterviewSession:
             "database": False,
             "audio": False,
             "tts": False,
-            "overall": False
+            "overall": False,
         }
 
         # Check database
@@ -134,7 +138,9 @@ class InterviewSession:
                 if self.audio_handler.test_audio_setup():
                     health_status["audio"] = True
                 else:
-                    self.logger.warning("Audio test failed - microphone may not be working")
+                    self.logger.warning(
+                        "Audio test failed - microphone may not be working"
+                    )
                     print("Warning: Audio test failed. Please check your microphone.")
             else:
                 self.logger.warning("No audio input devices found")
@@ -150,22 +156,20 @@ class InterviewSession:
             self.logger.warning(f"TTS health check warning: {e}")
 
         # Overall health
-        health_status["overall"] = all([
-            health_status["database"],
-            health_status["audio"],
-            health_status["tts"]
-        ])
+        health_status["overall"] = all(
+            [health_status["database"], health_status["audio"], health_status["tts"]]
+        )
 
         return health_status
 
     def load_documents(self, jd_path: str, resume_path: str) -> bool:
         """
         Load job description and resume.
-        
+
         Args:
             jd_path: Path to job description file
             resume_path: Path to resume file
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -175,7 +179,9 @@ class InterviewSession:
             self.logger.info(f"Loaded job description for: {self.job_title}")
 
             # Load resume
-            self.resume, self.candidate_name = self.file_handler.read_resume(resume_path)
+            self.resume, self.candidate_name = self.file_handler.read_resume(
+                resume_path
+            )
             self.logger.info(f"Loaded resume for: {self.candidate_name}")
 
             # Store JD in database for context
@@ -198,8 +204,8 @@ class InterviewSession:
                         config={
                             "num_questions": self.config.num_questions,
                             "whisper_model": self.config.whisper_model,
-                            "llm_model": self.config.llm_model
-                        }
+                            "llm_model": self.config.llm_model,
+                        },
                     )
                     self.logger.info(f"Database session started: {session_id}")
                 except Exception as e:
@@ -217,7 +223,7 @@ class InterviewSession:
     def prepare_interview(self) -> bool:
         """
         Prepare for the interview by generating questions and setting up directories.
-        
+
         Returns:
             True if successful, False otherwise
         """
@@ -227,12 +233,18 @@ class InterviewSession:
             self.logger.info(f"Generated candidate ID: {self.candidate_id}")
 
             # Create candidate directory
-            self.candidate_dir = create_candidate_directory(self.candidate_id, self.candidate_name)
+            self.candidate_dir = create_candidate_directory(
+                self.candidate_id, self.candidate_name
+            )
             self.logger.info(f"Created candidate directory: {self.candidate_dir}")
 
             # Generate questions
-            self.logger.info(f"Generating {self.config.num_questions} interview questions...")
-            self.questions = self.interview_engine.generate_interview_questions(self.jd, self.resume)
+            self.logger.info(
+                f"Generating {self.config.num_questions} interview questions..."
+            )
+            self.questions = self.interview_engine.generate_interview_questions(
+                self.jd, self.resume
+            )
 
             # Save questions to database if available
             if self.db_integration:
@@ -240,7 +252,9 @@ class InterviewSession:
                     try:
                         self.db_integration.save_question(i, question, "standard")
                     except Exception as e:
-                        self.logger.error(f"Failed to save question {i} to database: {e}")
+                        self.logger.error(
+                            f"Failed to save question {i} to database: {e}"
+                        )
 
             if len(self.questions) < self.config.num_questions:
                 self.logger.warning(
@@ -254,15 +268,16 @@ class InterviewSession:
             self.logger.error(f"Error preparing interview: {e}")
             return False
 
-    def conduct_interview(self, resource_manager: ResourceManager,
-                         memory_manager: MemoryManager) -> bool:
+    def conduct_interview(
+        self, resource_manager: ResourceManager, memory_manager: MemoryManager
+    ) -> bool:
         """
         Conduct the main interview process.
-        
+
         Args:
             resource_manager: Resource manager for temp files
             memory_manager: Memory manager for resource monitoring
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -285,7 +300,9 @@ class InterviewSession:
 
                 # Memory check
                 if i % MEMORY_CHECK_INTERVAL == 0 and memory_manager.check_memory():
-                    self.logger.info("High memory usage detected, performing cleanup...")
+                    self.logger.info(
+                        "High memory usage detected, performing cleanup..."
+                    )
                     memory_manager.cleanup()
 
             self.session_end_time = datetime.now()
@@ -298,18 +315,22 @@ class InterviewSession:
             self.logger.error(f"Error during interview: {e}")
             return False
 
-    def _conduct_question_round(self, question_num: int, question: str,
-                               resource_manager: ResourceManager,
-                               memory_manager: MemoryManager) -> bool:
+    def _conduct_question_round(
+        self,
+        question_num: int,
+        question: str,
+        resource_manager: ResourceManager,
+        memory_manager: MemoryManager,
+    ) -> bool:
         """
         Conduct a single question round including follow-up.
-        
+
         Args:
             question_num: Question number
             question: Question text
             resource_manager: Resource manager
             memory_manager: Memory manager
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -328,7 +349,7 @@ class InterviewSession:
             self.logger.info(f"Candidate Response: {candidate_response}")
 
             # Save audio
-            save_interview_data(self.candidate_dir, 'audio', audio_file)
+            save_interview_data(self.candidate_dir, "audio", audio_file)
 
             # Save response to database
             response_id = None
@@ -339,7 +360,7 @@ class InterviewSession:
                         candidate_response,
                         audio_file,
                         response_time,
-                        is_follow_up=False
+                        is_follow_up=False,
                     )
                 except Exception as e:
                     self.logger.error(f"Failed to save response to database: {e}")
@@ -347,8 +368,11 @@ class InterviewSession:
             # Grade the initial response first to determine follow-ups if adaptive mode is on
             if self.config.adaptive_follow_ups:
                 initial_grade = self.interview_engine.grade_response(
-                    question, candidate_response, candidate_response,
-                    self.jd, self.resume
+                    question,
+                    candidate_response,
+                    candidate_response,
+                    self.jd,
+                    self.resume,
                 )
                 self.logger.info(f"Initial response grade: {initial_grade}/10")
 
@@ -356,22 +380,31 @@ class InterviewSession:
                 if initial_grade >= self.config.grade_threshold_reduce_followups:
                     # Excellent response (8-10) - minimum follow-ups
                     num_follow_ups = self.config.min_follow_ups
-                    self.logger.info(f"High-quality response (grade {initial_grade}), using minimum follow-ups: {num_follow_ups}")
+                    self.logger.info(
+                        f"High-quality response (grade {initial_grade}), using minimum follow-ups: {num_follow_ups}"
+                    )
                 elif initial_grade <= self.config.grade_threshold_increase_followups:
                     # Poor response (0-5) - maximum follow-ups
                     num_follow_ups = self.config.max_follow_ups
-                    self.logger.info(f"Low-quality response (grade {initial_grade}), using maximum follow-ups: {num_follow_ups}")
+                    self.logger.info(
+                        f"Low-quality response (grade {initial_grade}), using maximum follow-ups: {num_follow_ups}"
+                    )
                 else:
                     # Average response (6-7) - random between min and max
-                    num_follow_ups = random.randint(self.config.min_follow_ups, self.config.max_follow_ups)
-                    self.logger.info(f"Average response (grade {initial_grade}), using random follow-ups: {num_follow_ups}")
+                    num_follow_ups = random.randint(
+                        self.config.min_follow_ups, self.config.max_follow_ups
+                    )
+                    self.logger.info(
+                        f"Average response (grade {initial_grade}), using random follow-ups: {num_follow_ups}"
+                    )
             else:
                 # Non-adaptive mode - use random as before
                 num_follow_ups = random.randint(
-                    self.config.min_follow_ups,
-                    self.config.max_follow_ups
+                    self.config.min_follow_ups, self.config.max_follow_ups
                 )
-                self.logger.info(f"Non-adaptive mode: Will ask {num_follow_ups} follow-up questions")
+                self.logger.info(
+                    f"Non-adaptive mode: Will ask {num_follow_ups} follow-up questions"
+                )
 
             # Store all follow-up Q&As
             follow_up_pairs = []
@@ -381,7 +414,9 @@ class InterviewSession:
                 # Generate follow-up based on accumulated context
                 context = candidate_response
                 for prev_follow_up, prev_response in follow_up_pairs:
-                    context += f"\nFollow-up: {prev_follow_up}\nResponse: {prev_response}"
+                    context += (
+                        f"\nFollow-up: {prev_follow_up}\nResponse: {prev_response}"
+                    )
 
                 follow_up = self.interview_engine.generate_follow_up(
                     question, context, self.jd, self.resume
@@ -392,11 +427,15 @@ class InterviewSession:
 
                 # Record follow-up response
                 follow_up_audio = self.audio_handler.record_audio(resource_manager)
-                follow_up_response = self.audio_handler.transcribe_audio(follow_up_audio)
-                self.logger.info(f"Follow-up Response {follow_up_num + 1}: {follow_up_response}")
+                follow_up_response = self.audio_handler.transcribe_audio(
+                    follow_up_audio
+                )
+                self.logger.info(
+                    f"Follow-up Response {follow_up_num + 1}: {follow_up_response}"
+                )
 
                 # Save follow-up audio
-                save_interview_data(self.candidate_dir, 'audio', follow_up_audio)
+                save_interview_data(self.candidate_dir, "audio", follow_up_audio)
 
                 # Save to database
                 follow_up_response_id = None
@@ -406,23 +445,24 @@ class InterviewSession:
                             question_num,
                             follow_up_response,
                             follow_up_audio,
-                            is_follow_up=True
+                            is_follow_up=True,
                         )
                     except Exception as e:
-                        self.logger.error(f"Failed to save follow-up response to database: {e}")
+                        self.logger.error(
+                            f"Failed to save follow-up response to database: {e}"
+                        )
 
                 # Store this follow-up pair
                 follow_up_pairs.append((follow_up, follow_up_response))
 
             # Combine all responses for grading
             all_responses = candidate_response
-            for follow_up, response in follow_up_pairs:
+            for _follow_up, response in follow_up_pairs:
                 all_responses += f"\n{response}"
 
             # Grade all responses together
             grade = self.interview_engine.grade_response(
-                question, candidate_response, all_responses,
-                self.jd, self.resume
+                question, candidate_response, all_responses, self.jd, self.resume
             )
             self.grades.append(grade)
 
@@ -444,11 +484,13 @@ class InterviewSession:
             )
 
             # Save to transcript - now supporting multiple follow-ups
-            self.question_response_pairs.append({
-                "question": question,
-                "response": candidate_response,
-                "follow_ups": follow_up_pairs
-            })
+            self.question_response_pairs.append(
+                {
+                    "question": question,
+                    "response": candidate_response,
+                    "follow_ups": follow_up_pairs,
+                }
+            )
 
             return True
 
@@ -456,9 +498,13 @@ class InterviewSession:
             self.logger.error(f"Error in question round: {e}")
             return False
 
-    def _store_responses_in_db(self, question: str, response: str,
-                          follow_up_pairs: List[Tuple[str, str]],
-                          grade: int):
+    def _store_responses_in_db(
+        self,
+        question: str,
+        response: str,
+        follow_up_pairs: list[tuple[str, str]],
+        grade: int,
+    ):
         """Store responses in database."""
         try:
             # Store main response
@@ -477,10 +523,10 @@ class InterviewSession:
         except Exception as e:
             self.logger.warning(f"Failed to store responses: {e}")
 
-    def finalize_interview(self) -> Dict[str, Any]:
+    def finalize_interview(self) -> dict[str, Any]:
         """
         Finalize the interview with grading and saving.
-        
+
         Returns:
             Dictionary with final results
         """
@@ -489,7 +535,8 @@ class InterviewSession:
             average_grade = self.interview_engine.calculate_average_grade(self.grades)
             average_response_time = (
                 sum(self.response_times) / len(self.response_times)
-                if self.response_times else 0
+                if self.response_times
+                else 0
             )
 
             # Generate overall comment
@@ -500,7 +547,7 @@ class InterviewSession:
             # Save session data
             response_time_data = {
                 "response_times": self.response_times,
-                "average_response_time": round(average_response_time, 2)
+                "average_response_time": round(average_response_time, 2),
             }
 
             saved_paths = save_interview_session(
@@ -511,7 +558,7 @@ class InterviewSession:
                 self.grades,
                 average_grade,
                 candidate_comment,
-                extra_metadata=response_time_data
+                extra_metadata=response_time_data,
             )
 
             # Store questions for future use - need to extract just the questions
@@ -519,17 +566,14 @@ class InterviewSession:
             for qr_pair in self.question_response_pairs:
                 questions_list.append(qr_pair["question"])
 
-            self.interview_engine.store_questions_in_db(
-                self.job_title,
-                questions_list
-            )
+            self.interview_engine.store_questions_in_db(self.job_title, questions_list)
 
             # Add questions to database question bank
             if self.db_integration:
                 try:
                     count = self.db_integration.add_questions_to_bank(
                         self.job_title,
-                        questions_list  # Changed from [q[0] for q in self.question_response_pairs]
+                        questions_list,  # Changed from [q[0] for q in self.question_response_pairs]
                     )
                     self.logger.info(f"Added {count} questions to database bank")
                 except Exception as e:
@@ -545,7 +589,7 @@ class InterviewSession:
                         average_grade=average_grade,
                         ai_feedback=candidate_comment,
                         strengths=[],  # Could extract from comment
-                        improvements=[]  # Could extract from comment
+                        improvements=[],  # Could extract from comment
                     )
                     self.logger.info("Session result saved to database")
                 except Exception as e:
@@ -559,13 +603,14 @@ class InterviewSession:
 
             print(f"\n{final_message}")
             self.tts_handler.speak_with_emotion(
-                final_message,
-                "serious" if average_grade < 7 else "neutral"
+                final_message, "serious" if average_grade < 7 else "neutral"
             )
 
             # Calculate session duration
             if self.session_start_time and self.session_end_time:
-                duration = (self.session_end_time - self.session_start_time).total_seconds()
+                duration = (
+                    self.session_end_time - self.session_start_time
+                ).total_seconds()
             else:
                 duration = 0
 
@@ -578,26 +623,28 @@ class InterviewSession:
                 "session_duration": round(duration, 2),
                 "saved_paths": saved_paths,
                 "similar_candidates": similar_candidates,
-                "total_questions": len(self.questions)
+                "total_questions": len(self.questions),
             }
 
         except Exception as e:
             self.logger.error(f"Error finalizing interview: {e}")
             return {"success": False, "error": str(e)}
 
-    def _find_similar_candidates(self) -> List[str]:
+    def _find_similar_candidates(self) -> list[str]:
         """Find candidates with similar response patterns."""
         try:
-            combined_responses = " ".join([
-                qr_pair["response"] for qr_pair in self.question_response_pairs
-            ])
+            combined_responses = " ".join(
+                [qr_pair["response"] for qr_pair in self.question_response_pairs]
+            )
 
             candidates = self.interview_engine.find_similar_candidates_in_db(
                 combined_responses, n=3
             )
 
             if candidates:
-                print(f"Found {len(candidates)} candidates with similar response patterns")
+                print(
+                    f"Found {len(candidates)} candidates with similar response patterns"
+                )
 
             return candidates
 
@@ -605,10 +652,10 @@ class InterviewSession:
             self.logger.error(f"Error finding similar candidates: {e}")
             return []
 
-    def get_session_summary(self) -> Dict[str, Any]:
+    def get_session_summary(self) -> dict[str, Any]:
         """
         Get summary of current session state.
-        
+
         Returns:
             Dictionary with session summary
         """
@@ -620,10 +667,11 @@ class InterviewSession:
             "total_questions": len(self.questions),
             "current_average_grade": (
                 self.interview_engine.calculate_average_grade(self.grades)
-                if self.grades else 0
+                if self.grades
+                else 0
             ),
             "session_active": self.session_start_time is not None,
-            "tts_mode": self.tts_handler.get_statistics()["mode"]
+            "tts_mode": self.tts_handler.get_statistics()["mode"],
         }
 
     def cleanup(self):

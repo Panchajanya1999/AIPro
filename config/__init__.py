@@ -9,4 +9,4 @@ from .config import InterviewConfig
 # Create a singleton instance that can be imported
 config = InterviewConfig.from_env()
 
-__all__ = ['InterviewConfig', 'config']
+__all__ = ["InterviewConfig", "config"]

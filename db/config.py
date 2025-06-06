@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 @dataclass
 class DatabaseConfig:
     """Database configuration settings"""
@@ -54,6 +55,7 @@ class DatabaseConfig:
             return False
 
         return True
+
 
 # Singleton instance
 db_config = DatabaseConfig()

@@ -6,12 +6,20 @@ import os
 import psutil
 from dotenv import load_dotenv
 
+try:
+    import whisper
+except ImportError:
+    whisper = None
+
 # Load environment variables
 load_dotenv()
 
 # Memory configuration
 DEFAULT_MEMORY_THRESHOLD_MB = int(os.getenv("MEMORY_THRESHOLD_MB", "1000"))
-MEMORY_CHECK_INTERVAL = int(os.getenv("MEMORY_CHECK_INTERVAL", "3"))  # Check every N questions
+MEMORY_CHECK_INTERVAL = int(
+    os.getenv("MEMORY_CHECK_INTERVAL", "3")
+)  # Check every N questions
+
 
 class MemoryManager:
     """Monitor and manage memory usage during interviews"""
@@ -38,7 +46,7 @@ class MemoryManager:
     def cleanup(self):
         """Force garbage collection and clear caches"""
         # Clear Whisper model cache if it exists
-        if hasattr(whisper, '_MODELS'):
+        if whisper and hasattr(whisper, "_MODELS"):
             whisper._MODELS.clear()
 
         # Force garbage collection
@@ -47,6 +55,7 @@ class MemoryManager:
         # Log memory after cleanup
         after_memory = self.get_memory_usage()
         print(f"Memory after cleanup: {after_memory:.1f} MB")
+
 
 # Usage in main loop:
 # memory_manager = MemoryManager(threshold_mb=500)

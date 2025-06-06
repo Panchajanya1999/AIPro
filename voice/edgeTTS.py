@@ -8,15 +8,16 @@ import edge_tts
 import pygame
 
 # Suppress specific warnings and errors from aiohttp and asyncio
-logging.getLogger('aiohttp').setLevel(logging.ERROR)
-logging.getLogger('asyncio').setLevel(logging.ERROR)
+logging.getLogger("aiohttp").setLevel(logging.ERROR)
+logging.getLogger("asyncio").setLevel(logging.ERROR)
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="asyncio")
+
 
 class EdgeTTSVoice:
     def __init__(self, voice="en-US-AriaNeural", rate="+10%", volume="+0%"):
         """
         Initialize EdgeTTS Voice wrapper
-        
+
         Args:
             voice: Voice to use (default: en-US-AriaNeural)
                    Other options: en-US-JennyNeural, en-US-GuyNeural, en-US-ChristopherNeural
@@ -35,10 +36,7 @@ class EdgeTTSVoice:
     async def _generate_speech(self, text):
         """Async function to generate speech using EdgeTTS"""
         communicate = edge_tts.Communicate(
-            text,
-            self.voice,
-            rate=self.rate,
-            volume=self.volume
+            text, self.voice, rate=self.rate, volume=self.volume
         )
         await communicate.save(self.temp_audio_file)
 
@@ -46,7 +44,7 @@ class EdgeTTSVoice:
         """
         Convert text to speech and play it
         This is the main function to call from your code
-        
+
         Args:
             text: Text to convert to speech
         """
@@ -79,7 +77,9 @@ class EdgeTTSVoice:
                     task.cancel()
 
                 # Run the loop until all tasks are cancelled
-                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.run_until_complete(
+                    asyncio.gather(*pending, return_exceptions=True)
+                )
             except Exception:
                 pass
 
@@ -89,6 +89,7 @@ class EdgeTTSVoice:
     def list_voices(self):
         """List available voices for EdgeTTS"""
         import edge_tts.list_voices
+
         return asyncio.run(edge_tts.list_voices())
 
     def set_voice(self, voice):

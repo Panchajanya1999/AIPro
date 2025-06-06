@@ -3,7 +3,7 @@
 import enum
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from sqlalchemy import (
     JSON,
@@ -26,6 +26,7 @@ from sqlalchemy.sql import func
 
 Base = declarative_base()
 
+
 # Enums
 class SessionStatus(enum.Enum):
     PENDING = "pending"
@@ -33,6 +34,7 @@ class SessionStatus(enum.Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
     FAILED = "failed"
+
 
 class SessionMode(enum.Enum):
     STANDARD = "standard"
@@ -42,10 +44,12 @@ class SessionMode(enum.Enum):
     CULTURE_FIT = "culture_fit"
     STRESS_TEST = "stress_test"
 
+
 class ClientType(enum.Enum):
     TERMINAL = "terminal"
     API = "api"
     WEB = "web"
+
 
 class QuestionType(enum.Enum):
     STANDARD = "standard"
@@ -53,6 +57,7 @@ class QuestionType(enum.Enum):
     TECHNICAL = "technical"
     BEHAVIORAL = "behavioral"
     SCENARIO = "scenario"
+
 
 class RecommendationType(enum.Enum):
     STRONGLY_RECOMMEND = "strongly_recommend"
@@ -65,6 +70,7 @@ class RecommendationType(enum.Enum):
 # Models
 class Organization(Base):
     """Organization model for multi-tenant support"""
+
     __tablename__ = "organizations"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -80,10 +86,13 @@ class Organization(Base):
 
 class JobDescription(Base):
     """Job descriptions for interviews"""
+
     __tablename__ = "job_descriptions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
+    organization_id = Column(
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False
+    )
     title = Column(String(255), nullable=False)
     content = Column(Text, nullable=False)
     requirements = Column(JSON, default={})
@@ -96,12 +105,13 @@ class JobDescription(Base):
 
     # Indexes
     __table_args__ = (
-        Index('idx_job_descriptions_org_active', 'organization_id', 'is_active'),
+        Index("idx_job_descriptions_org_active", "organization_id", "is_active"),
     )
 
 
 class Candidate(Base):
     """Candidates being interviewed"""
+
     __tablename__ = "candidates"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -118,27 +128,30 @@ class Candidate(Base):
     similarities_as_candidate1 = relationship(
         "CandidateSimilarity",
         foreign_keys="CandidateSimilarity.candidate_id_1",
-        back_populates="candidate1"
+        back_populates="candidate1",
     )
     similarities_as_candidate2 = relationship(
         "CandidateSimilarity",
         foreign_keys="CandidateSimilarity.candidate_id_2",
-        back_populates="candidate2"
+        back_populates="candidate2",
     )
 
     # Indexes
-    __table_args__ = (
-        Index('idx_candidates_email', 'email'),
-    )
+    __table_args__ = (Index("idx_candidates_email", "email"),)
 
 
 class InterviewSession(Base):
     """Interview sessions"""
+
     __tablename__ = "interview_sessions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    candidate_id = Column(UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False)
-    job_description_id = Column(UUID(as_uuid=True), ForeignKey("job_descriptions.id"), nullable=False)
+    candidate_id = Column(
+        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+    )
+    job_description_id = Column(
+        UUID(as_uuid=True), ForeignKey("job_descriptions.id"), nullable=False
+    )
     session_mode = Column(SQLEnum(SessionMode), default=SessionMode.STANDARD)
     status = Column(SQLEnum(SessionStatus), default=SessionStatus.PENDING)
     started_at = Column(DateTime(timezone=True))
@@ -150,13 +163,17 @@ class InterviewSession(Base):
     # Relationships
     candidate = relationship("Candidate", back_populates="sessions")
     job_description = relationship("JobDescription", back_populates="sessions")
-    questions = relationship("InterviewQuestion", back_populates="session", order_by="InterviewQuestion.question_number")
+    questions = relationship(
+        "InterviewQuestion",
+        back_populates="session",
+        order_by="InterviewQuestion.question_number",
+    )
     result = relationship("SessionResult", back_populates="session", uselist=False)
 
     # Indexes
     __table_args__ = (
-        Index('idx_sessions_candidate_status', 'candidate_id', 'status'),
-        Index('idx_sessions_status_date', 'status', 'started_at'),
+        Index("idx_sessions_candidate_status", "candidate_id", "status"),
+        Index("idx_sessions_status_date", "status", "started_at"),
     )
 
     @property
@@ -167,17 +184,29 @@ class InterviewSession(Base):
         """Calculate session duration in seconds"""
         if self.started_at and self.completed_at:
             # Ensure both are timezone-aware or both are naive
-            start = self.started_at.replace(tzinfo=None) if self.started_at.tzinfo else self.started_at
-            end = self.completed_at.replace(tzinfo=None) if self.completed_at.tzinfo else self.completed_at
+            start = (
+                self.started_at.replace(tzinfo=None)
+                if self.started_at.tzinfo
+                else self.started_at
+            )
+            end = (
+                self.completed_at.replace(tzinfo=None)
+                if self.completed_at.tzinfo
+                else self.completed_at
+            )
             return int((end - start).total_seconds())
         return None
 
+
 class InterviewQuestion(Base):
     """Questions asked during interviews"""
+
     __tablename__ = "interview_questions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(UUID(as_uuid=True), ForeignKey("interview_sessions.id"), nullable=False)
+    session_id = Column(
+        UUID(as_uuid=True), ForeignKey("interview_sessions.id"), nullable=False
+    )
     question_number = Column(Integer, nullable=False)
     question_text = Column(Text, nullable=False)
     question_type = Column(SQLEnum(QuestionType), default=QuestionType.STANDARD)
@@ -190,17 +219,22 @@ class InterviewQuestion(Base):
 
     # Indexes
     __table_args__ = (
-        UniqueConstraint('session_id', 'question_number', name='uq_session_question_number'),
-        Index('idx_questions_session_number', 'session_id', 'question_number'),
+        UniqueConstraint(
+            "session_id", "question_number", name="uq_session_question_number"
+        ),
+        Index("idx_questions_session_number", "session_id", "question_number"),
     )
 
 
 class CandidateResponse(Base):
     """Candidate responses to questions"""
+
     __tablename__ = "candidate_responses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    question_id = Column(UUID(as_uuid=True), ForeignKey("interview_questions.id"), nullable=False)
+    question_id = Column(
+        UUID(as_uuid=True), ForeignKey("interview_questions.id"), nullable=False
+    )
     response_text = Column(Text)
     response_audio_path = Column(String(500))
     response_time_seconds = Column(Float)
@@ -214,16 +248,22 @@ class CandidateResponse(Base):
 
     # Indexes
     __table_args__ = (
-        Index('idx_responses_question_follow_up', 'question_id', 'is_follow_up'),
+        Index("idx_responses_question_follow_up", "question_id", "is_follow_up"),
     )
 
 
 class ResponseGrade(Base):
     """Grades for candidate responses"""
+
     __tablename__ = "response_grades"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    response_id = Column(UUID(as_uuid=True), ForeignKey("candidate_responses.id"), nullable=False, unique=True)
+    response_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("candidate_responses.id"),
+        nullable=False,
+        unique=True,
+    )
     grade = Column(Integer, nullable=False)  # 0-10
     grading_criteria = Column(JSON, default={})
     feedback_text = Column(Text)
@@ -233,17 +273,21 @@ class ResponseGrade(Base):
     response = relationship("CandidateResponse", back_populates="grade")
 
     # Constraints
-    __table_args__ = (
-        Index('idx_grades_response', 'response_id'),
-    )
+    __table_args__ = (Index("idx_grades_response", "response_id"),)
 
 
 class SessionResult(Base):
     """Final results for interview sessions"""
+
     __tablename__ = "session_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(UUID(as_uuid=True), ForeignKey("interview_sessions.id"), nullable=False, unique=True)
+    session_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("interview_sessions.id"),
+        nullable=False,
+        unique=True,
+    )
     average_grade = Column(Float, nullable=False)
     total_score = Column(Integer)
     ai_feedback = Column(Text)
@@ -257,13 +301,14 @@ class SessionResult(Base):
 
     # Indexes
     __table_args__ = (
-        Index('idx_results_session', 'session_id'),
-        Index('idx_results_recommendation', 'recommendation'),
+        Index("idx_results_session", "session_id"),
+        Index("idx_results_recommendation", "recommendation"),
     )
 
 
 class QuestionBank(Base):
     """Bank of standard questions"""
+
     __tablename__ = "question_bank"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -282,28 +327,41 @@ class QuestionBank(Base):
 
     # Indexes
     __table_args__ = (
-        Index('idx_question_bank_role_category', 'job_role', 'question_category'),
-        Index('idx_question_bank_difficulty', 'difficulty_level'),
+        Index("idx_question_bank_role_category", "job_role", "question_category"),
+        Index("idx_question_bank_difficulty", "difficulty_level"),
     )
 
 
 class CandidateSimilarity(Base):
     """Similarity scores between candidates"""
+
     __tablename__ = "candidate_similarities"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    candidate_id_1 = Column(UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False)
-    candidate_id_2 = Column(UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False)
+    candidate_id_1 = Column(
+        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+    )
+    candidate_id_2 = Column(
+        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+    )
     similarity_score = Column(Float, nullable=False)
     calculated_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    candidate1 = relationship("Candidate", foreign_keys=[candidate_id_1], back_populates="similarities_as_candidate1")
-    candidate2 = relationship("Candidate", foreign_keys=[candidate_id_2], back_populates="similarities_as_candidate2")
+    candidate1 = relationship(
+        "Candidate",
+        foreign_keys=[candidate_id_1],
+        back_populates="similarities_as_candidate1",
+    )
+    candidate2 = relationship(
+        "Candidate",
+        foreign_keys=[candidate_id_2],
+        back_populates="similarities_as_candidate2",
+    )
 
     # Constraints
     __table_args__ = (
-        UniqueConstraint('candidate_id_1', 'candidate_id_2', name='uq_candidate_pair'),
-        Index('idx_similarities_candidates', 'candidate_id_1', 'candidate_id_2'),
-        Index('idx_similarities_score', 'similarity_score'),
+        UniqueConstraint("candidate_id_1", "candidate_id_2", name="uq_candidate_pair"),
+        Index("idx_similarities_candidates", "candidate_id_1", "candidate_id_2"),
+        Index("idx_similarities_score", "similarity_score"),
     )

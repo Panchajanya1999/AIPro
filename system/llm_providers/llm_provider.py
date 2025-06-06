@@ -5,7 +5,7 @@ import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, ClassVar, Optional, Union
 
 # Import provider-specific libraries conditionally
 try:
@@ -31,6 +31,7 @@ except ImportError:
 
 class LLMProvider(str, Enum):
     """Supported LLM providers"""
+
     OPENAI = "openai"
     GROQ = "groq"
     ANTHROPIC = "anthropic"
@@ -41,6 +42,7 @@ class LLMProvider(str, Enum):
 @dataclass
 class LLMConfig:
     """Configuration for LLM providers"""
+
     provider: LLMProvider
     model: str
     api_key: Optional[str] = None
@@ -50,7 +52,7 @@ class LLMConfig:
     timeout: int = 30
 
     @classmethod
-    def from_env(cls) -> 'LLMConfig':
+    def from_env(cls) -> "LLMConfig":
         """Create config from environment variables"""
         provider = LLMProvider(os.getenv("LLM_PROVIDER", "openai").lower())
 
@@ -61,7 +63,7 @@ class LLMConfig:
                 model=os.getenv("LLM_MODEL", "gpt-4"),
                 api_key=os.getenv("OPENAI_API_KEY"),
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
-                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+                timeout=int(os.getenv("LLM_TIMEOUT", "30")),
             )
         elif provider == LLMProvider.GROQ:
             return cls(
@@ -69,7 +71,7 @@ class LLMConfig:
                 model=os.getenv("LLM_MODEL", "mixtral-8x7b-32768"),
                 api_key=os.getenv("GROQ_API_KEY"),
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
-                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+                timeout=int(os.getenv("LLM_TIMEOUT", "30")),
             )
         elif provider == LLMProvider.ANTHROPIC:
             return cls(
@@ -77,7 +79,7 @@ class LLMConfig:
                 model=os.getenv("LLM_MODEL", "claude-3-opus-20240229"),
                 api_key=os.getenv("ANTHROPIC_API_KEY"),
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
-                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+                timeout=int(os.getenv("LLM_TIMEOUT", "30")),
             )
         elif provider == LLMProvider.OLLAMA:
             return cls(
@@ -85,7 +87,7 @@ class LLMConfig:
                 model=os.getenv("LLM_MODEL", "llama2"),
                 base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
-                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+                timeout=int(os.getenv("LLM_TIMEOUT", "30")),
             )
         elif provider == LLMProvider.OPENROUTER:
             return cls(
@@ -94,7 +96,7 @@ class LLMConfig:
                 api_key=os.getenv("OPENROUTER_API_KEY"),
                 base_url="https://openrouter.ai/api/v1",
                 temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
-                timeout=int(os.getenv("LLM_TIMEOUT", "30"))
+                timeout=int(os.getenv("LLM_TIMEOUT", "30")),
             )
         else:
             raise ValueError(f"Unsupported provider: {provider}")
@@ -103,10 +105,11 @@ class LLMConfig:
 @dataclass
 class LLMResponse:
     """Standardized response from LLM providers"""
+
     content: str
     model: str
     provider: str
-    usage: Optional[Dict[str, int]] = None
+    usage: Optional[dict[str, int]] = None
     finish_reason: Optional[str] = None
 
 
@@ -132,15 +135,15 @@ class BaseLLMProvider(ABC):
     @abstractmethod
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         """Generate chat completion"""
         pass
 
-    def _format_messages(self, messages: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    def _format_messages(self, messages: list[dict[str, str]]) -> list[dict[str, str]]:
         """Format messages for the provider (can be overridden)"""
         return messages
 
@@ -156,16 +159,15 @@ class OpenAIProvider(BaseLLMProvider):
 
     def _initialize_client(self):
         self.client = openai.OpenAI(
-            api_key=self.config.api_key,
-            timeout=self.config.timeout
+            api_key=self.config.api_key, timeout=self.config.timeout
         )
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         try:
             response = self.client.chat.completions.create(
@@ -173,7 +175,7 @@ class OpenAIProvider(BaseLLMProvider):
                 messages=messages,
                 max_tokens=max_tokens or self.config.max_tokens,
                 temperature=temperature or self.config.temperature,
-                **kwargs
+                **kwargs,
             )
 
             return LLMResponse(
@@ -183,9 +185,11 @@ class OpenAIProvider(BaseLLMProvider):
                 usage={
                     "prompt_tokens": response.usage.prompt_tokens,
                     "completion_tokens": response.usage.completion_tokens,
-                    "total_tokens": response.usage.total_tokens
-                } if response.usage else None,
-                finish_reason=response.choices[0].finish_reason
+                    "total_tokens": response.usage.total_tokens,
+                }
+                if response.usage
+                else None,
+                finish_reason=response.choices[0].finish_reason,
             )
         except Exception as e:
             self.logger.error(f"OpenAI API error: {e}")
@@ -202,17 +206,14 @@ class GroqProvider(BaseLLMProvider):
             raise ValueError("Groq API key not provided")
 
     def _initialize_client(self):
-        self.client = Groq(
-            api_key=self.config.api_key,
-            timeout=self.config.timeout
-        )
+        self.client = Groq(api_key=self.config.api_key, timeout=self.config.timeout)
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         try:
             response = self.client.chat.completions.create(
@@ -220,7 +221,7 @@ class GroqProvider(BaseLLMProvider):
                 messages=messages,
                 max_tokens=max_tokens or self.config.max_tokens,
                 temperature=temperature or self.config.temperature,
-                **kwargs
+                **kwargs,
             )
 
             return LLMResponse(
@@ -230,9 +231,11 @@ class GroqProvider(BaseLLMProvider):
                 usage={
                     "prompt_tokens": response.usage.prompt_tokens,
                     "completion_tokens": response.usage.completion_tokens,
-                    "total_tokens": response.usage.total_tokens
-                } if response.usage else None,
-                finish_reason=response.choices[0].finish_reason
+                    "total_tokens": response.usage.total_tokens,
+                }
+                if response.usage
+                else None,
+                finish_reason=response.choices[0].finish_reason,
             )
         except Exception as e:
             self.logger.error(f"Groq API error: {e}")
@@ -244,17 +247,18 @@ class AnthropicProvider(BaseLLMProvider):
 
     def _validate_dependencies(self):
         if anthropic is None:
-            raise ImportError("Anthropic library not installed. Run: pip install anthropic")
+            raise ImportError(
+                "Anthropic library not installed. Run: pip install anthropic"
+            )
         if not self.config.api_key:
             raise ValueError("Anthropic API key not provided")
 
     def _initialize_client(self):
         self.client = anthropic.Anthropic(
-            api_key=self.config.api_key,
-            timeout=self.config.timeout
+            api_key=self.config.api_key, timeout=self.config.timeout
         )
 
-    def _format_messages(self, messages: List[Dict[str, str]]) -> tuple:
+    def _format_messages(self, messages: list[dict[str, str]]) -> tuple:
         """Convert OpenAI format to Anthropic format"""
         system_message = ""
         conversation = []
@@ -263,19 +267,16 @@ class AnthropicProvider(BaseLLMProvider):
             if msg["role"] == "system":
                 system_message = msg["content"]
             else:
-                conversation.append({
-                    "role": msg["role"],
-                    "content": msg["content"]
-                })
+                conversation.append({"role": msg["role"], "content": msg["content"]})
 
         return system_message, conversation
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         try:
             system_message, conversation = self._format_messages(messages)
@@ -286,7 +287,7 @@ class AnthropicProvider(BaseLLMProvider):
                 messages=conversation,
                 max_tokens=max_tokens or self.config.max_tokens or 1000,
                 temperature=temperature or self.config.temperature,
-                **kwargs
+                **kwargs,
             )
 
             return LLMResponse(
@@ -296,9 +297,12 @@ class AnthropicProvider(BaseLLMProvider):
                 usage={
                     "prompt_tokens": response.usage.input_tokens,
                     "completion_tokens": response.usage.output_tokens,
-                    "total_tokens": response.usage.input_tokens + response.usage.output_tokens
-                } if hasattr(response, 'usage') else None,
-                finish_reason=response.stop_reason
+                    "total_tokens": response.usage.input_tokens
+                    + response.usage.output_tokens,
+                }
+                if hasattr(response, "usage")
+                else None,
+                finish_reason=response.stop_reason,
             )
         except Exception as e:
             self.logger.error(f"Anthropic API error: {e}")
@@ -313,16 +317,14 @@ class OllamaProvider(BaseLLMProvider):
             raise ImportError("Ollama library not installed. Run: pip install ollama")
 
     def _initialize_client(self):
-        self.client = ollama.Client(
-            host=self.config.base_url
-        )
+        self.client = ollama.Client(host=self.config.base_url)
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         try:
             # Ollama expects a different format
@@ -332,20 +334,23 @@ class OllamaProvider(BaseLLMProvider):
                 options={
                     "temperature": temperature or self.config.temperature,
                     "num_predict": max_tokens or self.config.max_tokens or -1,
-                    **kwargs.get('options', {})
-                }
+                    **kwargs.get("options", {}),
+                },
             )
 
             return LLMResponse(
-                content=response['message']['content'].strip(),
-                model=response['model'],
+                content=response["message"]["content"].strip(),
+                model=response["model"],
                 provider="ollama",
                 usage={
-                    "prompt_tokens": response.get('prompt_eval_count', 0),
-                    "completion_tokens": response.get('eval_count', 0),
-                    "total_tokens": response.get('prompt_eval_count', 0) + response.get('eval_count', 0)
-                } if 'eval_count' in response else None,
-                finish_reason="stop"
+                    "prompt_tokens": response.get("prompt_eval_count", 0),
+                    "completion_tokens": response.get("eval_count", 0),
+                    "total_tokens": response.get("prompt_eval_count", 0)
+                    + response.get("eval_count", 0),
+                }
+                if "eval_count" in response
+                else None,
+                finish_reason="stop",
             )
         except Exception as e:
             self.logger.error(f"Ollama API error: {e}")
@@ -364,23 +369,23 @@ class OpenRouterProvider(BaseLLMProvider):
     def _initialize_client(self):
         # Create custom headers for OpenRouter
         self.headers = {
-            'HTTP-Referer': os.getenv('OPENROUTER_APP_URL', 'http://localhost:3000'),
-            'X-Title': os.getenv('OPENROUTER_APP_NAME', 'AIPPRO')
+            "HTTP-Referer": os.getenv("OPENROUTER_APP_URL", "http://localhost:3000"),
+            "X-Title": os.getenv("OPENROUTER_APP_NAME", "AIPPRO"),
         }
-        
+
         self.client = openai.OpenAI(
             api_key=self.config.api_key,
             base_url=self.config.base_url,
             timeout=self.config.timeout,
-            default_headers=self.headers
+            default_headers=self.headers,
         )
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
-        **kwargs
+        **kwargs,
     ) -> LLMResponse:
         try:
             response = self.client.chat.completions.create(
@@ -388,7 +393,7 @@ class OpenRouterProvider(BaseLLMProvider):
                 messages=messages,
                 max_tokens=max_tokens or self.config.max_tokens,
                 temperature=temperature or self.config.temperature,
-                **kwargs
+                **kwargs,
             )
 
             return LLMResponse(
@@ -398,9 +403,11 @@ class OpenRouterProvider(BaseLLMProvider):
                 usage={
                     "prompt_tokens": response.usage.prompt_tokens,
                     "completion_tokens": response.usage.completion_tokens,
-                    "total_tokens": response.usage.total_tokens
-                } if response.usage else None,
-                finish_reason=response.choices[0].finish_reason
+                    "total_tokens": response.usage.total_tokens,
+                }
+                if response.usage
+                else None,
+                finish_reason=response.choices[0].finish_reason,
             )
         except Exception as e:
             self.logger.error(f"OpenRouter API error: {e}")
@@ -410,16 +417,18 @@ class OpenRouterProvider(BaseLLMProvider):
 class LLMProviderFactory:
     """Factory to create LLM provider instances"""
 
-    _providers = {
+    _providers: ClassVar[dict[LLMProvider, type[BaseLLMProvider]]] = {
         LLMProvider.OPENAI: OpenAIProvider,
         LLMProvider.GROQ: GroqProvider,
         LLMProvider.ANTHROPIC: AnthropicProvider,
         LLMProvider.OLLAMA: OllamaProvider,
-        LLMProvider.OPENROUTER: OpenRouterProvider
+        LLMProvider.OPENROUTER: OpenRouterProvider,
     }
 
     @classmethod
-    def create(cls, config: LLMConfig, logger: Optional[logging.Logger] = None) -> BaseLLMProvider:
+    def create(
+        cls, config: LLMConfig, logger: Optional[logging.Logger] = None
+    ) -> BaseLLMProvider:
         """Create an LLM provider instance"""
         provider_class = cls._providers.get(config.provider)
         if not provider_class:
@@ -428,14 +437,18 @@ class LLMProviderFactory:
         return provider_class(config, logger)
 
     @classmethod
-    def create_from_env(cls, logger: Optional[logging.Logger] = None) -> BaseLLMProvider:
+    def create_from_env(
+        cls, logger: Optional[logging.Logger] = None
+    ) -> BaseLLMProvider:
         """Create an LLM provider from environment variables"""
         config = LLMConfig.from_env()
         return cls.create(config, logger)
 
 
 # Convenience function for backward compatibility
-def get_llm_client(provider: Optional[str] = None, logger: Optional[logging.Logger] = None) -> BaseLLMProvider:
+def get_llm_client(
+    provider: Optional[str] = None, logger: Optional[logging.Logger] = None
+) -> BaseLLMProvider:
     """Get an LLM client instance"""
     if provider:
         os.environ["LLM_PROVIDER"] = provider

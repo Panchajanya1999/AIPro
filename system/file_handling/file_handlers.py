@@ -3,7 +3,7 @@
 import logging
 import os
 import re
-from typing import Optional, Tuple
+from typing import Optional
 
 import pdfplumber
 
@@ -22,22 +22,22 @@ class FileHandler:
     def __init__(self, logger: Optional[logging.Logger] = None):
         """
         Initialize FileHandler with logger.
-        
+
         Args:
             logger: Logger instance for logging operations
         """
         self.logger = logger or logging.getLogger(__name__)
 
-    def read_job_description(self, file_path: str) -> Tuple[str, str]:
+    def read_job_description(self, file_path: str) -> tuple[str, str]:
         """
         Read job description from a text file and extract job title.
-        
+
         Args:
             file_path: Path to the job description file
-            
+
         Returns:
             Tuple of (job_description_content, job_title)
-            
+
         Raises:
             FileNotFoundError: If file doesn't exist
             ValidationError: If job description is invalid
@@ -55,12 +55,16 @@ class FileHandler:
 
             # Extract job title
             job_title_match = re.search(r"Job Title:\s*(.+)", content, re.IGNORECASE)
-            job_title = job_title_match.group(1).strip() if job_title_match else "Unknown"
+            job_title = (
+                job_title_match.group(1).strip() if job_title_match else "Unknown"
+            )
 
             # Sanitize job title for safe file naming
             job_title = sanitize_filename(job_title)
 
-            self.logger.info(f"Successfully read job description. Job title: {job_title}")
+            self.logger.info(
+                f"Successfully read job description. Job title: {job_title}"
+            )
             return content, job_title
 
         except FileNotFoundError:
@@ -73,16 +77,16 @@ class FileHandler:
             self.logger.error(f"Unexpected error reading job description: {e}")
             raise
 
-    def read_resume(self, file_path: str) -> Tuple[str, str]:
+    def read_resume(self, file_path: str) -> tuple[str, str]:
         """
         Read resume from a PDF file and extract candidate name.
-        
+
         Args:
             file_path: Path to the resume PDF file
-            
+
         Returns:
             Tuple of (resume_content, candidate_name)
-            
+
         Raises:
             FileNotFoundError: If file doesn't exist
             ValidationError: If resume is invalid
@@ -91,16 +95,15 @@ class FileHandler:
         try:
             self.logger.info(f"Reading resume from: {file_path}")
 
-            with suppress_specific_warnings():
-                with pdfplumber.open(file_path) as pdf:
-                    text = ""
-                    for page in pdf.pages:
-                        page_text = page.extract_text()
-                        if page_text:
-                            text += page_text
+            with suppress_specific_warnings(), pdfplumber.open(file_path) as pdf:
+                text = ""
+                for page in pdf.pages:
+                    page_text = page.extract_text()
+                    if page_text:
+                        text += page_text
 
-                    if not text.strip():
-                        raise ValueError("No text could be extracted from the PDF.")
+                if not text.strip():
+                    raise ValueError("No text could be extracted from the PDF.")
 
             # Extract candidate name
             candidate_name = self._extract_candidate_name(text)
@@ -129,10 +132,10 @@ class FileHandler:
     def _extract_candidate_name(self, resume_text: str) -> str:
         """
         Extract candidate name from resume text using various patterns.
-        
+
         Args:
             resume_text: The full text content of the resume
-            
+
         Returns:
             Extracted candidate name or "Unknown" if not found
         """
@@ -149,7 +152,7 @@ class FileHandler:
             if match:
                 name = match.group(1).strip()
                 # Basic validation - should contain at least 2 characters
-                if len(name) >= 2 and not name.lower() == "unknown":
+                if len(name) >= 2 and name.lower() != "unknown":
                     self.logger.debug(f"Extracted candidate name: {name}")
                     return name
 
@@ -157,7 +160,11 @@ class FileHandler:
         first_line = resume_text.split("\n")[0].strip()
 
         # Check if first line looks like a name (contains only letters and spaces)
-        if first_line and re.match(r'^[a-zA-Z\s\'-]+$', first_line) and len(first_line.split()) <= 4:
+        if (
+            first_line
+            and re.match(r"^[a-zA-Z\s\'-]+$", first_line)
+            and len(first_line.split()) <= 4
+        ):
             self.logger.debug(f"Using first line as name: {first_line}")
             return first_line
 
@@ -167,10 +174,10 @@ class FileHandler:
     def validate_file_exists(self, file_path: str) -> bool:
         """
         Check if a file exists.
-        
+
         Args:
             file_path: Path to check
-            
+
         Returns:
             True if file exists, False otherwise
         """
@@ -182,13 +189,13 @@ class FileHandler:
     def read_text_file(self, file_path: str) -> str:
         """
         Generic method to read any text file.
-        
+
         Args:
             file_path: Path to the text file
-            
+
         Returns:
             Content of the file
-            
+
         Raises:
             FileNotFoundError: If file doesn't exist
         """

@@ -12,12 +12,12 @@ from sqlalchemy import engine_from_config, pool
 # Add parent directories to path
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
-# Load environment variables
-load_dotenv()
-
 # Import your models' Base
 from db.config import db_config
 from db.models import Base
+
+# Load environment variables
+load_dotenv()
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

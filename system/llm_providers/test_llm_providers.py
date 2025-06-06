@@ -10,17 +10,17 @@ import sys
 
 from dotenv import load_dotenv
 
+# Load environment variables
+load_dotenv()
+
 # Add backend directory to path for imports
 backend_dir = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 sys.path.insert(0, backend_dir)
 
-from config import config
-from system.llm_providers.llm_provider import LLMProvider, get_llm_client
-
-# Load environment variables
-load_dotenv()
+from config import config  # noqa: E402
+from system.llm_providers.llm_provider import LLMProvider, get_llm_client  # noqa: E402
 
 # Setup basic logging
 logging.basicConfig(level=logging.INFO)

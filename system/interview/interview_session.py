@@ -457,7 +457,7 @@ class InterviewSession:
 
             # Combine all responses for grading
             all_responses = candidate_response
-            for follow_up, response in follow_up_pairs:
+            for _follow_up, response in follow_up_pairs:
                 all_responses += f"\n{response}"
 
             # Grade all responses together

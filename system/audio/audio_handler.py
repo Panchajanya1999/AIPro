@@ -28,7 +28,7 @@ class AudioHandler:
     def __init__(self, config, whisper_model=None, logger: Optional[logging.Logger] = None):
         """
         Initialize AudioHandler with configuration and dependencies.
-        
+
         Args:
             config: Application configuration
             whisper_model: Pre-loaded Whisper model (optional)
@@ -60,11 +60,11 @@ class AudioHandler:
                     auto_retry: bool = True) -> str:
         """
         Record audio from microphone until Enter is pressed.
-        
+
         Args:
             resource_manager: Resource manager for temp file tracking
             auto_retry: Whether to offer retry on quality issues
-            
+
         Returns:
             Path to the recorded audio file
         """
@@ -141,11 +141,11 @@ class AudioHandler:
                    resource_manager: Optional[ResourceManager] = None) -> str:
         """
         Save audio data to a WAV file.
-        
+
         Args:
             audio_data: Numpy array of audio data
             resource_manager: Resource manager for temp file tracking
-            
+
         Returns:
             Path to the saved audio file
         """
@@ -173,10 +173,10 @@ class AudioHandler:
     def _convert_to_int16(self, audio_data: np.ndarray) -> np.ndarray:
         """
         Convert float32 audio to int16 for WAV file compatibility.
-        
+
         Args:
             audio_data: Float32 audio data
-            
+
         Returns:
             Int16 audio data
         """
@@ -188,14 +188,14 @@ class AudioHandler:
 
         return audio_int16
 
-    def transcribe_audio(self, audio_path: str, language: str = None) -> str:
+    def transcribe_audio(self, audio_path: str, language: Optional[str] = None) -> str:
         """
         Transcribe audio file using Whisper.
-        
+
         Args:
             audio_path: Path to audio file
             language: Optional language code (e.g., 'en' for English)
-            
+
         Returns:
             Transcribed text
         """
@@ -235,14 +235,14 @@ class AudioHandler:
             return "[Transcription failed]"
 
     def record_and_transcribe(self, resource_manager: Optional[ResourceManager] = None,
-                            prompt: str = None) -> Tuple[str, str, float]:
+                            prompt: Optional[str] = None) -> tuple[str, str, float]:
         """
         Combined method to record and transcribe audio in one step.
-        
+
         Args:
             resource_manager: Resource manager for temp file tracking
             prompt: Optional prompt to display before recording
-            
+
         Returns:
             Tuple of (transcribed_text, audio_file_path, duration)
         """
@@ -262,7 +262,7 @@ class AudioHandler:
     def get_audio_devices(self) -> dict:
         """
         Get available audio input devices.
-        
+
         Returns:
             Dictionary of device info
         """
@@ -286,7 +286,7 @@ class AudioHandler:
     def set_audio_device(self, device_id: int):
         """
         Set specific audio input device.
-        
+
         Args:
             device_id: ID of the audio device to use
         """
@@ -300,7 +300,7 @@ class AudioHandler:
     def test_audio_setup(self) -> bool:
         """
         Test audio recording setup.
-        
+
         Returns:
             True if audio setup is working
         """

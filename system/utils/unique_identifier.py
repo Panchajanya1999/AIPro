@@ -38,7 +38,7 @@ def create_candidate_directory(candidate_id, candidate_name):
 
 def save_interview_data(candidate_dir, data_type, data):
     """Save interview data to the candidate directory.
-    
+
     Args:
         candidate_dir (str): Path to candidate directory
         data_type (str): Type of data (e.g., 'transcript', 'audio', 'metadata')

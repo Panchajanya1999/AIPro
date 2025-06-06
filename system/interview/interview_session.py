@@ -52,7 +52,7 @@ class InterviewSession:
     def __init__(self, config, llm_client, whisper_model, logger: Optional[logging.Logger] = None):
         """
         Initialize InterviewSession with all necessary components.
-        
+
         Args:
             config: Application configuration
             llm_client: LLM provider client instance
@@ -96,10 +96,10 @@ class InterviewSession:
 
         self.logger.info("InterviewSession initialized")
 
-    def check_system_health(self) -> Dict[str, Any]:
+    def check_system_health(self) -> dict[str, Any]:
         """
         Perform system health checks before starting interview.
-        
+
         Returns:
             Dictionary with health check results
         """
@@ -161,11 +161,11 @@ class InterviewSession:
     def load_documents(self, jd_path: str, resume_path: str) -> bool:
         """
         Load job description and resume.
-        
+
         Args:
             jd_path: Path to job description file
             resume_path: Path to resume file
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -217,7 +217,7 @@ class InterviewSession:
     def prepare_interview(self) -> bool:
         """
         Prepare for the interview by generating questions and setting up directories.
-        
+
         Returns:
             True if successful, False otherwise
         """
@@ -258,11 +258,11 @@ class InterviewSession:
                          memory_manager: MemoryManager) -> bool:
         """
         Conduct the main interview process.
-        
+
         Args:
             resource_manager: Resource manager for temp files
             memory_manager: Memory manager for resource monitoring
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -303,13 +303,13 @@ class InterviewSession:
                                memory_manager: MemoryManager) -> bool:
         """
         Conduct a single question round including follow-up.
-        
+
         Args:
             question_num: Question number
             question: Question text
             resource_manager: Resource manager
             memory_manager: Memory manager
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -457,7 +457,7 @@ class InterviewSession:
             return False
 
     def _store_responses_in_db(self, question: str, response: str,
-                          follow_up_pairs: List[Tuple[str, str]],
+                          follow_up_pairs: list[tuple[str, str]],
                           grade: int):
         """Store responses in database."""
         try:
@@ -477,10 +477,10 @@ class InterviewSession:
         except Exception as e:
             self.logger.warning(f"Failed to store responses: {e}")
 
-    def finalize_interview(self) -> Dict[str, Any]:
+    def finalize_interview(self) -> dict[str, Any]:
         """
         Finalize the interview with grading and saving.
-        
+
         Returns:
             Dictionary with final results
         """
@@ -585,7 +585,7 @@ class InterviewSession:
             self.logger.error(f"Error finalizing interview: {e}")
             return {"success": False, "error": str(e)}
 
-    def _find_similar_candidates(self) -> List[str]:
+    def _find_similar_candidates(self) -> list[str]:
         """Find candidates with similar response patterns."""
         try:
             combined_responses = " ".join([
@@ -605,10 +605,10 @@ class InterviewSession:
             self.logger.error(f"Error finding similar candidates: {e}")
             return []
 
-    def get_session_summary(self) -> Dict[str, Any]:
+    def get_session_summary(self) -> dict[str, Any]:
         """
         Get summary of current session state.
-        
+
         Returns:
             Dictionary with session summary
         """

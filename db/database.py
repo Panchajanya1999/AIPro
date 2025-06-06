@@ -21,7 +21,7 @@ class DatabaseConnection:
 
     def __init__(self, config=None):
         """Initialize database connection
-        
+
         Args:
             config: DatabaseConfig instance (uses default if None)
         """
@@ -78,7 +78,7 @@ class DatabaseConnection:
     @contextmanager
     def get_session(self) -> Generator[Session, None, None]:
         """Get a database session with automatic cleanup
-        
+
         Yields:
             Session: SQLAlchemy session
         """
@@ -95,7 +95,7 @@ class DatabaseConnection:
 
     def test_connection(self) -> bool:
         """Test database connection
-        
+
         Returns:
             bool: True if connection successful
         """
@@ -111,14 +111,14 @@ class DatabaseConnection:
 
     def get_table_stats(self) -> dict:
         """Get statistics about database tables
-        
+
         Returns:
             dict: Table names and row counts
         """
         stats = {}
         try:
             with self.get_session() as session:
-                for table in Base.metadata.tables.keys():
+                for table in Base.metadata.tables:
                     count = session.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
                     stats[table] = count
         except Exception as e:
@@ -140,7 +140,7 @@ _db_connection: Optional[DatabaseConnection] = None
 
 def get_db() -> DatabaseConnection:
     """Get global database connection instance
-    
+
     Returns:
         DatabaseConnection: Global database instance
     """
@@ -152,10 +152,10 @@ def get_db() -> DatabaseConnection:
 
 def init_db(create_tables: bool = True) -> DatabaseConnection:
     """Initialize database
-    
+
     Args:
         create_tables: Whether to create tables
-        
+
     Returns:
         DatabaseConnection: Initialized database instance
     """
@@ -184,7 +184,7 @@ def init_db(create_tables: bool = True) -> DatabaseConnection:
 @contextmanager
 def get_session() -> Generator[Session, None, None]:
     """Get database session using global connection
-    
+
     Yields:
         Session: SQLAlchemy session
     """

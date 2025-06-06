@@ -33,7 +33,7 @@ class InterviewEngine:
     def __init__(self, llm_client: BaseLLMProvider, config, logger: Optional[logging.Logger] = None):
         """
         Initialize InterviewEngine with dependencies.
-        
+
         Args:
             llm_client: LLM provider client instance
             config: Application configuration
@@ -62,14 +62,14 @@ class InterviewEngine:
             self.questions_collection = None
             self.responses_collection = None
 
-    def generate_interview_questions(self, jd: str, resume: str) -> List[str]:
+    def generate_interview_questions(self, jd: str, resume: str) -> list[str]:
         """
         Generate interview questions based on job description and resume.
-        
+
         Args:
             jd: Job description content
             resume: Resume content
-            
+
         Returns:
             List of interview questions
         """
@@ -88,14 +88,14 @@ class InterviewEngine:
 
         return questions
 
-    def _generate_questions(self, jd: str, resume: str) -> List[str]:
+    def _generate_questions(self, jd: str, resume: str) -> list[str]:
         """
         Generate interview questions based on job description and resume.
-        
+
         Args:
             jd: Job description content
             resume: Resume content
-            
+
         Returns:
             List of interview questions
         """
@@ -136,10 +136,10 @@ class InterviewEngine:
     def _is_valid_question(self, question: str) -> bool:
         """
         Check if a string is a valid interview question.
-        
+
         Args:
             question: Question text to validate
-            
+
         Returns:
             True if valid question, False otherwise
         """
@@ -165,7 +165,7 @@ class InterviewEngine:
             for indicator in question_indicators
         )
 
-    def _generate_questions_via_llm(self, jd: str, resume: str, num_questions: int) -> List[str]:
+    def _generate_questions_via_llm(self, jd: str, resume: str, num_questions: int) -> list[str]:
 
         # Add question style to prompt
         style_instruction = ""
@@ -177,10 +177,10 @@ class InterviewEngine:
             style_instruction = f"Generate a mix of technical and behavioral questions. Aim for {num_questions//2} technical and {num_questions//2} behavioral questions."
 
         prompt = f"""
-        You are an AI interviewer named AIPPro. Your task is to generate exactly {num_questions} relevant interview questions for a candidate based on the following job description and candidate resume. 
-        
+        You are an AI interviewer named AIPPro. Your task is to generate exactly {num_questions} relevant interview questions for a candidate based on the following job description and candidate resume.
+
         {style_instruction}
-        
+
         Ensure the questions are specific, tailored to the job role and the candidate's experience, and encourage detailed responses. Return only the questions as a numbered list.
 
         **Job Description**:
@@ -239,13 +239,13 @@ class InterviewEngine:
     def generate_follow_up(self, question: str, response: str, jd: str, resume: str) -> str:
         """
         Generate a follow-up question based on candidate's response.
-        
+
         Args:
             question: Original question
             response: Candidate's response
             jd: Job description
             resume: Resume content
-            
+
         Returns:
             Follow-up question
         """
@@ -299,9 +299,9 @@ class InterviewEngine:
         You are AIPPro, an AI interviewer. You asked the candidate: "{question}"
         The candidate's initial response: "{candidate_response}"
         All responses including follow-ups: "{all_responses}"
-        
+
         {grading_criteria}
-        
+
         Based on the job description and resume below, evaluate all responses for relevance, clarity, and alignment with the job requirements. Assign a numerical grade from 0 to 10.
         Return only the numerical grade (e.g., 8).
 
@@ -336,13 +336,13 @@ class InterviewEngine:
             self.logger.error(f"Error grading response: {e}")
             return self.config.default_grade
 
-    def calculate_average_grade(self, grades: List[int]) -> float:
+    def calculate_average_grade(self, grades: list[int]) -> float:
         """
         Calculate average grade from list of grades.
-        
+
         Args:
             grades: List of integer grades
-            
+
         Returns:
             Average grade rounded to 2 decimal places
         """
@@ -352,17 +352,17 @@ class InterviewEngine:
         average = sum(grades) / len(grades)
         return round(average, 2)
 
-    def generate_overall_comment(self, question_response_pairs: List[Dict[str, Any]],
-                           grades: List[int], jd: str, resume: str) -> str:
+    def generate_overall_comment(self, question_response_pairs: list[dict[str, Any]],
+                           grades: list[int], jd: str, resume: str) -> str:
         """
         Generate overall performance comment for candidate.
-        
+
         Args:
             question_response_pairs: List of dictionaries with question, response, and follow_ups
             grades: List of grades for each question
             jd: Job description
             resume: Resume content
-            
+
         Returns:
             Overall performance comment
         """
@@ -416,14 +416,14 @@ class InterviewEngine:
             else:
                 return "The candidate needs significant improvement in technical skills and domain knowledge."
 
-    def store_questions_in_db(self, job_title: str, questions: List[str]) -> bool:
+    def store_questions_in_db(self, job_title: str, questions: list[str]) -> bool:
         """
         Store interview questions in database for future use.
-        
+
         Args:
             job_title: Job title for categorization
             questions: List of questions to store
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -447,13 +447,13 @@ class InterviewEngine:
                                      grade: int, candidate_id: str) -> bool:
         """
         Store candidate response in database.
-        
+
         Args:
             question: Question asked
             response: Candidate's response
             grade: Grade assigned
             candidate_id: Unique candidate identifier
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -476,15 +476,15 @@ class InterviewEngine:
             return False
 
     def find_similar_high_quality_responses(self, response: str, min_grade: int = 8,
-                                          n: int = 3) -> Tuple[List[str], List[Dict]]:
+                                          n: int = 3) -> tuple[list[str], list[dict]]:
         """
         Find similar high-quality responses from database.
-        
+
         Args:
             response: Response to compare
             min_grade: Minimum grade threshold
             n: Number of similar responses to find
-            
+
         Returns:
             Tuple of (responses, metadata)
         """
@@ -507,14 +507,14 @@ class InterviewEngine:
             self.logger.error(f"Error finding similar responses: {e}")
             return [], []
 
-    def find_similar_candidates_in_db(self, combined_responses: str, n: int = 3) -> List[str]:
+    def find_similar_candidates_in_db(self, combined_responses: str, n: int = 3) -> list[str]:
         """
         Find candidates with similar response patterns.
-        
+
         Args:
             combined_responses: Combined text of all responses
             n: Number of similar candidates to find
-            
+
         Returns:
             List of candidate IDs
         """
@@ -539,11 +539,11 @@ class InterviewEngine:
     def store_job_description(self, job_title: str, jd_content: str) -> bool:
         """
         Store job description in database for context.
-        
+
         Args:
             job_title: Title of the job
             jd_content: Full job description content
-            
+
         Returns:
             True if successful, False otherwise
         """

@@ -42,7 +42,7 @@ def sanitize_filename(filename: str) -> str:
         filename = name[:max_name_length] + ext
     return filename
 
-def validate_job_description(jd_content: str) -> Tuple[bool, Optional[str]]:
+def validate_job_description(jd_content: str) -> tuple[bool, Optional[str]]:
     """Validate job description content"""
     if not jd_content or len(jd_content.strip()) < JD_MIN_LENGTH:
         return False, f"Job description is too short (minimum {JD_MIN_LENGTH} characters)"
@@ -65,7 +65,7 @@ def validate_job_description(jd_content: str) -> Tuple[bool, Optional[str]]:
 
     return True, None
 
-def validate_resume(resume_content: str, candidate_name: str) -> Tuple[bool, Optional[str]]:
+def validate_resume(resume_content: str, candidate_name: str) -> tuple[bool, Optional[str]]:
     """Validate resume content"""
     if not resume_content or len(resume_content.strip()) < RESUME_MIN_LENGTH:
         return False, f"Resume content is too short (minimum {RESUME_MIN_LENGTH} characters)"
@@ -84,7 +84,7 @@ def validate_resume(resume_content: str, candidate_name: str) -> Tuple[bool, Opt
 
     return True, None
 
-def validate_audio_quality(audio_data, sample_rate: int) -> Tuple[bool, Optional[str]]:
+def validate_audio_quality(audio_data, sample_rate: int) -> tuple[bool, Optional[str]]:
     """Validate recorded audio quality"""
     import numpy as np
 
@@ -106,7 +106,7 @@ def validate_audio_quality(audio_data, sample_rate: int) -> Tuple[bool, Optional
 
     return True, None
 
-def validate_llm_response(response: str, expected_type: str) -> Tuple[bool, Optional[str]]:
+def validate_llm_response(response: str, expected_type: str) -> tuple[bool, Optional[str]]:
     """Validate LLM API responses"""
     if not response or len(response.strip()) == 0:
         return False, f"Empty {expected_type} response from API"

@@ -28,7 +28,7 @@ from .models import (
 
 # Organization CRUD
 
-def create_organization(session: Session, name: str, settings: dict = None) -> Organization:
+def create_organization(session: Session, name: str, settings: Optional[dict] = None) -> Organization:
     """Create a new organization"""
     org = Organization(
         name=name,
@@ -49,8 +49,8 @@ def get_organization_by_name(session: Session, name: str) -> Optional[Organizati
 # Candidate CRUD
 
 def create_candidate(session: Session, email: str, name: str,
-                    phone: str = None, resume_text: str = None,
-                    resume_file_path: str = None, meta_data: dict = None) -> Candidate:
+                    phone: Optional[str] = None, resume_text: Optional[str] = None,
+                    resume_file_path: Optional[str] = None, meta_data: Optional[dict] = None) -> Candidate:
     """Create a new candidate or return existing one"""
     # Check if candidate already exists
     existing = session.query(Candidate).filter(
@@ -101,7 +101,7 @@ def get_candidate_by_id(session: Session, candidate_id: uuid.UUID) -> Optional[C
 # Job Description CRUD
 
 def create_job_description(session: Session, organization_id: uuid.UUID,
-                          title: str, content: str, requirements: dict = None) -> JobDescription:
+                          title: str, content: str, requirements: Optional[dict] = None) -> JobDescription:
     """Create a new job description"""
     jd = JobDescription(
         organization_id=organization_id,
@@ -114,12 +114,12 @@ def create_job_description(session: Session, organization_id: uuid.UUID,
     return jd
 
 
-def get_active_job_descriptions(session: Session, organization_id: uuid.UUID) -> List[JobDescription]:
+def get_active_job_descriptions(session: Session, organization_id: uuid.UUID) -> list[JobDescription]:
     """Get all active job descriptions for an organization"""
     return session.query(JobDescription).filter(
         and_(
             JobDescription.organization_id == organization_id,
-            JobDescription.is_active == True
+            JobDescription.is_active
         )
     ).all()
 
@@ -130,7 +130,7 @@ def create_interview_session(session: Session, candidate_id: uuid.UUID,
                            job_description_id: uuid.UUID,
                            session_mode: SessionMode = SessionMode.STANDARD,
                            client_type: ClientType = ClientType.TERMINAL,
-                           config: dict = None) -> InterviewSession:
+                           config: Optional[dict] = None) -> InterviewSession:
     """Create a new interview session"""
     interview_session = InterviewSession(
         candidate_id=candidate_id,
@@ -153,7 +153,7 @@ def get_session_by_id(session: Session, session_id: uuid.UUID) -> Optional[Inter
 
 
 def update_session_status(session: Session, session_id: uuid.UUID,
-                         status: SessionStatus, completed_at: datetime = None) -> Optional[InterviewSession]:
+                         status: SessionStatus, completed_at: Optional[datetime] = None) -> Optional[InterviewSession]:
     """Update interview session status"""
     interview_session = get_session_by_id(session, session_id)
     if interview_session:
@@ -167,7 +167,7 @@ def update_session_status(session: Session, session_id: uuid.UUID,
     return interview_session
 
 
-def get_active_sessions(session: Session) -> List[InterviewSession]:
+def get_active_sessions(session: Session) -> list[InterviewSession]:
     """Get all active interview sessions"""
     return session.query(InterviewSession).filter(
         InterviewSession.status == SessionStatus.IN_PROGRESS
@@ -178,7 +178,7 @@ def get_active_sessions(session: Session) -> List[InterviewSession]:
 
 def create_question(session: Session, session_id: uuid.UUID, question_number: int,
                    question_text: str, question_type: QuestionType = QuestionType.STANDARD,
-                   response_window_seconds: int = None) -> InterviewQuestion:
+                   response_window_seconds: Optional[int] = None) -> InterviewQuestion:
     """Create a new interview question"""
     question = InterviewQuestion(
         session_id=session_id,
@@ -192,7 +192,7 @@ def create_question(session: Session, session_id: uuid.UUID, question_number: in
     return question
 
 
-def get_session_questions(session: Session, session_id: uuid.UUID) -> List[InterviewQuestion]:
+def get_session_questions(session: Session, session_id: uuid.UUID) -> list[InterviewQuestion]:
     """Get all questions for a session"""
     return session.query(InterviewQuestion).filter(
         InterviewQuestion.session_id == session_id
@@ -201,9 +201,9 @@ def get_session_questions(session: Session, session_id: uuid.UUID) -> List[Inter
 
 # Response CRUD
 
-def create_response(session: Session, question_id: uuid.UUID, response_text: str = None,
-                   response_audio_path: str = None, response_time_seconds: float = None,
-                   transcription_confidence: float = None, is_follow_up: bool = False) -> CandidateResponse:
+def create_response(session: Session, question_id: uuid.UUID, response_text: Optional[str] = None,
+                   response_audio_path: Optional[str] = None, response_time_seconds: Optional[float] = None,
+                   transcription_confidence: Optional[float] = None, is_follow_up: bool = False) -> CandidateResponse:
     """Create a candidate response"""
     response = CandidateResponse(
         question_id=question_id,
@@ -218,7 +218,7 @@ def create_response(session: Session, question_id: uuid.UUID, response_text: str
     return response
 
 
-def get_question_responses(session: Session, question_id: uuid.UUID) -> List[CandidateResponse]:
+def get_question_responses(session: Session, question_id: uuid.UUID) -> list[CandidateResponse]:
     """Get all responses for a question"""
     return session.query(CandidateResponse).filter(
         CandidateResponse.question_id == question_id
@@ -228,7 +228,7 @@ def get_question_responses(session: Session, question_id: uuid.UUID) -> List[Can
 # Grade CRUD
 
 def create_grade(session: Session, response_id: uuid.UUID, grade: int,
-                grading_criteria: dict = None, feedback_text: str = None) -> ResponseGrade:
+                grading_criteria: Optional[dict] = None, feedback_text: Optional[str] = None) -> ResponseGrade:
     """Create a grade for a response"""
     response_grade = ResponseGrade(
         response_id=response_id,
@@ -241,7 +241,7 @@ def create_grade(session: Session, response_id: uuid.UUID, grade: int,
     return response_grade
 
 
-def get_session_grades(session: Session, session_id: uuid.UUID) -> List[ResponseGrade]:
+def get_session_grades(session: Session, session_id: uuid.UUID) -> list[ResponseGrade]:
     """Get all grades for a session"""
     return session.query(ResponseGrade).join(
         CandidateResponse
@@ -255,8 +255,8 @@ def get_session_grades(session: Session, session_id: uuid.UUID) -> List[Response
 # Session Result CRUD
 
 def create_session_result(session: Session, session_id: uuid.UUID, average_grade: float,
-                         total_score: int = None, ai_feedback: str = None,
-                         strengths: list = None, improvements: list = None,
+                         total_score: Optional[int] = None, ai_feedback: Optional[str] = None,
+                         strengths: Optional[list] = None, improvements: Optional[list] = None,
                          recommendation: RecommendationType = None) -> SessionResult:
     """Create session result"""
     result = SessionResult(
@@ -283,7 +283,7 @@ def get_session_result(session: Session, session_id: uuid.UUID) -> Optional[Sess
 # Question Bank CRUD
 
 def add_to_question_bank(session: Session, job_role: str, question_text: str,
-                        organization_id: uuid.UUID = None, question_category: str = None,
+                        organization_id: Optional[uuid.UUID] = None, question_category: Optional[str] = None,
                         difficulty_level: int = 5) -> QuestionBank:
     """Add a question to the question bank"""
     # Check if question already exists
@@ -309,12 +309,12 @@ def add_to_question_bank(session: Session, job_role: str, question_text: str,
 
 
 def get_questions_from_bank(session: Session, job_role: str, limit: int = 10,
-                           organization_id: uuid.UUID = None) -> List[QuestionBank]:
+                           organization_id: Optional[uuid.UUID] = None) -> list[QuestionBank]:
     """Get questions from the bank for a specific job role"""
     query = session.query(QuestionBank).filter(
         and_(
             QuestionBank.job_role == job_role,
-            QuestionBank.is_active == True
+            QuestionBank.is_active
         )
     )
 
@@ -322,7 +322,7 @@ def get_questions_from_bank(session: Session, job_role: str, limit: int = 10,
         query = query.filter(
             or_(
                 QuestionBank.organization_id == organization_id,
-                QuestionBank.organization_id == None
+                QuestionBank.organization_id is None
             )
         )
 
@@ -364,7 +364,7 @@ def create_candidate_similarity(session: Session, candidate_id_1: uuid.UUID,
 
 
 def get_similar_candidates(session: Session, candidate_id: uuid.UUID,
-                          min_score: float = 0.7, limit: int = 5) -> List[Dict[str, Any]]:
+                          min_score: float = 0.7, limit: int = 5) -> list[dict[str, Any]]:
     """Get similar candidates"""
     similarities = session.query(CandidateSimilarity, Candidate).join(
         Candidate,

@@ -39,7 +39,7 @@ class TTSHandler:
     def __init__(self, config, logger: Optional[logging.Logger] = None):
         """
         Initialize TTSHandler with configuration.
-        
+
         Args:
             config: Application configuration
             logger: Logger instance for logging operations
@@ -129,12 +129,12 @@ class TTSHandler:
               force_speaker: Optional[str] = None) -> bool:
         """
         Convert text to speech using appropriate voice.
-        
+
         Args:
             text: Text to speak
             emotion: Optional emotion for multi-voice mode
             force_speaker: Optional specific speaker for multi-voice mode
-            
+
         Returns:
             True if speech was successful, False otherwise
         """
@@ -216,10 +216,10 @@ class TTSHandler:
         print(f"\n[TTS Failed] {text}\n")
         return False
 
-    def panel_introduction(self, custom_intros: Optional[List[Dict[str, str]]] = None):
+    def panel_introduction(self, custom_intros: Optional[list[dict[str, str]]] = None):
         """
         Deliver panel introduction with multiple voices.
-        
+
         Args:
             custom_intros: Optional list of custom introductions
                           Format: [{"speaker": "lead", "text": "..."}, ...]
@@ -251,7 +251,7 @@ class TTSHandler:
     def set_interview_mode(self, mode: str):
         """
         Change interview mode for multi-voice panel.
-        
+
         Args:
             mode: Interview mode (friendly, normal, challenging, intimidating)
         """
@@ -272,7 +272,7 @@ class TTSHandler:
     def speak_with_emotion(self, text: str, emotion: str = "neutral"):
         """
         Speak with specific emotion (multi-voice mode only).
-        
+
         Args:
             text: Text to speak
             emotion: Emotion type (neutral, friendly, serious, strict, calm)
@@ -290,7 +290,7 @@ class TTSHandler:
     def announce_grade(self, grade: int, max_grade: int = 10):
         """
         Announce grade with appropriate emotion based on performance.
-        
+
         Args:
             grade: The grade to announce
             max_grade: Maximum possible grade
@@ -319,7 +319,7 @@ class TTSHandler:
                             speed: Optional[float] = None):
         """
         Change voice settings.
-        
+
         Args:
             voice: New voice name (Edge TTS only)
             rate: New speech rate (Edge TTS only)
@@ -349,10 +349,10 @@ class TTSHandler:
         except Exception as e:
             self.logger.error(f"Error changing voice settings: {e}")
 
-    def get_available_voices(self) -> List[str]:
+    def get_available_voices(self) -> list[str]:
         """
         Get list of available voices.
-        
+
         Returns:
             List of available voice names
         """
@@ -372,7 +372,7 @@ class TTSHandler:
     def speak_question(self, question_number: int, question_text: str):
         """
         Speak a question with appropriate formatting.
-        
+
         Args:
             question_number: Question number
             question_text: The question text
@@ -390,7 +390,7 @@ class TTSHandler:
     def speak_follow_up(self, follow_up_text: str):
         """
         Speak a follow-up question with appropriate tone.
-        
+
         Args:
             follow_up_text: The follow-up question text
         """
@@ -419,10 +419,10 @@ class TTSHandler:
 
         print("TTS test completed")
 
-    def get_statistics(self) -> Dict[str, any]:
+    def get_statistics(self) -> dict[str, any]:
         """
         Get TTS usage statistics.
-        
+
         Returns:
             Dictionary with usage statistics
         """

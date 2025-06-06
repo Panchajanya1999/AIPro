@@ -55,7 +55,7 @@ class DatabaseIntegration:
 
     def __init__(self, client_type: ClientType = ClientType.TERMINAL):
         """Initialize database integration
-        
+
         Args:
             client_type: Type of client (terminal, api, web)
         """
@@ -89,9 +89,9 @@ class DatabaseIntegration:
                               job_title: str, jd_content: str, resume_text: str,
                               resume_path: Optional[str] = None,
                               session_mode: str = "standard",
-                              config: Dict[str, Any] = None) -> Optional[str]:
+                              config: Optional[dict[str, Any]] = None) -> Optional[str]:
         """Start a new interview session in the database
-        
+
         Returns:
             Session ID if successful, None otherwise
         """
@@ -153,7 +153,7 @@ class DatabaseIntegration:
     def save_question(self, question_number: int, question_text: str,
                      question_type: str = "standard") -> Optional[str]:
         """Save a question to the database
-        
+
         Returns:
             Question ID if successful, None otherwise
         """
@@ -192,7 +192,7 @@ class DatabaseIntegration:
                      response_time: Optional[float] = None,
                      is_follow_up: bool = False) -> Optional[str]:
         """Save a candidate response to the database
-        
+
         Returns:
             Response ID if successful, None otherwise
         """
@@ -222,7 +222,7 @@ class DatabaseIntegration:
     def save_grade(self, response_id: str, grade: int,
                   feedback: Optional[str] = None) -> bool:
         """Save a grade for a response
-        
+
         Returns:
             True if successful, False otherwise
         """
@@ -242,10 +242,10 @@ class DatabaseIntegration:
             return False
 
     def save_session_result(self, average_grade: float, ai_feedback: str,
-                          strengths: List[str] = None,
-                          improvements: List[str] = None) -> bool:
+                          strengths: Optional[list[str]] = None,
+                          improvements: Optional[list[str]] = None) -> bool:
         """Save the final session result
-        
+
         Returns:
             True if successful, False otherwise
         """
@@ -291,10 +291,10 @@ class DatabaseIntegration:
             logger.error(f"Failed to save session result: {e}")
             return False
 
-    def add_questions_to_bank(self, job_title: str, questions: List[str],
+    def add_questions_to_bank(self, job_title: str, questions: list[str],
                             category: str = "general") -> int:
         """Add questions to the question bank
-        
+
         Returns:
             Number of questions added
         """
@@ -318,9 +318,9 @@ class DatabaseIntegration:
 
         return count
 
-    def get_questions_from_bank(self, job_title: str, limit: int = 10) -> List[str]:
+    def get_questions_from_bank(self, job_title: str, limit: int = 10) -> list[str]:
         """Get questions from the question bank
-        
+
         Returns:
             List of question texts
         """
@@ -344,7 +344,7 @@ class DatabaseIntegration:
     def save_candidate_similarity(self, other_candidate_id: str,
                                 similarity_score: float) -> bool:
         """Save similarity score between current candidate and another
-        
+
         Returns:
             True if successful, False otherwise
         """
@@ -368,9 +368,9 @@ class DatabaseIntegration:
             return False
 
     def get_similar_candidates(self, min_score: float = 0.7,
-                             limit: int = 5) -> List[Dict[str, Any]]:
+                             limit: int = 5) -> list[dict[str, Any]]:
         """Get candidates similar to the current candidate
-        
+
         Returns:
             List of similar candidates with scores
         """
@@ -405,7 +405,7 @@ class DatabaseIntegration:
 
     def end_session(self, status: str = "completed") -> bool:
         """End the current interview session
-        
+
         Returns:
             True if successful, False otherwise
         """

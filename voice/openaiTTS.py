@@ -60,7 +60,7 @@ class OpenAITTSVoice:
     def __init__(self, model=None, speed=None):
         """
         Initialize OpenAI TTS Voice wrapper
-        
+
         Args:
             model: TTS model to use (default: gpt-4o-mini-tts)
             speed: Speech speed (0.25-4.0, default: 1.0)
@@ -93,7 +93,7 @@ class OpenAITTSVoice:
     def speak(self, text: str, instruction: Optional[str] = None):
         """
         Convert text to speech and play it
-        
+
         Args:
             text: Text to convert to speech
             instruction: Optional instruction for speech style
@@ -136,7 +136,7 @@ class OpenAITTSVoice:
     def speak_with_emotion(self, text: str, emotion: str = "neutral"):
         """
         Speak with specific emotion
-        
+
         Args:
             text: Text to speak
             emotion: Emotion type
@@ -227,7 +227,7 @@ class MultiVoiceOpenAITTS:
     def speak(self, text: str, force_speaker: Optional[str] = None):
         """
         Convert text to speech with appropriate voice selection
-        
+
         Args:
             text: Text to convert to speech
             force_speaker: Optional - force a specific speaker
@@ -290,7 +290,7 @@ class MultiVoiceOpenAITTS:
     def speak_with_emotion(self, text: str, emotion: str = "neutral"):
         """
         Speak with specific emotion
-        
+
         Args:
             text: Text to speak
             emotion: Emotion type
@@ -328,7 +328,7 @@ class MultiVoiceOpenAITTS:
     def set_interview_mode(self, mode: str = "normal"):
         """
         Set interview mode to adjust overall tone
-        
+
         Args:
             mode: Interview mode (friendly, normal, challenging, intimidating)
         """

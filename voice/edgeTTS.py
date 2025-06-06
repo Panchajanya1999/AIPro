@@ -16,7 +16,7 @@ class EdgeTTSVoice:
     def __init__(self, voice="en-US-AriaNeural", rate="+10%", volume="+0%"):
         """
         Initialize EdgeTTS Voice wrapper
-        
+
         Args:
             voice: Voice to use (default: en-US-AriaNeural)
                    Other options: en-US-JennyNeural, en-US-GuyNeural, en-US-ChristopherNeural
@@ -46,7 +46,7 @@ class EdgeTTSVoice:
         """
         Convert text to speech and play it
         This is the main function to call from your code
-        
+
         Args:
             text: Text to convert to speech
         """

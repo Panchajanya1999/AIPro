@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import os
 import random
@@ -132,7 +133,7 @@ class MultiVoiceEdgeTTS:
     def speak(self, text, force_speaker=None):
         """
         Convert text to speech with appropriate voice selection
-        
+
         Args:
             text: Text to convert to speech
             force_speaker: Optional - force a specific speaker
@@ -175,10 +176,8 @@ class MultiVoiceEdgeTTS:
             print(f"TTS skipped due to error: {type(e).__name__}")
             # Clean up if needed
             if os.path.exists(self.temp_audio_file):
-                try:
+                with contextlib.suppress(OSError):
                     os.remove(self.temp_audio_file)
-                except OSError:
-                    pass
         finally:
             # Properly close the loop to suppress warnings
             try:
@@ -193,7 +192,7 @@ class MultiVoiceEdgeTTS:
     def speak_with_emotion(self, text, emotion="neutral"):
         """
         Speak with specific emotion by selecting appropriate voice
-        
+
         Emotions: neutral, serious, friendly, strict
         """
         emotion_map = {
@@ -231,7 +230,7 @@ class MultiVoiceEdgeTTS:
     def set_interview_mode(self, mode="normal"):
         """
         Set interview mode to adjust overall tone
-        
+
         Modes: friendly, normal, challenging, intimidating
         """
         if mode == "friendly":
@@ -249,7 +248,7 @@ class MultiVoiceEdgeTTS:
             rates = ["-10%", "+15%", "+0%", "+20%", "-5%"]
             volumes = ["+15%", "+20%", "+10%", "+25%", "+15%"]
 
-            for i, (key, config) in enumerate(self.interviewers.items()):
+            for i, (_key, config) in enumerate(self.interviewers.items()):
                 config["rate"] = rates[i % len(rates)]
                 config["volume"] = volumes[i % len(volumes)]
 

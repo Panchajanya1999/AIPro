@@ -103,7 +103,7 @@ def main():
         # Calculate approximate storage size
         db_path = CHROMA_DB_PATH
         total_size = 0
-        for dirpath, dirnames, filenames in os.walk(db_path):
+        for dirpath, _dirnames, filenames in os.walk(db_path):
             for f in filenames:
                 fp = os.path.join(dirpath, f)
                 total_size += os.path.getsize(fp)

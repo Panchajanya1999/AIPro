@@ -17,8 +17,8 @@ class ResourceManager:
     """Manages temporary files and system resources for interview sessions"""
 
     def __init__(self):
-        self.temp_files: List[str] = []
-        self.temp_dirs: List[str] = []
+        self.temp_files: list[str] = []
+        self.temp_dirs: list[str] = []
         self._pygame_initialized = False
 
         # Register cleanup on program exit
@@ -61,10 +61,8 @@ class ResourceManager:
                 if os.path.exists(temp_file):
                     # If it's an audio file being used by pygame, unload it first
                     if temp_file.endswith(('.mp3', '.wav', '.ogg')):
-                        try:
+                        with contextlib.suppress(pygame.error, AttributeError):
                             pygame.mixer.music.unload()
-                        except (pygame.error, AttributeError):
-                            pass
 
                     os.remove(temp_file)
                     logger.debug(f"Removed temp file: {temp_file}")
@@ -87,7 +85,7 @@ class ResourceManager:
         # Clear the list
         self.temp_dirs.clear()
 
-    def cleanup_pattern_files(self, patterns: List[str] = None):
+    def cleanup_pattern_files(self, patterns: Optional[list[str]] = None):
         """Clean up files matching specific patterns"""
         if patterns is None:
             patterns = ["temp_*.wav", "temp_*.mp3", "temp_edge_tts*.mp3", "temp_recording*.wav"]
@@ -165,7 +163,7 @@ def managed_temp_file(suffix=None, prefix='temp_', dir=None, delete=True):
 def cleanup_audio_files(directory: str = ".", max_age_hours: int = 24):
     """
     Clean up old audio files that might have been left behind
-    
+
     Args:
         directory: Directory to clean
         max_age_hours: Remove files older than this many hours

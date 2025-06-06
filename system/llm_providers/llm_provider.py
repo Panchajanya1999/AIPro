@@ -106,7 +106,7 @@ class LLMResponse:
     content: str
     model: str
     provider: str
-    usage: Optional[Dict[str, int]] = None
+    usage: Optional[dict[str, int]] = None
     finish_reason: Optional[str] = None
 
 
@@ -132,7 +132,7 @@ class BaseLLMProvider(ABC):
     @abstractmethod
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs
@@ -140,7 +140,7 @@ class BaseLLMProvider(ABC):
         """Generate chat completion"""
         pass
 
-    def _format_messages(self, messages: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    def _format_messages(self, messages: list[dict[str, str]]) -> list[dict[str, str]]:
         """Format messages for the provider (can be overridden)"""
         return messages
 
@@ -162,7 +162,7 @@ class OpenAIProvider(BaseLLMProvider):
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs
@@ -209,7 +209,7 @@ class GroqProvider(BaseLLMProvider):
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs
@@ -254,7 +254,7 @@ class AnthropicProvider(BaseLLMProvider):
             timeout=self.config.timeout
         )
 
-    def _format_messages(self, messages: List[Dict[str, str]]) -> tuple:
+    def _format_messages(self, messages: list[dict[str, str]]) -> tuple:
         """Convert OpenAI format to Anthropic format"""
         system_message = ""
         conversation = []
@@ -272,7 +272,7 @@ class AnthropicProvider(BaseLLMProvider):
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs
@@ -319,7 +319,7 @@ class OllamaProvider(BaseLLMProvider):
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs
@@ -367,7 +367,7 @@ class OpenRouterProvider(BaseLLMProvider):
             'HTTP-Referer': os.getenv('OPENROUTER_APP_URL', 'http://localhost:3000'),
             'X-Title': os.getenv('OPENROUTER_APP_NAME', 'AIPPRO')
         }
-        
+
         self.client = openai.OpenAI(
             api_key=self.config.api_key,
             base_url=self.config.base_url,
@@ -377,7 +377,7 @@ class OpenRouterProvider(BaseLLMProvider):
 
     def chat_completion(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         **kwargs

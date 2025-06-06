@@ -6,6 +6,11 @@ import os
 import psutil
 from dotenv import load_dotenv
 
+try:
+    import whisper
+except ImportError:
+    whisper = None
+
 # Load environment variables
 load_dotenv()
 
@@ -41,7 +46,7 @@ class MemoryManager:
     def cleanup(self):
         """Force garbage collection and clear caches"""
         # Clear Whisper model cache if it exists
-        if hasattr(whisper, "_MODELS"):
+        if whisper and hasattr(whisper, "_MODELS"):
             whisper._MODELS.clear()
 
         # Force garbage collection

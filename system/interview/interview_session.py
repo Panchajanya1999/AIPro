@@ -5,7 +5,7 @@ import os
 import random
 import time
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, List, Optional, Tuple
 
 from dotenv import load_dotenv
 
@@ -365,32 +365,29 @@ class InterviewSession:
                 except Exception as e:
                     self.logger.error(f"Failed to save response to database: {e}")
 
-            # Grade the initial response first to determine follow-ups if adaptive mode is on
-            if self.config.adaptive_follow_ups:
-                initial_grade = self.interview_engine.grade_response(
-                    question,
-                    candidate_response,
-                    candidate_response,
-                    self.jd,
-                    self.resume,
-                )
-                self.logger.info(f"Initial response grade: {initial_grade}/10")
+            # Grade the initial response first
+            initial_grade = self.interview_engine.grade_response(
+                question, candidate_response, candidate_response, self.jd, self.resume
+            )
+            self.logger.info(f"Initial response grade: {initial_grade}/10")
 
-                # Determine follow-ups based on grade
+            # Initialize storage structures
+            individual_grades = {"parent": initial_grade, "follow_ups": []}
+            follow_up_pairs = []
+
+            # Determine number of follow-ups based on initial grade
+            if self.config.adaptive_follow_ups:
                 if initial_grade >= self.config.grade_threshold_reduce_followups:
-                    # Excellent response (8-10) - minimum follow-ups
                     num_follow_ups = self.config.min_follow_ups
                     self.logger.info(
                         f"High-quality response (grade {initial_grade}), using minimum follow-ups: {num_follow_ups}"
                     )
                 elif initial_grade <= self.config.grade_threshold_increase_followups:
-                    # Poor response (0-5) - maximum follow-ups
                     num_follow_ups = self.config.max_follow_ups
                     self.logger.info(
                         f"Low-quality response (grade {initial_grade}), using maximum follow-ups: {num_follow_ups}"
                     )
                 else:
-                    # Average response (6-7) - random between min and max
                     num_follow_ups = random.randint(
                         self.config.min_follow_ups, self.config.max_follow_ups
                     )
@@ -398,16 +395,13 @@ class InterviewSession:
                         f"Average response (grade {initial_grade}), using random follow-ups: {num_follow_ups}"
                     )
             else:
-                # Non-adaptive mode - use random as before
+                # Non-adaptive mode - use random
                 num_follow_ups = random.randint(
                     self.config.min_follow_ups, self.config.max_follow_ups
                 )
                 self.logger.info(
                     f"Non-adaptive mode: Will ask {num_follow_ups} follow-up questions"
                 )
-
-            # Store all follow-up Q&As
-            follow_up_pairs = []
 
             # Ask multiple follow-ups
             for follow_up_num in range(num_follow_ups):
@@ -434,11 +428,31 @@ class InterviewSession:
                     f"Follow-up Response {follow_up_num + 1}: {follow_up_response}"
                 )
 
+                # Grade each follow-up individually
+                follow_up_grade = self.interview_engine.grade_response(
+                    follow_up,
+                    follow_up_response,
+                    follow_up_response,
+                    self.jd,
+                    self.resume,
+                )
+                self.logger.info(
+                    f"Follow-up {follow_up_num + 1} grade: {follow_up_grade}/10"
+                )
+
+                # Store follow-up grade
+                individual_grades["follow_ups"].append(
+                    {
+                        "question": follow_up,
+                        "response": follow_up_response,
+                        "grade": follow_up_grade,
+                    }
+                )
+
                 # Save follow-up audio
                 save_interview_data(self.candidate_dir, "audio", follow_up_audio)
 
-                # Save to database
-                follow_up_response_id = None
+                # Save follow-up to database
                 if self.db_integration:
                     try:
                         follow_up_response_id = self.db_integration.save_response(
@@ -447,6 +461,11 @@ class InterviewSession:
                             follow_up_audio,
                             is_follow_up=True,
                         )
+                        # Save the individual follow-up grade
+                        if follow_up_response_id:
+                            self.db_integration.save_grade(
+                                follow_up_response_id, follow_up_grade
+                            )
                     except Exception as e:
                         self.logger.error(
                             f"Failed to save follow-up response to database: {e}"
@@ -455,45 +474,51 @@ class InterviewSession:
                 # Store this follow-up pair
                 follow_up_pairs.append((follow_up, follow_up_response))
 
-            # Combine all responses for grading
-            all_responses = candidate_response
-            for _follow_up, response in follow_up_pairs:
-                all_responses += f"\n{response}"
+            # Calculate final averaged grade
+            all_grades = [initial_grade] + [
+                fg["grade"] for fg in individual_grades["follow_ups"]
+            ]
+            final_grade = sum(all_grades) / len(all_grades)
+            final_grade = round(final_grade, 2)
 
-            # Grade all responses together
-            grade = self.interview_engine.grade_response(
-                question, candidate_response, all_responses, self.jd, self.resume
+            self.logger.info(
+                f"Final averaged grade for question {question_num}: {final_grade}/10"
             )
-            self.grades.append(grade)
+            self.grades.append(final_grade)
 
-            # Announce grade
-            self.tts_handler.announce_grade(grade)
-
-            # Save grade to database
+            # Save initial grade and final grade to database
             if self.db_integration and response_id:
                 try:
-                    self.db_integration.save_grade(response_id, grade)
-                    if follow_up_response_id:
-                        self.db_integration.save_grade(follow_up_response_id, grade)
+                    # Update the main response grade to the final averaged grade
+                    self.db_integration.save_grade(response_id, final_grade)
                 except Exception as e:
-                    self.logger.error(f"Failed to save grade to database: {e}")
+                    self.logger.error(f"Failed to save final grade to database: {e}")
 
-            # Store in database - main response with grade
+            # Store in database with individual grades
             self._store_responses_in_db(
-                question, candidate_response, follow_up_pairs, grade
+                question,
+                candidate_response,
+                follow_up_pairs,
+                final_grade,
+                individual_grades,
             )
 
-            # Save to transcript - now supporting multiple follow-ups
+            # Store detailed grading info for metadata
             self.question_response_pairs.append(
                 {
                     "question": question,
                     "response": candidate_response,
                     "follow_ups": follow_up_pairs,
+                    "grades": individual_grades,  # Add detailed grades
+                    "final_grade": final_grade,  # Add final averaged grade
                 }
             )
 
             return True
 
+        except KeyboardInterrupt:
+            self.logger.info("Question round interrupted by user")
+            return False
         except Exception as e:
             self.logger.error(f"Error in question round: {e}")
             return False
@@ -502,23 +527,37 @@ class InterviewSession:
         self,
         question: str,
         response: str,
-        follow_up_pairs: list[tuple[str, str]],
-        grade: int,
+        follow_up_pairs: List[Tuple[str, str]],
+        final_grade: int,
+        individual_grades: dict,
     ):
-        """Store responses in database."""
+        """Store responses in database with individual grades."""
         try:
-            # Store main response
+            # Store main response with its initial grade and metadata
             self.interview_engine.store_candidate_response_in_db(
-                question, response, grade, self.candidate_id
+                question,
+                response,
+                individual_grades["parent"],  # Use initial grade, not final
+                self.candidate_id,
+                is_follow_up=False,
             )
-            self.logger.info(f"Stored response with grade: {grade}/10")
+            self.logger.info(
+                f"Stored main response with initial grade: {individual_grades['parent']}/10"
+            )
 
-            # Store all follow-up responses
-            for follow_up, follow_up_response in follow_up_pairs:
+            # Store all follow-up responses with their individual grades
+            for i, (follow_up, follow_up_response) in enumerate(follow_up_pairs):
+                follow_up_grade = individual_grades["follow_ups"][i]["grade"]
                 self.interview_engine.store_candidate_response_in_db(
-                    follow_up, follow_up_response, grade, self.candidate_id
+                    follow_up,
+                    follow_up_response,
+                    follow_up_grade,
+                    self.candidate_id,
+                    is_follow_up=True,
                 )
-            self.logger.info(f"Stored {len(follow_up_pairs)} follow-up responses")
+            self.logger.info(
+                f"Stored {len(follow_up_pairs)} follow-up responses with individual grades"
+            )
 
         except Exception as e:
             self.logger.warning(f"Failed to store responses: {e}")

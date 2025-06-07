@@ -76,15 +76,38 @@ def find_relevant_questions(collection, job_description, resume_text, n=5):
         return []
 
 
-def store_candidate_response(collection, question, response, grade, candidate_id):
-    """Store a candidate's response and its grade."""
+def store_candidate_response(
+    collection, question, response, grade, candidate_id, metadata=None
+):
+    """Store a candidate's response and its grade.
+
+    Args:
+        collection: ChromaDB collection
+        question: Question text
+        response: Candidate's response
+        grade: Grade assigned
+        candidate_id: Candidate identifier
+        metadata: Additional metadata dict (optional)
+
+    Returns:
+        True if successful, False otherwise
+    """
     try:
+        # Base metadata
+        response_metadata = {
+            "question": question,
+            "grade": grade,
+            "candidate_id": candidate_id,
+        }
+
+        # Merge additional metadata if provided
+        if metadata:
+            response_metadata.update(metadata)
+
         collection.add(
             documents=[response],
             ids=[f"resp_{candidate_id}_{collection.count()}"],
-            metadatas=[
-                {"question": question, "grade": grade, "candidate_id": candidate_id}
-            ],
+            metadatas=[response_metadata],
         )
         return True
     except Exception as e:
@@ -92,11 +115,34 @@ def store_candidate_response(collection, question, response, grade, candidate_id
         return False
 
 
-def find_similar_responses(collection, response, min_grade=8, n=3):
-    """Find high-quality responses similar to the given response."""
+def find_similar_responses(
+    collection, response, min_grade=8, n=3, include_follow_ups=True
+):
+    """Find high-quality responses similar to the given response.
+
+    Args:
+        collection: ChromaDB collection
+        response: Response to compare
+        min_grade: Minimum grade threshold
+        n: Number of results to return
+        include_follow_ups: Whether to include follow-up responses
+
+    Returns:
+        Tuple of (documents, metadatas)
+    """
     try:
+        # Build where clause
+        where_clause = {"grade": {"$gte": min_grade}}
+
+        # Optionally filter out follow-ups
+        if not include_follow_ups:
+            where_clause["$or"] = [
+                {"is_follow_up": {"$eq": False}},
+                {"is_follow_up": {"$exists": False}},  # For backward compatibility
+            ]
+
         results = collection.query(
-            query_texts=[response], n_results=n, where={"grade": {"$gte": min_grade}}
+            query_texts=[response], n_results=n, where=where_clause
         )
 
         if results["documents"] and len(results["documents"]) > 0:

@@ -110,7 +110,16 @@ def save_interview_session(
             "question": qr_data["question"],
             "response": qr_data["response"],
             "follow_ups": qr_data["follow_ups"],
-            "grade": grades[i - 1],
+            "grades": qr_data.get(
+                "grades",
+                {  # Add nested grades structure
+                    "parent": grades[i - 1],
+                    "follow_ups": [],
+                },
+            ),
+            "final_grade": qr_data.get(
+                "final_grade", grades[i - 1]
+            ),  # Use final averaged grade
         }
         session_metadata["questions"].append(question_data)
 

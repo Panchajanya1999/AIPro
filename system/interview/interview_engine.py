@@ -500,7 +500,12 @@ class InterviewEngine:
             return False
 
     def store_candidate_response_in_db(
-        self, question: str, response: str, grade: int, candidate_id: str
+        self,
+        question: str,
+        response: str,
+        grade: int,
+        candidate_id: str,
+        is_follow_up: bool = False,
     ) -> bool:
         """
         Store candidate response in database.
@@ -510,6 +515,7 @@ class InterviewEngine:
             response: Candidate's response
             grade: Grade assigned
             candidate_id: Unique candidate identifier
+            is_follow_up: Whether this is a follow-up response
 
         Returns:
             True if successful, False otherwise
@@ -519,10 +525,17 @@ class InterviewEngine:
 
         try:
             success = store_candidate_response(
-                self.responses_collection, question, response, grade, candidate_id
+                self.responses_collection,
+                question,
+                response,
+                grade,
+                candidate_id,
+                metadata={"is_follow_up": is_follow_up},  # Add metadata
             )
             if success:
-                self.logger.debug(f"Stored response with grade {grade}")
+                self.logger.debug(
+                    f"Stored {'follow-up' if is_follow_up else 'main'} response with grade {grade}"
+                )
             return success
         except Exception as e:
             self.logger.error(f"Failed to store response: {e}")

@@ -5,7 +5,7 @@ import os
 import random
 import time
 from datetime import datetime
-from typing import Any, List, Optional, Tuple
+from typing import Any, Optional
 
 from dotenv import load_dotenv
 
@@ -527,7 +527,7 @@ class InterviewSession:
         self,
         question: str,
         response: str,
-        follow_up_pairs: List[Tuple[str, str]],
+        follow_up_pairs: list[tuple[str, str]],
         final_grade: int,
         individual_grades: dict,
     ):

@@ -40,10 +40,10 @@ from app.schemas.system import (
 # Create router
 router = APIRouter(prefix="/system", tags=["System"])
 
+
 @router.get("/health", response_model=HealthCheckResponse)
 async def health_check(
-    logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+    logger: logging.Logger = Depends(get_logger), config=Depends(get_system_config)
 ):
     """
     Perform comprehensive system health check.
@@ -55,6 +55,7 @@ async def health_check(
         database_ok = False
         try:
             from system.database.chromaDB import get_chromadb_stats
+
             stats = get_chromadb_stats()
             database_ok = True
         except Exception:
@@ -64,7 +65,7 @@ async def health_check(
         audio_ok = False
         try:
             devices = sd.query_devices()
-            audio_ok = len([d for d in devices if d['max_input_channels'] > 0]) > 0
+            audio_ok = len([d for d in devices if d["max_input_channels"] > 0]) > 0
         except Exception:
             pass
 
@@ -84,8 +85,12 @@ async def health_check(
             timestamp=datetime.now().isoformat(),
             details={
                 "database_stats": stats if database_ok else None,
-                "audio_devices": len([d for d in devices if d['max_input_channels'] > 0]) if audio_ok else 0
-            }
+                "audio_devices": len(
+                    [d for d in devices if d["max_input_channels"] > 0]
+                )
+                if audio_ok
+                else 0,
+            },
         )
 
     except Exception as e:
@@ -98,13 +103,13 @@ async def health_check(
             llm_provider=config.llm_provider,
             whisper_model=config.whisper_model,
             timestamp=datetime.now().isoformat(),
-            details={"error": str(e)}
+            details={"error": str(e)},
         )
+
 
 @router.get("/config", response_model=SystemConfigResponse)
 async def get_system_configuration(
-    config = Depends(get_system_config),
-    api_config = Depends(get_api_config)
+    config=Depends(get_system_config), api_config=Depends(get_api_config)
 ):
     """
     Get current system configuration.
@@ -116,10 +121,9 @@ async def get_system_configuration(
 
     return SystemConfigResponse(**config_summary)
 
+
 @router.get("/audio/devices", response_model=AudioDevicesResponse)
-async def get_audio_devices(
-    logger: logging.Logger = Depends(get_logger)
-):
+async def get_audio_devices(logger: logging.Logger = Depends(get_logger)):
     """
     Get list of available audio input devices.
 
@@ -128,31 +132,37 @@ async def get_audio_devices(
     try:
         devices = sd.query_devices()
         input_devices = []
-        default_device = sd.default.device[0] if isinstance(sd.default.device, tuple) else sd.default.device
+        default_device = (
+            sd.default.device[0]
+            if isinstance(sd.default.device, tuple)
+            else sd.default.device
+        )
 
         for idx, device in enumerate(devices):
-            if device['max_input_channels'] > 0:
-                input_devices.append(AudioDeviceInfo(
-                    device_id=idx,
-                    name=device['name'],
-                    channels=device['max_input_channels'],
-                    sample_rate=device['default_samplerate']
-                ))
+            if device["max_input_channels"] > 0:
+                input_devices.append(
+                    AudioDeviceInfo(
+                        device_id=idx,
+                        name=device["name"],
+                        channels=device["max_input_channels"],
+                        sample_rate=device["default_samplerate"],
+                    )
+                )
 
         return AudioDevicesResponse(
             input_devices=input_devices,
             default_device=default_device,
-            total_devices=len(input_devices)
+            total_devices=len(input_devices),
         )
 
     except Exception as e:
         logger.error(f"Error getting audio devices: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.post("/audio/test", response_model=TestAudioResponse)
-async def test_audio_setup(
-    logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+async def check_audio_setup(
+    logger: logging.Logger = Depends(get_logger), config=Depends(get_system_config)
 ):
     """
     Test audio recording setup.
@@ -171,7 +181,7 @@ async def test_audio_setup(
             int(duration * sample_rate),
             samplerate=sample_rate,
             channels=1,
-            dtype=np.float32
+            dtype=np.float32,
         )
         sd.wait()
 
@@ -182,13 +192,13 @@ async def test_audio_setup(
             return TestAudioResponse(
                 audio_working=True,
                 message="Audio setup is working correctly",
-                detected_level=float(max_level)
+                detected_level=float(max_level),
             )
         else:
             return TestAudioResponse(
                 audio_working=False,
                 message="No audio detected. Please check your microphone.",
-                detected_level=float(max_level)
+                detected_level=float(max_level),
             )
 
     except Exception as e:
@@ -196,13 +206,12 @@ async def test_audio_setup(
         return TestAudioResponse(
             audio_working=False,
             message=f"Audio test failed: {e!s}",
-            detected_level=None
+            detected_level=None,
         )
 
+
 @router.get("/llm/providers", response_model=LLMProvidersResponse)
-async def get_llm_providers(
-    config = Depends(get_system_config)
-):
+async def get_llm_providers(config=Depends(get_system_config)):
     """
     Get information about available LLM providers.
 
@@ -214,35 +223,36 @@ async def get_llm_providers(
         "openai": {
             "models": ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo"],
             "requires_api_key": True,
-            "status": "available" if os.getenv("OPENAI_API_KEY") else "api_key_missing"
+            "status": "available" if os.getenv("OPENAI_API_KEY") else "api_key_missing",
         },
         "groq": {
             "models": ["mixtral-8x7b-32768", "llama2-70b-4096"],
             "requires_api_key": True,
-            "status": "available" if os.getenv("GROQ_API_KEY") else "api_key_missing"
+            "status": "available" if os.getenv("GROQ_API_KEY") else "api_key_missing",
         },
         "anthropic": {
             "models": ["claude-3-opus-20240229", "claude-3-sonnet-20240229"],
             "requires_api_key": True,
-            "status": "available" if os.getenv("ANTHROPIC_API_KEY") else "api_key_missing"
+            "status": "available"
+            if os.getenv("ANTHROPIC_API_KEY")
+            else "api_key_missing",
         },
         "ollama": {
             "models": ["llama2", "mistral", "codellama"],
             "requires_api_key": False,
-            "status": "available"  # Assumes local installation
-        }
+            "status": "available",  # Assumes local installation
+        },
     }
 
     return LLMProvidersResponse(
         current_provider=config.llm_provider,
         available_providers=available_providers,
-        provider_details=provider_details
+        provider_details=provider_details,
     )
 
+
 @router.get("/info", response_model=APIInfoResponse)
-async def get_api_info(
-    api_config = Depends(get_api_config)
-):
+async def get_api_info(api_config=Depends(get_api_config)):
     """
     Get general API information.
 
@@ -255,7 +265,7 @@ async def get_api_info(
     if api_config.rate_limit_enabled:
         rate_limit = {
             "enabled": True,
-            "requests_per_minute": api_config.rate_limit_per_minute
+            "requests_per_minute": api_config.rate_limit_per_minute,
         }
 
     return APIInfoResponse(
@@ -264,13 +274,12 @@ async def get_api_info(
         description="AI-powered interview system API for conducting automated technical interviews",
         endpoints_count=endpoints_count,
         rate_limit=rate_limit,
-        documentation_url="/docs"
+        documentation_url="/docs",
     )
 
+
 @router.get("/memory", response_model=MemoryUsageResponse)
-async def get_memory_usage(
-    logger: logging.Logger = Depends(get_logger)
-):
+async def get_memory_usage(logger: logging.Logger = Depends(get_logger)):
     """
     Get current memory usage information.
 
@@ -291,6 +300,7 @@ async def get_memory_usage(
         try:
             # Try to access cached instances
             from app.core.dependencies import _llm_client, _whisper_model
+
             whisper_loaded = _whisper_model is not None
             llm_active = _llm_client is not None
         except Exception:
@@ -305,17 +315,17 @@ async def get_memory_usage(
             available_memory_mb=virtual_memory.available / 1024 / 1024,
             active_sessions=active_sessions,
             whisper_model_loaded=whisper_loaded,
-            llm_client_active=llm_active
+            llm_client_active=llm_active,
         )
 
     except Exception as e:
         logger.error(f"Error getting memory usage: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.post("/sessions/cleanup", response_model=SessionCleanupResponse)
 async def cleanup_sessions(
-    request: SessionCleanupRequest,
-    logger: logging.Logger = Depends(get_logger)
+    request: SessionCleanupRequest, logger: logging.Logger = Depends(get_logger)
 ):
     """
     Clean up interview sessions to free resources.
@@ -338,10 +348,7 @@ async def cleanup_sessions(
                     cleanup_session(session_id)
                     cleaned_sessions.append(session_id)
                 except Exception as e:
-                    failed_cleanups.append({
-                        "session_id": session_id,
-                        "error": str(e)
-                    })
+                    failed_cleanups.append({"session_id": session_id, "error": str(e)})
 
         # Get remaining active sessions
         remaining = len(get_active_sessions())
@@ -349,17 +356,17 @@ async def cleanup_sessions(
         return SessionCleanupResponse(
             cleaned_sessions=cleaned_sessions,
             failed_cleanups=failed_cleanups,
-            remaining_active=remaining
+            remaining_active=remaining,
         )
 
     except Exception as e:
         logger.error(f"Error cleaning up sessions: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.post("/restart-services")
 async def restart_services(
-    service: str = "all",
-    logger: logging.Logger = Depends(get_logger)
+    service: str = "all", logger: logging.Logger = Depends(get_logger)
 ):
     """
     Restart specific services or reload configurations.
@@ -372,12 +379,14 @@ async def restart_services(
         if service in ["all", "whisper"]:
             # Clear whisper model cache
             import app.core.dependencies as deps
+
             deps._whisper_model = None
             restarted.append("whisper")
 
         if service in ["all", "llm"]:
             # Clear LLM client cache
             import app.core.dependencies as deps
+
             deps._llm_client = None
             restarted.append("llm")
 
@@ -388,18 +397,17 @@ async def restart_services(
 
         return {
             "message": "Services restarted successfully",
-            "restarted_services": restarted
+            "restarted_services": restarted,
         }
 
     except Exception as e:
         logger.error(f"Error restarting services: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.get("/logs/recent")
 async def get_recent_logs(
-    lines: int = 100,
-    level: str = "INFO",
-    logger: logging.Logger = Depends(get_logger)
+    lines: int = 100, level: str = "INFO", logger: logging.Logger = Depends(get_logger)
 ):
     """
     Get recent application logs.
@@ -413,7 +421,7 @@ async def get_recent_logs(
         return {
             "message": "Log retrieval not fully implemented",
             "hint": "Check logs directory for detailed logs",
-            "log_location": "logs/api.log"
+            "log_location": "logs/api.log",
         }
 
     except Exception as e:

@@ -11,32 +11,27 @@ api_router = APIRouter()
 # Include all endpoint routers with their prefixes
 api_router.include_router(
     interview.router,
-    prefix="/interview",
-    tags=["interview"]
+    prefix="/interview"
 )
 
 api_router.include_router(
     questions.router,
-    prefix="/questions",
-    tags=["questions"]
+    prefix="/questions"
 )
 
 api_router.include_router(
     grading.router,
-    prefix="/grading",
-    tags=["grading"]
+    prefix="/grading"
 )
 
 api_router.include_router(
     database.router,
-    prefix="/database",
-    tags=["database"]
+    prefix="/database"
 )
 
 api_router.include_router(
     system.router,
-    prefix="/system",
-    tags=["system"]
+    prefix="/system"
 )
 
 # Root endpoint for API v1

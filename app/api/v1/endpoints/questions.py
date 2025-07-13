@@ -33,7 +33,7 @@ from app.schemas.questions import (
 from system.interview.interview_engine import InterviewEngine
 
 # Create router
-router = APIRouter(tags=["Questions"])
+router = APIRouter(prefix="/questions", tags=["Questions"])
 
 @router.post("/generate", response_model=QuestionGenerationResponse)
 async def generate_questions(

@@ -38,7 +38,7 @@ from system.database.chromaDB import (
 )
 
 # Create router
-router = APIRouter(tags=["Database"])
+router = APIRouter(prefix="/database", tags=["Database"])
 
 @router.get("/stats", response_model=DatabaseStatsResponse)
 async def get_database_statistics(

@@ -1,0 +1,28 @@
+# Additional requirements for API functionality
+# Install with: pip install -r requirements_api.txt
+
+# FastAPI framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# Request validation
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# File upload handling
+python-multipart==0.0.6
+
+# CORS support (included in fastapi)
+# starlette (included with fastapi)
+
+# Optional: API documentation
+# Already included with FastAPI (Swagger UI and ReDoc)
+
+# Optional: Rate limiting
+slowapi==0.1.9
+
+# Optional: Request logging
+# python-json-logger==2.0.7
+
+# System monitoring (if not already installed)
+# psutil==5.9.6

@@ -3,13 +3,7 @@
 from fastapi import APIRouter
 
 # Import all endpoint routers
-from app.api.v1.endpoints import (
-    interview,
-    questions,
-    grading,
-    database,
-    system
-)
+from app.api.v1.endpoints import database, grading, interview, questions, system
 
 # Create main API router
 api_router = APIRouter()
@@ -50,7 +44,7 @@ api_router.include_router(
 async def root():
     """
     API v1 root endpoint.
-    
+
     Returns basic information about the API version.
     """
     return {

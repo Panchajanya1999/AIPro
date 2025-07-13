@@ -2,10 +2,14 @@
 
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+# Import routers
+from app.api.v1.api import api_router
 
 # Import configurations
 from app.core.config import api_settings
@@ -13,19 +17,17 @@ from app.core.dependencies import cleanup_all_sessions
 from app.core.exceptions import (
     AIPProAPIException,
     custom_exception_handler,
-    validation_exception_handler,
+    general_exception_handler,
     http_exception_handler,
-    general_exception_handler
+    validation_exception_handler,
 )
-
-# Import routers
-from app.api.v1.api import api_router
 
 # Import middleware
 from app.middleware.cors import setup_cors
 
 # Setup logging
 from utils import setup_logging
+
 logger = setup_logging(logging.INFO)
 
 # Lifespan context manager for startup/shutdown
@@ -38,13 +40,13 @@ async def lifespan(app: FastAPI):
     logger.info("Starting AIPPro Interview API...")
     logger.info(f"Environment: {api_settings.app_name} v{api_settings.app_version}")
     logger.info(f"API docs available at: http://{api_settings.host}:{api_settings.port}/docs")
-    
+
     # Ensure directories exist
     from app.core.config import ensure_directories
     ensure_directories()
-    
+
     yield
-    
+
     # Shutdown
     logger.info("Shutting down AIPPro Interview API...")
     # Cleanup all active sessions
@@ -78,7 +80,7 @@ async def add_request_id(request: Request, call_next):
     import uuid
     request_id = str(uuid.uuid4())
     request.state.request_id = request_id
-    
+
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
@@ -89,22 +91,22 @@ async def log_requests(request: Request, call_next):
     """Log all incoming requests and responses."""
     import time
     start_time = time.time()
-    
+
     # Log request
     logger.info(f"Request: {request.method} {request.url.path}")
-    
+
     # Process request
     response = await call_next(request)
-    
+
     # Calculate duration
     duration = time.time() - start_time
-    
+
     # Log response
     logger.info(
         f"Response: {request.method} {request.url.path} "
         f"- Status: {response.status_code} - Duration: {duration:.3f}s"
     )
-    
+
     return response
 
 # Include API router
@@ -153,7 +155,7 @@ async def not_found_handler(request: Request, exc):
 # Run the application
 if __name__ == "__main__":
     import uvicorn
-    
+
     uvicorn.run(
         "app.main:app",
         host=api_settings.host,

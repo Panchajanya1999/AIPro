@@ -1,19 +1,20 @@
 # app/core/dependencies.py
 
-import os
 import logging
-from typing import Optional, Dict, Any
+import os
 from functools import lru_cache
+from typing import Any, Optional
 
-# Import existing system components
-from config import config as system_config
-from system.llm_providers.llm_provider import get_llm_client
-from system.interview.interview_session import InterviewSession
-from utils import setup_logging, quiet_whisper
 import whisper
 
 # Import API config
 from app.core.config import api_settings
+
+# Import existing system components
+from config import config as system_config
+from system.interview.interview_session import InterviewSession
+from system.llm_providers.llm_provider import get_llm_client as _get_llm_provider
+from utils import quiet_whisper, setup_logging
 
 # Setup logging
 logger = setup_logging(logging.INFO)
@@ -21,9 +22,9 @@ logger = setup_logging(logging.INFO)
 # Global instances cache
 _whisper_model = None
 _llm_client = None
-_active_sessions: Dict[str, InterviewSession] = {}
+_active_sessions: dict[str, InterviewSession] = {}
 
-@lru_cache()
+@lru_cache
 def get_whisper_model():
     """Get or initialize Whisper model (cached)"""
     global _whisper_model
@@ -33,13 +34,13 @@ def get_whisper_model():
             _whisper_model = whisper.load_model(system_config.whisper_model)
     return _whisper_model
 
-@lru_cache()
+@lru_cache
 def get_llm_client():
     """Get or initialize LLM client (cached)"""
     global _llm_client
     if _llm_client is None:
         logger.info(f"Initializing LLM provider: {system_config.llm_provider}")
-        _llm_client = get_llm_client(logger=logger)
+        _llm_client = _get_llm_provider(logger=logger)
     return _llm_client
 
 def get_interview_session(session_id: Optional[str] = None) -> Optional[InterviewSession]:
@@ -55,7 +56,7 @@ def create_interview_session() -> InterviewSession:
         # Remove oldest session
         oldest_id = next(iter(_active_sessions))
         cleanup_session(oldest_id)
-    
+
     # Create new session
     session = InterviewSession(
         config=system_config,
@@ -63,11 +64,11 @@ def create_interview_session() -> InterviewSession:
         whisper_model=get_whisper_model(),
         logger=logger
     )
-    
+
     # Generate a temporary session ID (will be replaced by candidate_id)
     temp_id = f"session_{len(_active_sessions) + 1}"
     _active_sessions[temp_id] = session
-    
+
     return session
 
 def store_session(session_id: str, session: InterviewSession):
@@ -75,7 +76,7 @@ def store_session(session_id: str, session: InterviewSession):
     # Clean up old session if exists
     if session_id in _active_sessions:
         cleanup_session(session_id)
-    
+
     _active_sessions[session_id] = session
 
 def cleanup_session(session_id: str):
@@ -88,7 +89,7 @@ def cleanup_session(session_id: str):
             logger.error(f"Error cleaning up session {session_id}: {e}")
         del _active_sessions[session_id]
 
-def get_active_sessions() -> Dict[str, Any]:
+def get_active_sessions() -> dict[str, Any]:
     """Get information about active sessions"""
     return {
         session_id: {
@@ -112,12 +113,12 @@ def save_uploaded_file(file_content: bytes, filename: str, subfolder: str = "") 
     # Create temp directory if needed
     upload_dir = os.path.join(api_settings.temp_upload_dir, subfolder)
     os.makedirs(upload_dir, exist_ok=True)
-    
+
     # Save file
     file_path = os.path.join(upload_dir, filename)
     with open(file_path, "wb") as f:
         f.write(file_content)
-    
+
     return file_path
 
 def cleanup_temp_file(file_path: str):

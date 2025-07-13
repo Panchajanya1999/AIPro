@@ -1,7 +1,9 @@
 # app/schemas/system.py
 
-from typing import Dict, List, Optional, Any
+from typing import Any, Optional
+
 from pydantic import BaseModel, Field
+
 
 class HealthCheckResponse(BaseModel):
     """Response model for health check"""
@@ -12,15 +14,15 @@ class HealthCheckResponse(BaseModel):
     llm_provider: str = Field(..., description="Current LLM provider")
     whisper_model: str = Field(..., description="Current Whisper model")
     timestamp: str = Field(..., description="Health check timestamp")
-    details: Optional[Dict[str, Any]] = None
+    details: Optional[dict[str, Any]] = None
 
 class SystemConfigResponse(BaseModel):
     """Response model for system configuration"""
-    interview: Dict[str, Any] = Field(..., description="Interview configuration")
-    models: Dict[str, str] = Field(..., description="Model configurations")
-    audio: Dict[str, Any] = Field(..., description="Audio settings")
-    grading: Dict[str, Any] = Field(..., description="Grading settings")
-    directories: Dict[str, str] = Field(..., description="Directory paths")
+    interview: dict[str, Any] = Field(..., description="Interview configuration")
+    models: dict[str, str] = Field(..., description="Model configurations")
+    audio: dict[str, Any] = Field(..., description="Audio settings")
+    grading: dict[str, Any] = Field(..., description="Grading settings")
+    directories: dict[str, str] = Field(..., description="Directory paths")
     api_version: str = Field(..., description="API version")
 
 class AudioDeviceInfo(BaseModel):
@@ -32,7 +34,7 @@ class AudioDeviceInfo(BaseModel):
 
 class AudioDevicesResponse(BaseModel):
     """Response with available audio devices"""
-    input_devices: List[AudioDeviceInfo]
+    input_devices: list[AudioDeviceInfo]
     default_device: Optional[int] = None
     total_devices: int
 
@@ -45,8 +47,8 @@ class TestAudioResponse(BaseModel):
 class LLMProvidersResponse(BaseModel):
     """Response with available LLM providers"""
     current_provider: str
-    available_providers: List[str]
-    provider_details: Dict[str, Dict[str, Any]]
+    available_providers: list[str]
+    provider_details: dict[str, dict[str, Any]]
 
 class APIInfoResponse(BaseModel):
     """API information response"""
@@ -54,12 +56,12 @@ class APIInfoResponse(BaseModel):
     version: str
     description: str
     endpoints_count: int
-    rate_limit: Optional[Dict[str, Any]] = None
+    rate_limit: Optional[dict[str, Any]] = None
     documentation_url: str = "/docs"
 
 class ErrorResponse(BaseModel):
     """Standard error response"""
-    error: Dict[str, Any] = Field(
+    error: dict[str, Any] = Field(
         ...,
         description="Error details",
         example={
@@ -80,12 +82,12 @@ class MemoryUsageResponse(BaseModel):
 
 class SessionCleanupRequest(BaseModel):
     """Request to cleanup sessions"""
-    session_ids: Optional[List[str]] = Field(None, description="Specific sessions to cleanup")
+    session_ids: Optional[list[str]] = Field(None, description="Specific sessions to cleanup")
     cleanup_all: bool = Field(False, description="Cleanup all sessions")
     force: bool = Field(False, description="Force cleanup even if active")
 
 class SessionCleanupResponse(BaseModel):
     """Response after session cleanup"""
-    cleaned_sessions: List[str]
-    failed_cleanups: List[Dict[str, str]]
+    cleaned_sessions: list[str]
+    failed_cleanups: list[dict[str, str]]
     remaining_active: int

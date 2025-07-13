@@ -1,10 +1,12 @@
 # app/core/exceptions.py
 
+from typing import Any, Optional
+
 from fastapi import HTTPException, status
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from typing import Any, Dict, Optional
+
 
 class AIPProAPIException(HTTPException):
     """Base exception for AIPPro API"""
@@ -13,7 +15,7 @@ class AIPProAPIException(HTTPException):
         status_code: int,
         detail: str,
         error_code: Optional[str] = None,
-        headers: Optional[Dict[str, Any]] = None,
+        headers: Optional[dict[str, Any]] = None,
     ):
         super().__init__(status_code=status_code, detail=detail, headers=headers)
         self.error_code = error_code

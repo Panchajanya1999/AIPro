@@ -1,7 +1,9 @@
 # app/schemas/grading.py
 
-from typing import List, Optional, Dict
-from pydantic import BaseModel, Field, validator
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
 
 class GradeResponseRequest(BaseModel):
     """Request model for grading a response"""
@@ -10,8 +12,9 @@ class GradeResponseRequest(BaseModel):
     follow_up_responses: Optional[str] = Field(None, description="Combined follow-up responses")
     job_description: str = Field(..., description="Job description for context")
     resume: str = Field(..., description="Resume for context")
-    
-    @validator("candidate_response")
+
+    @field_validator("candidate_response")
+    @classmethod
     def validate_response(cls, v):
         if len(v.strip()) < 10:
             raise ValueError("Response too short for meaningful grading")
@@ -22,24 +25,24 @@ class GradeResponseResponse(BaseModel):
     grade: int = Field(..., ge=0, le=10, description="Grade from 0-10")
     max_grade: int = Field(10, description="Maximum possible grade")
     feedback: Optional[str] = Field(None, description="Brief feedback on the grade")
-    grade_category: str = Field(..., description="Category: excellent/good/average/poor")
-    
-    @validator("grade_category", pre=True, always=True)
-    def set_grade_category(cls, v, values):
-        grade = values.get("grade", 0)
-        if grade >= 8:
-            return "excellent"
-        elif grade >= 6:
-            return "good"
-        elif grade >= 4:
-            return "average"
+    grade_category: Optional[str] = Field(None, description="Category: excellent/good/average/poor")
+
+    @model_validator(mode='after')
+    def set_grade_category(self):
+        if self.grade >= 8:
+            self.grade_category = "excellent"
+        elif self.grade >= 6:
+            self.grade_category = "good"
+        elif self.grade >= 4:
+            self.grade_category = "average"
         else:
-            return "poor"
+            self.grade_category = "poor"
+        return self
 
 class BatchGradeRequest(BaseModel):
     """Request to grade multiple responses"""
-    responses: List[Dict[str, str]] = Field(
-        ..., 
+    responses: list[dict[str, str]] = Field(
+        ...,
         description="List of {question, response} pairs"
     )
     job_description: str
@@ -47,28 +50,28 @@ class BatchGradeRequest(BaseModel):
 
 class BatchGradeResponse(BaseModel):
     """Response for batch grading"""
-    grades: List[GradeResponseResponse]
+    grades: list[GradeResponseResponse]
     average_grade: float
     total_responses: int
 
 class GradingCriteriaResponse(BaseModel):
     """Response showing grading criteria used"""
-    criteria: Dict[str, str] = Field(
+    criteria: dict[str, str] = Field(
         ...,
         description="Grading criteria categories and descriptions"
     )
-    weights: Dict[str, float] = Field(
+    weights: dict[str, float] = Field(
         ...,
         description="Weight of each criterion"
     )
 
 class PerformanceCommentRequest(BaseModel):
     """Request to generate overall performance comment"""
-    question_response_pairs: List[Dict[str, any]] = Field(
+    question_response_pairs: list[dict[str, Any]] = Field(
         ...,
         description="List of Q&A pairs with grades"
     )
-    grades: List[int] = Field(..., description="List of grades")
+    grades: list[int] = Field(..., description="List of grades")
     job_description: str
     resume: str
 
@@ -76,18 +79,18 @@ class PerformanceCommentResponse(BaseModel):
     """Response with performance comment"""
     overall_comment: str
     average_grade: float
-    strengths: List[str] = Field(default_factory=list)
-    areas_for_improvement: List[str] = Field(default_factory=list)
-    recommendation: str = Field(..., description="hiring recommendation")
-    
-    @validator("recommendation", pre=True, always=True)
-    def set_recommendation(cls, v, values):
-        avg = values.get("average_grade", 0)
-        if avg >= 8:
-            return "Strongly recommend for next round"
-        elif avg >= 6:
-            return "Recommend for next round"
-        elif avg >= 4:
-            return "Consider for next round with reservations"
+    strengths: list[str] = Field(default_factory=list)
+    areas_for_improvement: list[str] = Field(default_factory=list)
+    recommendation: Optional[str] = Field(None, description="hiring recommendation")
+
+    @model_validator(mode='after')
+    def set_recommendation(self):
+        if self.average_grade >= 8:
+            self.recommendation = "Strongly recommend for next round"
+        elif self.average_grade >= 6:
+            self.recommendation = "Recommend for next round"
+        elif self.average_grade >= 4:
+            self.recommendation = "Consider for next round with reservations"
         else:
-            return "Do not recommend for next round"
+            self.recommendation = "Do not recommend for next round"
+        return self

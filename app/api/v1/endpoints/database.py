@@ -1,17 +1,9 @@
 # app/api/v1/endpoints/database.py
 
-from typing import List, Dict
-from fastapi import APIRouter, Depends, HTTPException
 import logging
+from typing import Optional
 
-# Import schemas
-from app.schemas.database import (
-    DatabaseStatsResponse, SimilarResponseRequest, SimilarResponsesResponse,
-    SimilarCandidatesRequest, SimilarCandidatesResponse, 
-    StoreResponseRequest, StoreResponseResponse,
-    StoreQuestionsRequest, StoreQuestionsResponse,
-    DatabaseHealthResponse, SimilarResponseItem, SimilarCandidateItem
-)
+from fastapi import APIRouter, Depends, HTTPException
 
 # Import dependencies
 from app.core.dependencies import get_logger
@@ -19,10 +11,30 @@ from app.core.dependencies import get_logger
 # Import exceptions
 from app.core.exceptions import DatabaseException
 
+# Import schemas
+from app.schemas.database import (
+    DatabaseHealthResponse,
+    DatabaseStatsResponse,
+    SimilarCandidateItem,
+    SimilarCandidatesRequest,
+    SimilarCandidatesResponse,
+    SimilarResponseItem,
+    SimilarResponseRequest,
+    SimilarResponsesResponse,
+    StoreQuestionsRequest,
+    StoreQuestionsResponse,
+    StoreResponseRequest,
+    StoreResponseResponse,
+)
+
 # Import ChromaDB functions
 from system.database.chromaDB import (
-    setup_chromadb, get_chromadb_stats, find_similar_responses,
-    find_similar_candidates, store_candidate_response, add_standard_questions
+    add_standard_questions,
+    find_similar_candidates,
+    find_similar_responses,
+    get_chromadb_stats,
+    setup_chromadb,
+    store_candidate_response,
 )
 
 # Create router
@@ -34,31 +46,31 @@ async def get_database_statistics(
 ):
     """
     Get database statistics including counts and storage size.
-    
+
     Returns information about stored questions and responses.
     """
     try:
         stats = get_chromadb_stats()
-        
+
         # Get collection names
         client, questions_collection, responses_collection = setup_chromadb()
         collections = ["standard_questions", "candidate_responses"]
-        
+
         # Estimate storage size (rough calculation)
         total_items = stats["standard_questions_count"] + stats["candidate_responses_count"]
         # Assume average item size of 1KB
         storage_size_mb = (total_items * 1024) / (1024 * 1024)
-        
+
         return DatabaseStatsResponse(
             standard_questions_count=stats["standard_questions_count"],
             candidate_responses_count=stats["candidate_responses_count"],
             storage_size_mb=round(storage_size_mb, 2),
             collections=collections
         )
-        
+
     except Exception as e:
         logger.error(f"Error getting database stats: {e}")
-        raise DatabaseException(str(e))
+        raise DatabaseException(str(e)) from e
 
 @router.post("/similar-responses", response_model=SimilarResponsesResponse)
 async def find_similar_candidate_responses(
@@ -67,13 +79,13 @@ async def find_similar_candidate_responses(
 ):
     """
     Find similar high-quality responses from other candidates.
-    
+
     Useful for comparing candidate responses and finding exemplary answers.
     """
     try:
         # Setup ChromaDB
         client, _, responses_collection = setup_chromadb()
-        
+
         # Find similar responses
         responses, metadatas = find_similar_responses(
             responses_collection,
@@ -81,7 +93,7 @@ async def find_similar_candidate_responses(
             min_grade=request.min_grade,
             n=request.limit
         )
-        
+
         # Format results
         similar_items = []
         for resp, meta in zip(responses, metadatas):
@@ -93,13 +105,13 @@ async def find_similar_candidate_responses(
                     similarity_score=0.0,  # ChromaDB doesn't return similarity scores directly
                     question=meta.get("question", None)
                 ))
-        
+
         return SimilarResponsesResponse(
             similar_responses=similar_items,
             total_found=len(similar_items),
             min_grade_used=request.min_grade
         )
-        
+
     except Exception as e:
         logger.error(f"Error finding similar responses: {e}")
         return SimilarResponsesResponse(
@@ -115,24 +127,24 @@ async def find_similar_candidate_profiles(
 ):
     """
     Find candidates with similar response patterns.
-    
+
     Analyzes overall response patterns to find candidates with similar profiles.
     """
     try:
         # Setup ChromaDB
         client, _, responses_collection = setup_chromadb()
-        
+
         # Find similar candidates
         candidate_ids = find_similar_candidates(
             responses_collection,
             request.combined_responses,
             n=request.limit * 3  # Get more to filter unique candidates
         )
-        
+
         # Remove duplicates and create response
         seen_candidates = set()
         similar_candidates = []
-        
+
         for candidate_id in candidate_ids:
             if candidate_id not in seen_candidates and len(similar_candidates) < request.limit:
                 seen_candidates.add(candidate_id)
@@ -142,12 +154,12 @@ async def find_similar_candidate_profiles(
                     similarity_score=0.0,  # ChromaDB doesn't provide this directly
                     average_grade=None  # Would need to calculate from responses
                 ))
-        
+
         return SimilarCandidatesResponse(
             similar_candidates=similar_candidates,
             total_found=len(similar_candidates)
         )
-        
+
     except Exception as e:
         logger.error(f"Error finding similar candidates: {e}")
         return SimilarCandidatesResponse(
@@ -156,19 +168,19 @@ async def find_similar_candidate_profiles(
         )
 
 @router.post("/store-response", response_model=StoreResponseResponse)
-async def store_candidate_response(
+async def store_response_endpoint(
     request: StoreResponseRequest,
     logger: logging.Logger = Depends(get_logger)
 ):
     """
     Store a candidate response in the database.
-    
+
     Saves responses for future analysis and comparison.
     """
     try:
         # Setup ChromaDB
         client, _, responses_collection = setup_chromadb()
-        
+
         # Store response
         success = store_candidate_response(
             responses_collection,
@@ -177,16 +189,16 @@ async def store_candidate_response(
             request.grade,
             request.candidate_id
         )
-        
+
         if not success:
             raise DatabaseException("Failed to store response")
-        
+
         return StoreResponseResponse(
             stored=True,
             candidate_id=request.candidate_id,
             response_id=f"resp_{request.candidate_id}_{responses_collection.count()}"
         )
-        
+
     except Exception as e:
         logger.error(f"Error storing response: {e}")
         raise
@@ -198,28 +210,28 @@ async def store_interview_questions(
 ):
     """
     Store interview questions in the question bank.
-    
+
     Builds a repository of questions for specific job roles.
     """
     try:
         # Setup ChromaDB
         client, questions_collection, _ = setup_chromadb()
-        
+
         # Store questions
         success = add_standard_questions(
             questions_collection,
             request.job_title,
             request.questions
         )
-        
+
         if not success:
             raise DatabaseException("Failed to store questions")
-        
+
         return StoreQuestionsResponse(
             stored_count=len(request.questions),
             job_title=request.job_title
         )
-        
+
     except Exception as e:
         logger.error(f"Error storing questions: {e}")
         raise
@@ -230,7 +242,7 @@ async def check_database_health(
 ):
     """
     Check database connection health and capabilities.
-    
+
     Verifies ChromaDB and optional PostgreSQL connections.
     """
     try:
@@ -240,14 +252,14 @@ async def check_database_health(
         can_read = True
         can_write = True
         error_message = None
-        
+
         try:
             client, questions_collection, responses_collection = setup_chromadb()
-            
+
             # Test read
             _ = questions_collection.count()
             _ = responses_collection.count()
-            
+
             # Test write (and immediate delete)
             test_id = "health_check_test"
             questions_collection.add(
@@ -255,26 +267,23 @@ async def check_database_health(
                 ids=[test_id]
             )
             questions_collection.delete(ids=[test_id])
-            
+
         except Exception as e:
             chromadb_status = "unhealthy"
             collections_accessible = False
             can_read = False
             can_write = False
             error_message = str(e)
-        
+
         # Check PostgreSQL if available
         postgresql_status = None
         try:
             from db import get_db
             db = get_db()
-            if db.test_connection():
-                postgresql_status = "healthy"
-            else:
-                postgresql_status = "unhealthy"
-        except:
+            postgresql_status = "healthy" if db.test_connection() else "unhealthy"
+        except Exception:
             postgresql_status = "not_configured"
-        
+
         return DatabaseHealthResponse(
             chromadb_status=chromadb_status,
             postgresql_status=postgresql_status,
@@ -283,7 +292,7 @@ async def check_database_health(
             can_read=can_read,
             error_message=error_message
         )
-        
+
     except Exception as e:
         logger.error(f"Error checking database health: {e}")
         return DatabaseHealthResponse(
@@ -302,7 +311,7 @@ async def cleanup_old_data(
 ):
     """
     Clean up old data from the database.
-    
+
     Removes data older than specified days (admin function).
     """
     # This would need to be implemented based on your retention policy
@@ -320,14 +329,14 @@ async def export_database_data(
 ):
     """
     Export database data for backup or analysis.
-    
+
     Exports questions and/or responses in specified format.
     """
     try:
         client, questions_collection, responses_collection = setup_chromadb()
-        
+
         export_data = {}
-        
+
         if collection in ["all", "questions"]:
             # Export questions
             questions_data = questions_collection.get()
@@ -336,7 +345,7 @@ async def export_database_data(
                 "metadatas": questions_data.get("metadatas", []),
                 "count": questions_collection.count()
             }
-        
+
         if collection in ["all", "responses"]:
             # Export responses (limited to prevent large exports)
             responses_data = responses_collection.get(limit=1000)
@@ -346,9 +355,9 @@ async def export_database_data(
                 "count": responses_collection.count(),
                 "note": "Limited to 1000 responses"
             }
-        
+
         return export_data
-        
+
     except Exception as e:
         logger.error(f"Error exporting data: {e}")
-        raise DatabaseException(str(e))
+        raise DatabaseException(str(e)) from e

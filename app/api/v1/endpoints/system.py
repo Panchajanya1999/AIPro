@@ -1,30 +1,41 @@
 # app/api/v1/endpoints/system.py
 
-import os
-import psutil
-from datetime import datetime
-from typing import Dict, List
-from fastapi import APIRouter, Depends, HTTPException
 import logging
+import os
+from datetime import datetime
+
+import psutil
 import sounddevice as sd
-
-# Import schemas
-from app.schemas.system import (
-    HealthCheckResponse, SystemConfigResponse,
-    AudioDevicesResponse, AudioDeviceInfo, TestAudioResponse,
-    LLMProvidersResponse, APIInfoResponse,
-    MemoryUsageResponse, SessionCleanupRequest, SessionCleanupResponse
-)
-
-# Import dependencies
-from app.core.dependencies import (
-    get_logger, get_system_config, get_api_config,
-    get_whisper_model, get_llm_client,
-    cleanup_session, cleanup_all_sessions, get_active_sessions
-)
+from fastapi import APIRouter, Depends, HTTPException
 
 # Import version info
 from app.core.config import api_settings
+
+# Import dependencies
+from app.core.dependencies import (
+    cleanup_all_sessions,
+    cleanup_session,
+    get_active_sessions,
+    get_api_config,
+    get_llm_client,
+    get_logger,
+    get_system_config,
+    get_whisper_model,
+)
+
+# Import schemas
+from app.schemas.system import (
+    APIInfoResponse,
+    AudioDeviceInfo,
+    AudioDevicesResponse,
+    HealthCheckResponse,
+    LLMProvidersResponse,
+    MemoryUsageResponse,
+    SessionCleanupRequest,
+    SessionCleanupResponse,
+    SystemConfigResponse,
+    TestAudioResponse,
+)
 
 # Create router
 router = APIRouter(prefix="/system", tags=["System"])
@@ -36,7 +47,7 @@ async def health_check(
 ):
     """
     Perform comprehensive system health check.
-    
+
     Checks database connectivity, audio system, TTS, and LLM provider status.
     """
     try:
@@ -46,23 +57,23 @@ async def health_check(
             from system.database.chromaDB import get_chromadb_stats
             stats = get_chromadb_stats()
             database_ok = True
-        except:
+        except Exception:
             pass
-        
+
         # Check audio
         audio_ok = False
         try:
             devices = sd.query_devices()
             audio_ok = len([d for d in devices if d['max_input_channels'] > 0]) > 0
-        except:
+        except Exception:
             pass
-        
+
         # Check TTS (Edge TTS is usually available)
         tts_ok = True  # Assume TTS is working
-        
+
         # Overall status
         all_ok = database_ok and audio_ok and tts_ok
-        
+
         return HealthCheckResponse(
             status="healthy" if all_ok else "degraded",
             database=database_ok,
@@ -76,7 +87,7 @@ async def health_check(
                 "audio_devices": len([d for d in devices if d['max_input_channels'] > 0]) if audio_ok else 0
             }
         )
-        
+
     except Exception as e:
         logger.error(f"Health check error: {e}")
         return HealthCheckResponse(
@@ -97,12 +108,12 @@ async def get_system_configuration(
 ):
     """
     Get current system configuration.
-    
+
     Returns interview settings, model configurations, and directory paths.
     """
     config_summary = config.get_summary()
     config_summary["api_version"] = api_config.app_version
-    
+
     return SystemConfigResponse(**config_summary)
 
 @router.get("/audio/devices", response_model=AudioDevicesResponse)
@@ -111,14 +122,14 @@ async def get_audio_devices(
 ):
     """
     Get list of available audio input devices.
-    
+
     Useful for debugging audio issues or selecting specific devices.
     """
     try:
         devices = sd.query_devices()
         input_devices = []
         default_device = sd.default.device[0] if isinstance(sd.default.device, tuple) else sd.default.device
-        
+
         for idx, device in enumerate(devices):
             if device['max_input_channels'] > 0:
                 input_devices.append(AudioDeviceInfo(
@@ -127,16 +138,16 @@ async def get_audio_devices(
                     channels=device['max_input_channels'],
                     sample_rate=device['default_samplerate']
                 ))
-        
+
         return AudioDevicesResponse(
             input_devices=input_devices,
             default_device=default_device,
             total_devices=len(input_devices)
         )
-        
+
     except Exception as e:
         logger.error(f"Error getting audio devices: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 @router.post("/audio/test", response_model=TestAudioResponse)
 async def test_audio_setup(
@@ -145,16 +156,16 @@ async def test_audio_setup(
 ):
     """
     Test audio recording setup.
-    
+
     Records 2 seconds of audio and checks if microphone is working.
     """
     try:
         import numpy as np
-        
+
         # Record 2 seconds
         duration = 2
         sample_rate = config.sample_rate
-        
+
         logger.info("Testing audio recording...")
         recording = sd.rec(
             int(duration * sample_rate),
@@ -163,10 +174,10 @@ async def test_audio_setup(
             dtype=np.float32
         )
         sd.wait()
-        
+
         # Check audio level
         max_level = np.max(np.abs(recording))
-        
+
         if max_level > 0.001:
             return TestAudioResponse(
                 audio_working=True,
@@ -179,12 +190,12 @@ async def test_audio_setup(
                 message="No audio detected. Please check your microphone.",
                 detected_level=float(max_level)
             )
-            
+
     except Exception as e:
         logger.error(f"Audio test error: {e}")
         return TestAudioResponse(
             audio_working=False,
-            message=f"Audio test failed: {str(e)}",
+            message=f"Audio test failed: {e!s}",
             detected_level=None
         )
 
@@ -194,11 +205,11 @@ async def get_llm_providers(
 ):
     """
     Get information about available LLM providers.
-    
+
     Shows current provider and available options.
     """
     available_providers = ["openai", "groq", "anthropic", "ollama"]
-    
+
     provider_details = {
         "openai": {
             "models": ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo"],
@@ -221,7 +232,7 @@ async def get_llm_providers(
             "status": "available"  # Assumes local installation
         }
     }
-    
+
     return LLMProvidersResponse(
         current_provider=config.llm_provider,
         available_providers=available_providers,
@@ -234,19 +245,19 @@ async def get_api_info(
 ):
     """
     Get general API information.
-    
+
     Returns API name, version, and available endpoints count.
     """
     # Count endpoints (rough estimate)
     endpoints_count = 30  # Approximate based on our implementation
-    
+
     rate_limit = None
     if api_config.rate_limit_enabled:
         rate_limit = {
             "enabled": True,
             "requests_per_minute": api_config.rate_limit_per_minute
         }
-    
+
     return APIInfoResponse(
         name=api_config.app_name,
         version=api_config.app_version,
@@ -262,32 +273,32 @@ async def get_memory_usage(
 ):
     """
     Get current memory usage information.
-    
+
     Monitors system resources and active sessions.
     """
     try:
         process = psutil.Process(os.getpid())
         memory_info = process.memory_info()
         memory_percent = process.memory_percent()
-        
+
         # Get system memory
         virtual_memory = psutil.virtual_memory()
-        
+
         # Check if models are loaded
         whisper_loaded = False
         llm_active = False
-        
+
         try:
             # Try to access cached instances
-            from app.core.dependencies import _whisper_model, _llm_client
+            from app.core.dependencies import _llm_client, _whisper_model
             whisper_loaded = _whisper_model is not None
             llm_active = _llm_client is not None
-        except:
+        except Exception:
             pass
-        
+
         # Get active sessions count
         active_sessions = len(get_active_sessions())
-        
+
         return MemoryUsageResponse(
             memory_usage_mb=memory_info.rss / 1024 / 1024,
             memory_percent=memory_percent,
@@ -296,10 +307,10 @@ async def get_memory_usage(
             whisper_model_loaded=whisper_loaded,
             llm_client_active=llm_active
         )
-        
+
     except Exception as e:
         logger.error(f"Error getting memory usage: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 @router.post("/sessions/cleanup", response_model=SessionCleanupResponse)
 async def cleanup_sessions(
@@ -308,13 +319,13 @@ async def cleanup_sessions(
 ):
     """
     Clean up interview sessions to free resources.
-    
+
     Can cleanup specific sessions or all sessions.
     """
     try:
         cleaned_sessions = []
         failed_cleanups = []
-        
+
         if request.cleanup_all:
             # Get all active sessions before cleanup
             active = list(get_active_sessions().keys())
@@ -331,19 +342,19 @@ async def cleanup_sessions(
                         "session_id": session_id,
                         "error": str(e)
                     })
-        
+
         # Get remaining active sessions
         remaining = len(get_active_sessions())
-        
+
         return SessionCleanupResponse(
             cleaned_sessions=cleaned_sessions,
             failed_cleanups=failed_cleanups,
             remaining_active=remaining
         )
-        
+
     except Exception as e:
         logger.error(f"Error cleaning up sessions: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 @router.post("/restart-services")
 async def restart_services(
@@ -352,37 +363,37 @@ async def restart_services(
 ):
     """
     Restart specific services or reload configurations.
-    
+
     Useful for applying configuration changes without full restart.
     """
     try:
         restarted = []
-        
+
         if service in ["all", "whisper"]:
             # Clear whisper model cache
-            from app.core.dependencies import _whisper_model
-            _whisper_model = None
+            import app.core.dependencies as deps
+            deps._whisper_model = None
             restarted.append("whisper")
-        
+
         if service in ["all", "llm"]:
             # Clear LLM client cache
-            from app.core.dependencies import _llm_client
-            _llm_client = None
+            import app.core.dependencies as deps
+            deps._llm_client = None
             restarted.append("llm")
-        
+
         if service in ["all", "sessions"]:
             # Clean all sessions
             cleanup_all_sessions()
             restarted.append("sessions")
-        
+
         return {
-            "message": f"Services restarted successfully",
+            "message": "Services restarted successfully",
             "restarted_services": restarted
         }
-        
+
     except Exception as e:
         logger.error(f"Error restarting services: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 @router.get("/logs/recent")
 async def get_recent_logs(
@@ -392,19 +403,19 @@ async def get_recent_logs(
 ):
     """
     Get recent application logs.
-    
+
     Useful for debugging and monitoring (admin function).
     """
     try:
         # This is a simplified implementation
         # In production, you'd read from actual log files
-        
+
         return {
             "message": "Log retrieval not fully implemented",
-            "hint": f"Check logs directory for detailed logs",
+            "hint": "Check logs directory for detailed logs",
             "log_location": "logs/api.log"
         }
-        
+
     except Exception as e:
         logger.error(f"Error getting logs: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e

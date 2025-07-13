@@ -1,9 +1,11 @@
 # app/schemas/interview.py
 
-from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, Field, validator
 from datetime import datetime
 from enum import Enum
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field, validator
+
 
 class InterviewMode(str, Enum):
     """Interview mode options"""
@@ -16,15 +18,15 @@ class InterviewPrepareRequest(BaseModel):
     """Request model for preparing an interview"""
     job_description: str = Field(..., min_length=50, description="Job description text")
     resume: str = Field(..., min_length=100, description="Resume content (text or base64 PDF)")
-    
+
     @validator("job_description")
-    def validate_job_description(cls, v):
+    def validate_job_description(self, v):
         if len(v) > 50000:
             raise ValueError("Job description too long (max 50000 characters)")
         return v
-    
+
     @validator("resume")
-    def validate_resume(cls, v):
+    def validate_resume(self, v):
         if len(v) > 100000:
             raise ValueError("Resume too long (max 100000 characters)")
         return v
@@ -34,7 +36,7 @@ class InterviewPrepareResponse(BaseModel):
     session_id: str
     candidate_name: str
     job_title: str
-    questions: List[str]
+    questions: list[str]
     num_questions: int
     interview_mode: str
 
@@ -65,20 +67,20 @@ class InterviewResultsResponse(BaseModel):
     average_grade: float = Field(..., ge=0, le=10)
     total_questions: int
     questions_asked: int
-    response_times: List[float]
+    response_times: list[float]
     average_response_time: float
     transcript: str
     overall_comment: str
-    similar_candidates: List[str]
+    similar_candidates: list[str]
     session_duration_seconds: float
-    saved_paths: Dict[str, str]
+    saved_paths: dict[str, str]
 
 class InterviewQuestionResponse(BaseModel):
     """Single question with response and grade"""
     question_number: int
     question: str
     response: str
-    follow_ups: List[Dict[str, str]]  # List of {"question": "...", "response": "..."}
+    follow_ups: list[dict[str, str]]  # List of {"question": "...", "response": "..."}
     grade: int
 
 class SessionSummaryResponse(BaseModel):
@@ -94,16 +96,16 @@ class SessionSummaryResponse(BaseModel):
 
 class ActiveSessionsResponse(BaseModel):
     """Response model for active sessions list"""
-    active_sessions: Dict[str, SessionSummaryResponse]
+    active_sessions: dict[str, SessionSummaryResponse]
     total_active: int
     max_allowed: int
 
 class InterviewTranscriptResponse(BaseModel):
     """Detailed transcript with all Q&As"""
     session_id: str
-    candidate_info: Dict[str, str]
-    questions_and_responses: List[InterviewQuestionResponse]
-    summary: Dict[str, Any]
+    candidate_info: dict[str, str]
+    questions_and_responses: list[InterviewQuestionResponse]
+    summary: dict[str, Any]
 
 # File upload schemas
 class FileUploadResponse(BaseModel):
@@ -118,7 +120,7 @@ class JobDescriptionUploadResponse(BaseModel):
     job_title: str
     content_preview: str
     word_count: int
-    
+
 class ResumeUploadResponse(BaseModel):
     """Response for resume upload"""
     candidate_name: str

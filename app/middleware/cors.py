@@ -1,13 +1,18 @@
 # app/middleware/cors.py
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.core.config import api_settings
+
+logger = logging.getLogger(__name__)
 
 def setup_cors(app: FastAPI) -> None:
     """
     Configure CORS middleware for the FastAPI application.
-    
+
     Args:
         app: FastAPI application instance
     """
@@ -18,4 +23,4 @@ def setup_cors(app: FastAPI) -> None:
         allow_methods=api_settings.cors_allow_methods,
         allow_headers=api_settings.cors_allow_headers,
     )
-    app.logger.info("CORS middleware configured with origins: %s", api_settings.cors_origins)
+    logger.info("CORS middleware configured with origins: %s", api_settings.cors_origins)

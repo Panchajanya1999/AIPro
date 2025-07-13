@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class InterviewMode(str, Enum):
@@ -19,14 +19,16 @@ class InterviewPrepareRequest(BaseModel):
     job_description: str = Field(..., min_length=50, description="Job description text")
     resume: str = Field(..., min_length=100, description="Resume content (text or base64 PDF)")
 
-    @validator("job_description")
-    def validate_job_description(self, v):
+    @field_validator("job_description")
+    @classmethod
+    def validate_job_description(cls, v):
         if len(v) > 50000:
             raise ValueError("Job description too long (max 50000 characters)")
         return v
 
-    @validator("resume")
-    def validate_resume(self, v):
+    @field_validator("resume")
+    @classmethod
+    def validate_resume(cls, v):
         if len(v) > 100000:
             raise ValueError("Resume too long (max 100000 characters)")
         return v

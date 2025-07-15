@@ -1,0 +1,420 @@
+# app/api/v1/endpoints/interview.py
+
+import logging
+import os
+import time
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+
+# Import dependencies
+from app.core.dependencies import (
+    cleanup_session,
+    cleanup_temp_file,
+    create_interview_session,
+    get_active_sessions,
+    get_api_config,
+    get_interview_session,
+    get_logger,
+    save_uploaded_file,
+    store_session,
+)
+
+# Import exceptions
+from app.core.exceptions import (
+    AudioProcessingException,
+    FileSizeLimitException,
+    InvalidFileTypeException,
+    SessionLimitExceededException,
+    SessionNotFoundException,
+)
+
+# Import schemas
+from app.schemas.interview import (
+    ActiveSessionsResponse,
+    AudioSubmissionResponse,
+    FileUploadResponse,
+    InterviewPrepareRequest,
+    InterviewPrepareResponse,
+    InterviewResultsResponse,
+    InterviewStartRequest,
+    InterviewStartResponse,
+    JobDescriptionUploadResponse,
+    ResumeUploadResponse,
+    SessionSummaryResponse,
+)
+
+# Import resource manager
+from utils.resources.resource_manager import ResourceManager
+
+# Create router
+router = APIRouter(prefix="/interview", tags=["Interview"])
+
+
+@router.post("/prepare", response_model=InterviewPrepareResponse)
+async def prepare_interview(
+    request: InterviewPrepareRequest,
+    logger: logging.Logger = Depends(get_logger),
+    config=Depends(get_api_config),
+):
+    """
+    Prepare an interview session by processing job description and resume.
+
+    This endpoint:
+    1. Creates a new interview session
+    2. Loads and validates the job description and resume
+    3. Generates interview questions
+    4. Returns session ID and questions
+    """
+    try:
+        # Create new interview session
+        session = create_interview_session()
+
+        # Save JD and resume to temp files
+        jd_path = save_uploaded_file(
+            request.job_description.encode("utf-8"), "temp_jd.txt", "session_temp"
+        )
+        resume_path = save_uploaded_file(
+            request.resume.encode("utf-8"), "temp_resume.txt", "session_temp"
+        )
+
+        # Load documents
+        if not session.load_documents(jd_path, resume_path):
+            raise HTTPException(status_code=400, detail="Failed to load documents")
+
+        # Prepare interview
+        if not session.prepare_interview():
+            raise HTTPException(status_code=500, detail="Failed to prepare interview")
+
+        # Store session with candidate ID
+        store_session(session.candidate_id, session)
+
+        # Cleanup temp files
+        cleanup_temp_file(jd_path)
+        cleanup_temp_file(resume_path)
+
+        return InterviewPrepareResponse(
+            session_id=session.candidate_id,
+            candidate_name=session.candidate_name,
+            job_title=session.job_title,
+            questions=session.questions,
+            num_questions=len(session.questions),
+            interview_mode=session.config.interview_mode,
+        )
+
+    except Exception as e:
+        logger.error(f"Error preparing interview: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/prepare-files", response_model=InterviewPrepareResponse)
+async def prepare_interview_with_files(
+    jd_file: UploadFile = File(..., description="Job description file"),
+    resume_file: UploadFile = File(..., description="Resume PDF file"),
+    logger: logging.Logger = Depends(get_logger),
+    config=Depends(get_api_config),
+):
+    """
+    Prepare interview with file uploads instead of text.
+    Accepts PDF/DOC/TXT for job description and PDF for resume.
+    """
+    try:
+        # Validate file types
+        jd_ext = os.path.splitext(jd_file.filename)[1].lower()
+        if jd_ext not in [".txt", ".pdf", ".doc", ".docx"]:
+            raise InvalidFileTypeException(jd_ext, [".txt", ".pdf", ".doc", ".docx"])
+
+        resume_ext = os.path.splitext(resume_file.filename)[1].lower()
+        if resume_ext not in config.allowed_resume_extensions:
+            raise InvalidFileTypeException(resume_ext, config.allowed_resume_extensions)
+
+        # Check file sizes
+        jd_content = await jd_file.read()
+        if len(jd_content) > config.max_upload_size:
+            raise FileSizeLimitException(len(jd_content), config.max_upload_size)
+
+        resume_content = await resume_file.read()
+        if len(resume_content) > config.max_upload_size:
+            raise FileSizeLimitException(len(resume_content), config.max_upload_size)
+
+        # Create session
+        session = create_interview_session()
+
+        # Save files
+        jd_path = save_uploaded_file(jd_content, jd_file.filename, "session_temp")
+        resume_path = save_uploaded_file(
+            resume_content, resume_file.filename, "session_temp"
+        )
+
+        # Process
+        if not session.load_documents(jd_path, resume_path):
+            raise HTTPException(status_code=400, detail="Failed to process documents")
+
+        if not session.prepare_interview():
+            raise HTTPException(status_code=500, detail="Failed to prepare interview")
+
+        # Store session
+        store_session(session.candidate_id, session)
+
+        # Cleanup
+        cleanup_temp_file(jd_path)
+        cleanup_temp_file(resume_path)
+
+        return InterviewPrepareResponse(
+            session_id=session.candidate_id,
+            candidate_name=session.candidate_name,
+            job_title=session.job_title,
+            questions=session.questions,
+            num_questions=len(session.questions),
+            interview_mode=session.config.interview_mode,
+        )
+
+    except Exception as e:
+        logger.error(f"Error preparing interview with files: {e}")
+        raise
+
+
+@router.post("/{session_id}/start", response_model=InterviewStartResponse)
+async def start_interview(
+    session_id: str,
+    request: InterviewStartRequest,
+    logger: logging.Logger = Depends(get_logger),
+):
+    """
+    Start the interview session with optional panel introduction.
+    """
+    session = get_interview_session(session_id)
+    if not session:
+        raise SessionNotFoundException(session_id)
+
+    try:
+        # Update interview mode if different
+        if request.interview_mode != session.config.interview_mode:
+            session.tts_handler.set_interview_mode(request.interview_mode.value)
+
+        # Start session timing
+        session.session_start_time = time.time()
+
+        # Panel introduction if multi-voice
+        panel_introduced = False
+        if request.multi_voice and session.config.multi_voice_enabled:
+            session.tts_handler.panel_introduction()
+            panel_introduced = True
+
+        return InterviewStartResponse(
+            status="started",
+            message=f"Interview session started for {session.candidate_name}",
+            panel_introduced=panel_introduced,
+        )
+
+    except Exception as e:
+        logger.error(f"Error starting interview: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/{session_id}/record-answer", response_model=AudioSubmissionResponse)
+async def submit_answer(
+    session_id: str,
+    question_number: int = Form(..., ge=1),
+    audio_file: UploadFile = File(..., description="Audio recording"),
+    logger: logging.Logger = Depends(get_logger),
+    config=Depends(get_api_config),
+):
+    """
+    Submit audio answer for a question and get transcription, grade, and follow-up.
+    """
+    session = get_interview_session(session_id)
+    if not session:
+        raise SessionNotFoundException(session_id)
+
+    try:
+        # Validate audio file
+        audio_ext = os.path.splitext(audio_file.filename)[1].lower()
+        if audio_ext not in config.allowed_audio_extensions:
+            raise InvalidFileTypeException(audio_ext, config.allowed_audio_extensions)
+
+        # Save audio file
+        audio_content = await audio_file.read()
+        audio_path = save_uploaded_file(
+            audio_content,
+            f"answer_{question_number}{audio_ext}",
+            f"session_{session_id}",
+        )
+
+        # Create resource manager for this request
+        resource_manager = ResourceManager()
+        resource_manager.add_temp_file(audio_path)
+
+        start_time = time.time()
+
+        # Transcribe audio
+        transcription = session.audio_handler.transcribe_audio(audio_path)
+        if not transcription or transcription == "[No audible response detected]":
+            raise AudioProcessingException("No audible response detected in audio")
+
+        response_time = time.time() - start_time
+
+        # Get the question
+        if question_number > len(session.questions):
+            raise HTTPException(status_code=400, detail="Invalid question number")
+
+        question = session.questions[question_number - 1]
+
+        # Generate follow-up
+        follow_up = session.interview_engine.generate_follow_up(
+            question, transcription, session.jd, session.resume
+        )
+
+        # Grade the response
+        grade = session.interview_engine.grade_response(
+            question, transcription, transcription, session.jd, session.resume
+        )
+
+        # Store in session (simplified for now)
+        session.response_times.append(response_time)
+        session.grades.append(grade)
+
+        # Store in database
+        session.interview_engine.store_candidate_response_in_db(
+            question, transcription, grade, session.candidate_id
+        )
+
+        # Cleanup
+        resource_manager.cleanup_files()
+
+        return AudioSubmissionResponse(
+            question_number=question_number,
+            transcription=transcription,
+            follow_up_question=follow_up,
+            grade=grade,
+            response_time_seconds=round(response_time, 2),
+        )
+
+    except Exception as e:
+        logger.error(f"Error processing audio answer: {e}")
+        raise
+
+
+@router.get("/{session_id}/results", response_model=InterviewResultsResponse)
+async def get_interview_results(
+    session_id: str, logger: logging.Logger = Depends(get_logger)
+):
+    """
+    Get final interview results including transcript, grades, and analysis.
+    """
+    session = get_interview_session(session_id)
+    if not session:
+        raise SessionNotFoundException(session_id)
+
+    try:
+        # Finalize interview if not already done
+        if not session.session_end_time:
+            session.session_end_time = time.time()
+
+        results = session.finalize_interview()
+
+        if not results["success"]:
+            raise HTTPException(
+                status_code=500, detail=results.get("error", "Unknown error")
+            )
+
+        return InterviewResultsResponse(
+            session_id=results["candidate_id"],
+            candidate_name=results["candidate_name"],
+            job_title=session.job_title,
+            average_grade=results["average_grade"],
+            total_questions=results["total_questions"],
+            questions_asked=len(session.question_response_pairs),
+            response_times=session.response_times,
+            average_response_time=results["average_response_time"],
+            transcript=results["saved_paths"]["transcript_path"],
+            overall_comment=results.get("overall_comment", ""),
+            similar_candidates=results.get("similar_candidates", []),
+            session_duration_seconds=results["session_duration"],
+            saved_paths=results["saved_paths"],
+        )
+
+    except Exception as e:
+        logger.error(f"Error getting interview results: {e}")
+        raise
+
+
+@router.get("/sessions/active", response_model=ActiveSessionsResponse)
+async def get_active_interview_sessions(
+    logger: logging.Logger = Depends(get_logger), config=Depends(get_api_config)
+):
+    """
+    Get list of all active interview sessions.
+    """
+    try:
+        active = get_active_sessions()
+
+        sessions_dict = {}
+        for session_id, info in active.items():
+            sessions_dict[session_id] = SessionSummaryResponse(
+                session_id=session_id,
+                candidate_name=info.get("candidate_name"),
+                job_title=info.get("job_title"),
+                questions_asked=info.get("questions_asked", 0),
+                total_questions=info.get("total_questions", 0),
+                current_average_grade=info.get("current_average_grade", 0.0),
+                session_active=info.get("session_active", False),
+            )
+
+        return ActiveSessionsResponse(
+            active_sessions=sessions_dict,
+            total_active=len(sessions_dict),
+            max_allowed=config.max_concurrent_sessions,
+        )
+
+    except Exception as e:
+        logger.error(f"Error getting active sessions: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.delete("/{session_id}")
+async def cleanup_interview_session(
+    session_id: str, logger: logging.Logger = Depends(get_logger)
+):
+    """
+    Clean up and remove an interview session.
+    """
+    session = get_interview_session(session_id)
+    if not session:
+        raise SessionNotFoundException(session_id)
+
+    try:
+        cleanup_session(session_id)
+        return {"message": f"Session {session_id} cleaned up successfully"}
+
+    except Exception as e:
+        logger.error(f"Error cleaning up session: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.get("/{session_id}/transcript/download")
+async def download_transcript(
+    session_id: str, logger: logging.Logger = Depends(get_logger)
+):
+    """
+    Download the interview transcript file.
+    """
+    session = get_interview_session(session_id)
+    if not session:
+        raise SessionNotFoundException(session_id)
+
+    # Check if transcript exists
+    transcript_path = os.path.join(session.candidate_dir, "*_transcript.txt")
+    import glob
+
+    files = glob.glob(transcript_path)
+
+    if not files:
+        raise HTTPException(status_code=404, detail="Transcript not found")
+
+    return FileResponse(
+        files[0],
+        media_type="text/plain",
+        filename=f"{session.candidate_name}_transcript.txt",
+    )

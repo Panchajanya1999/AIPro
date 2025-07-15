@@ -9,30 +9,16 @@ from app.api.v1.endpoints import database, grading, interview, questions, system
 api_router = APIRouter()
 
 # Include all endpoint routers with their prefixes
-api_router.include_router(
-    interview.router,
-    prefix="/interview"
-)
+api_router.include_router(interview.router, prefix="/interview")
 
-api_router.include_router(
-    questions.router,
-    prefix="/questions"
-)
+api_router.include_router(questions.router, prefix="/questions")
 
-api_router.include_router(
-    grading.router,
-    prefix="/grading"
-)
+api_router.include_router(grading.router, prefix="/grading")
 
-api_router.include_router(
-    database.router,
-    prefix="/database"
-)
+api_router.include_router(database.router, prefix="/database")
 
-api_router.include_router(
-    system.router,
-    prefix="/system"
-)
+api_router.include_router(system.router, prefix="/system")
+
 
 # Root endpoint for API v1
 @api_router.get("/")
@@ -52,6 +38,6 @@ async def root():
             "database": "/api/v1/database",
             "system": "/api/v1/system",
             "docs": "/docs",
-            "redoc": "/redoc"
-        }
+            "redoc": "/redoc",
+        },
     }

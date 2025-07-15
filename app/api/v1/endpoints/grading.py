@@ -28,11 +28,12 @@ from system.interview.interview_engine import InterviewEngine
 # Create router
 router = APIRouter(prefix="/grading", tags=["Grading"])
 
+
 @router.post("/grade", response_model=GradeResponseResponse)
 async def grade_response(
     request: GradeResponseRequest,
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+    config=Depends(get_system_config),
 ):
     """
     Grade a single candidate response.
@@ -56,7 +57,7 @@ async def grade_response(
             request.candidate_response,
             all_responses,
             request.job_description,
-            request.resume
+            request.resume,
         )
 
         # Generate brief feedback based on grade
@@ -74,21 +75,19 @@ async def grade_response(
             category = "poor"
 
         return GradeResponseResponse(
-            grade=grade,
-            max_grade=10,
-            feedback=feedback,
-            grade_category=category
+            grade=grade, max_grade=10, feedback=feedback, grade_category=category
         )
 
     except Exception as e:
         logger.error(f"Error grading response: {e}")
         raise LLMException(str(e)) from e
 
+
 @router.post("/grade-batch", response_model=BatchGradeResponse)
 async def grade_multiple_responses(
     request: BatchGradeRequest,
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+    config=Depends(get_system_config),
 ):
     """
     Grade multiple candidate responses in batch.
@@ -116,7 +115,7 @@ async def grade_multiple_responses(
                 response,
                 response,  # No follow-ups in batch mode
                 request.job_description,
-                request.resume
+                request.resume,
             )
 
             total_grade += grade
@@ -126,7 +125,13 @@ async def grade_multiple_responses(
                 grade=grade,
                 max_grade=10,
                 feedback=None,
-                grade_category="excellent" if grade >= 8 else "good" if grade >= 6 else "average" if grade >= 4 else "poor"
+                grade_category="excellent"
+                if grade >= 8
+                else "good"
+                if grade >= 6
+                else "average"
+                if grade >= 4
+                else "poor",
             )
             grades.append(grade_response)
 
@@ -135,12 +140,13 @@ async def grade_multiple_responses(
         return BatchGradeResponse(
             grades=grades,
             average_grade=round(average_grade, 2),
-            total_responses=len(grades)
+            total_responses=len(grades),
         )
 
     except Exception as e:
         logger.error(f"Error in batch grading: {e}")
         raise LLMException(str(e)) from e
+
 
 @router.get("/criteria", response_model=GradingCriteriaResponse)
 async def get_grading_criteria():
@@ -156,7 +162,7 @@ async def get_grading_criteria():
             "clarity": "Clear communication and structure of the response",
             "depth": "Level of detail and thoroughness in the answer",
             "experience": "Demonstration of relevant practical experience",
-            "problem_solving": "Evidence of analytical and problem-solving skills"
+            "problem_solving": "Evidence of analytical and problem-solving skills",
         },
         weights={
             "relevance": 0.25,
@@ -164,15 +170,16 @@ async def get_grading_criteria():
             "clarity": 0.15,
             "depth": 0.15,
             "experience": 0.15,
-            "problem_solving": 0.10
-        }
+            "problem_solving": 0.10,
+        },
     )
+
 
 @router.post("/performance-comment", response_model=PerformanceCommentResponse)
 async def generate_performance_comment(
     request: PerformanceCommentRequest,
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+    config=Depends(get_system_config),
 ):
     """
     Generate overall performance comment for a candidate.
@@ -193,29 +200,41 @@ async def generate_performance_comment(
             request.question_response_pairs,
             request.grades,
             request.job_description,
-            request.resume
+            request.resume,
         )
 
         # Extract strengths and improvements from grades
         strengths = []
         improvements = []
 
-        for _i, (qr_pair, grade) in enumerate(zip(request.question_response_pairs, request.grades)):
+        for _i, (qr_pair, grade) in enumerate(
+            zip(request.question_response_pairs, request.grades)
+        ):
             if grade >= 8:
-                strengths.append(f"Strong response to: {qr_pair.get('question', '')[:50]}...")
+                strengths.append(
+                    f"Strong response to: {qr_pair.get('question', '')[:50]}..."
+                )
             elif grade < 5:
-                improvements.append(f"Improve response to: {qr_pair.get('question', '')[:50]}...")
+                improvements.append(
+                    f"Improve response to: {qr_pair.get('question', '')[:50]}..."
+                )
 
         # If no specific strengths/improvements, add general ones
         if not strengths:
             if average_grade >= 7:
-                strengths = ["Overall solid technical knowledge", "Good communication skills"]
+                strengths = [
+                    "Overall solid technical knowledge",
+                    "Good communication skills",
+                ]
             elif average_grade >= 5:
                 strengths = ["Shows potential", "Basic understanding of concepts"]
 
         if not improvements:
             if average_grade < 7:
-                improvements = ["Provide more specific examples", "Deeper technical knowledge needed"]
+                improvements = [
+                    "Provide more specific examples",
+                    "Deeper technical knowledge needed",
+                ]
             elif average_grade < 5:
                 improvements = ["Significant skill gap", "More preparation needed"]
 
@@ -234,18 +253,19 @@ async def generate_performance_comment(
             average_grade=average_grade,
             strengths=strengths[:3],  # Limit to top 3
             areas_for_improvement=improvements[:3],  # Limit to top 3
-            recommendation=recommendation
+            recommendation=recommendation,
         )
 
     except Exception as e:
         logger.error(f"Error generating performance comment: {e}")
         raise LLMException(str(e)) from e
 
+
 @router.post("/compare-responses")
 async def compare_candidate_responses(
     responses: list[dict[str, str]],
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_system_config)
+    config=Depends(get_system_config),
 ):
     """
     Compare multiple candidate responses to the same question.
@@ -255,8 +275,7 @@ async def compare_candidate_responses(
     try:
         if len(responses) < 2:
             raise HTTPException(
-                status_code=400,
-                detail="At least 2 responses required for comparison"
+                status_code=400, detail="At least 2 responses required for comparison"
             )
 
         # Create temporary engine
@@ -273,15 +292,17 @@ async def compare_candidate_responses(
             jd = resp.get("job_description", "")
             resume = resp.get("resume", "")
 
-            grade = engine.grade_response(
-                question, response, response, jd, resume
-            )
+            grade = engine.grade_response(question, response, response, jd, resume)
 
-            comparison_results.append({
-                "candidate_id": candidate_id,
-                "grade": grade,
-                "response_preview": response[:200] + "..." if len(response) > 200 else response
-            })
+            comparison_results.append(
+                {
+                    "candidate_id": candidate_id,
+                    "grade": grade,
+                    "response_preview": response[:200] + "..."
+                    if len(response) > 200
+                    else response,
+                }
+            )
 
         # Sort by grade
         comparison_results.sort(key=lambda x: x["grade"], reverse=True)
@@ -290,7 +311,7 @@ async def compare_candidate_responses(
             "question": responses[0].get("question", ""),
             "comparisons": comparison_results,
             "best_response": comparison_results[0]["candidate_id"],
-            "ranking": [r["candidate_id"] for r in comparison_results]
+            "ranking": [r["candidate_id"] for r in comparison_results],
         }
 
     except Exception as e:

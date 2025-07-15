@@ -9,6 +9,7 @@ from app.core.config import api_settings
 
 logger = logging.getLogger(__name__)
 
+
 def setup_cors(app: FastAPI) -> None:
     """
     Configure CORS middleware for the FastAPI application.
@@ -23,4 +24,6 @@ def setup_cors(app: FastAPI) -> None:
         allow_methods=api_settings.cors_allow_methods,
         allow_headers=api_settings.cors_allow_headers,
     )
-    logger.info("CORS middleware configured with origins: %s", api_settings.cors_origins)
+    logger.info(
+        "CORS middleware configured with origins: %s", api_settings.cors_origins
+    )

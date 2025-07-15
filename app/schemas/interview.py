@@ -9,15 +9,20 @@ from pydantic import BaseModel, Field, field_validator
 
 class InterviewMode(str, Enum):
     """Interview mode options"""
+
     friendly = "friendly"
     normal = "normal"
     challenging = "challenging"
     intimidating = "intimidating"
 
+
 class InterviewPrepareRequest(BaseModel):
     """Request model for preparing an interview"""
+
     job_description: str = Field(..., min_length=50, description="Job description text")
-    resume: str = Field(..., min_length=100, description="Resume content (text or base64 PDF)")
+    resume: str = Field(
+        ..., min_length=100, description="Resume content (text or base64 PDF)"
+    )
 
     @field_validator("job_description")
     @classmethod
@@ -33,8 +38,10 @@ class InterviewPrepareRequest(BaseModel):
             raise ValueError("Resume too long (max 100000 characters)")
         return v
 
+
 class InterviewPrepareResponse(BaseModel):
     """Response model for interview preparation"""
+
     session_id: str
     candidate_name: str
     job_title: str
@@ -42,27 +49,37 @@ class InterviewPrepareResponse(BaseModel):
     num_questions: int
     interview_mode: str
 
+
 class InterviewStartRequest(BaseModel):
     """Request model for starting an interview"""
-    interview_mode: InterviewMode = Field(InterviewMode.normal, description="Interview tone/mode")
+
+    interview_mode: InterviewMode = Field(
+        InterviewMode.normal, description="Interview tone/mode"
+    )
     multi_voice: bool = Field(True, description="Enable multi-voice panel")
+
 
 class InterviewStartResponse(BaseModel):
     """Response model for starting interview"""
+
     status: str
     message: str
     panel_introduced: bool
 
+
 class AudioSubmissionResponse(BaseModel):
     """Response model for audio submission"""
+
     question_number: int
     transcription: str
     follow_up_question: Optional[str] = None
     grade: int = Field(..., ge=0, le=10)
     response_time_seconds: float
 
+
 class InterviewResultsResponse(BaseModel):
     """Response model for interview results"""
+
     session_id: str
     candidate_name: str
     job_title: str
@@ -77,16 +94,20 @@ class InterviewResultsResponse(BaseModel):
     session_duration_seconds: float
     saved_paths: dict[str, str]
 
+
 class InterviewQuestionResponse(BaseModel):
     """Single question with response and grade"""
+
     question_number: int
     question: str
     response: str
     follow_ups: list[dict[str, str]]  # List of {"question": "...", "response": "..."}
     grade: int
 
+
 class SessionSummaryResponse(BaseModel):
     """Summary of an interview session"""
+
     session_id: str
     candidate_name: Optional[str]
     job_title: Optional[str]
@@ -96,35 +117,45 @@ class SessionSummaryResponse(BaseModel):
     session_active: bool
     created_at: Optional[datetime] = None
 
+
 class ActiveSessionsResponse(BaseModel):
     """Response model for active sessions list"""
+
     active_sessions: dict[str, SessionSummaryResponse]
     total_active: int
     max_allowed: int
 
+
 class InterviewTranscriptResponse(BaseModel):
     """Detailed transcript with all Q&As"""
+
     session_id: str
     candidate_info: dict[str, str]
     questions_and_responses: list[InterviewQuestionResponse]
     summary: dict[str, Any]
 
+
 # File upload schemas
 class FileUploadResponse(BaseModel):
     """Response after file upload"""
+
     filename: str
     size_bytes: int
     file_path: str
     mime_type: Optional[str] = None
 
+
 class JobDescriptionUploadResponse(BaseModel):
     """Response for JD upload"""
+
     job_title: str
     content_preview: str
     word_count: int
 
+
 class ResumeUploadResponse(BaseModel):
     """Response for resume upload"""
+
     candidate_name: str
     content_preview: str
     word_count: int

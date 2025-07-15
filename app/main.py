@@ -30,6 +30,7 @@ from utils import setup_logging
 
 logger = setup_logging(logging.INFO)
 
+
 # Lifespan context manager for startup/shutdown
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -39,10 +40,13 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting AIPPro Interview API...")
     logger.info(f"Environment: {api_settings.app_name} v{api_settings.app_version}")
-    logger.info(f"API docs available at: http://{api_settings.host}:{api_settings.port}/docs")
+    logger.info(
+        f"API docs available at: http://{api_settings.host}:{api_settings.port}/docs"
+    )
 
     # Ensure directories exist
     from app.core.config import ensure_directories
+
     ensure_directories()
 
     yield
@@ -53,6 +57,7 @@ async def lifespan(app: FastAPI):
     cleanup_all_sessions()
     logger.info("Cleanup completed. Goodbye!")
 
+
 # Create FastAPI application
 app = FastAPI(
     title=api_settings.app_name,
@@ -61,7 +66,7 @@ app = FastAPI(
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
-    openapi_url="/openapi.json"
+    openapi_url="/openapi.json",
 )
 
 # Setup CORS middleware
@@ -73,11 +78,13 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 
+
 # Add request ID middleware
 @app.middleware("http")
 async def add_request_id(request: Request, call_next):
     """Add unique request ID to each request for tracking."""
     import uuid
+
     request_id = str(uuid.uuid4())
     request.state.request_id = request_id
 
@@ -85,11 +92,13 @@ async def add_request_id(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
     return response
 
+
 # Add logging middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     """Log all incoming requests and responses."""
     import time
+
     start_time = time.time()
 
     # Log request
@@ -109,8 +118,10 @@ async def log_requests(request: Request, call_next):
 
     return response
 
+
 # Include API router
 app.include_router(api_router, prefix=api_settings.api_v1_prefix)
+
 
 # Root endpoint
 @app.get("/")
@@ -126,16 +137,18 @@ async def root():
         "documentation": {
             "swagger": "/docs",
             "redoc": "/redoc",
-            "openapi": "/openapi.json"
+            "openapi": "/openapi.json",
         },
-        "health_check": f"{api_settings.api_v1_prefix}/system/health"
+        "health_check": f"{api_settings.api_v1_prefix}/system/health",
     }
+
 
 # Health check endpoint (duplicate at root level for convenience)
 @app.get("/health")
 async def health():
     """Quick health check endpoint."""
     return {"status": "healthy"}
+
 
 # Custom 404 handler
 @app.exception_handler(404)
@@ -147,10 +160,11 @@ async def not_found_handler(request: Request, exc):
             "error": {
                 "code": "NOT_FOUND",
                 "message": f"Path {request.url.path} not found",
-                "status_code": 404
+                "status_code": 404,
             }
-        }
+        },
     )
+
 
 # Run the application
 if __name__ == "__main__":
@@ -161,5 +175,5 @@ if __name__ == "__main__":
         host=api_settings.host,
         port=api_settings.port,
         reload=api_settings.reload,
-        log_level=api_settings.log_level.lower()
+        log_level=api_settings.log_level.lower(),
     )

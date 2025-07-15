@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings
 # Load environment variables
 load_dotenv()
 
+
 class APISettings(BaseSettings):
     """API-specific configuration settings"""
 
@@ -63,13 +64,16 @@ class APISettings(BaseSettings):
         env_prefix = "AIPPRO_API_"  # Prefix for environment variables
         case_sensitive = False
 
+
 # Create global settings instance
 api_settings = APISettings()
+
 
 # Helper functions
 def get_api_settings() -> APISettings:
     """Get API settings instance"""
     return api_settings
+
 
 def ensure_directories():
     """Ensure required directories exist"""
@@ -81,6 +85,7 @@ def ensure_directories():
     for directory in directories:
         if directory and not os.path.exists(directory):
             os.makedirs(directory, exist_ok=True)
+
 
 # Create directories on import
 ensure_directories()

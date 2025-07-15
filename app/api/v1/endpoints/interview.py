@@ -51,11 +51,12 @@ from utils.resources.resource_manager import ResourceManager
 # Create router
 router = APIRouter(prefix="/interview", tags=["Interview"])
 
+
 @router.post("/prepare", response_model=InterviewPrepareResponse)
 async def prepare_interview(
     request: InterviewPrepareRequest,
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_api_config)
+    config=Depends(get_api_config),
 ):
     """
     Prepare an interview session by processing job description and resume.
@@ -72,14 +73,10 @@ async def prepare_interview(
 
         # Save JD and resume to temp files
         jd_path = save_uploaded_file(
-            request.job_description.encode('utf-8'),
-            "temp_jd.txt",
-            "session_temp"
+            request.job_description.encode("utf-8"), "temp_jd.txt", "session_temp"
         )
         resume_path = save_uploaded_file(
-            request.resume.encode('utf-8'),
-            "temp_resume.txt",
-            "session_temp"
+            request.resume.encode("utf-8"), "temp_resume.txt", "session_temp"
         )
 
         # Load documents
@@ -103,19 +100,20 @@ async def prepare_interview(
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),
-            interview_mode=session.config.interview_mode
+            interview_mode=session.config.interview_mode,
         )
 
     except Exception as e:
         logger.error(f"Error preparing interview: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.post("/prepare-files", response_model=InterviewPrepareResponse)
 async def prepare_interview_with_files(
     jd_file: UploadFile = File(..., description="Job description file"),
     resume_file: UploadFile = File(..., description="Resume PDF file"),
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_api_config)
+    config=Depends(get_api_config),
 ):
     """
     Prepare interview with file uploads instead of text.
@@ -124,8 +122,8 @@ async def prepare_interview_with_files(
     try:
         # Validate file types
         jd_ext = os.path.splitext(jd_file.filename)[1].lower()
-        if jd_ext not in ['.txt', '.pdf', '.doc', '.docx']:
-            raise InvalidFileTypeException(jd_ext, ['.txt', '.pdf', '.doc', '.docx'])
+        if jd_ext not in [".txt", ".pdf", ".doc", ".docx"]:
+            raise InvalidFileTypeException(jd_ext, [".txt", ".pdf", ".doc", ".docx"])
 
         resume_ext = os.path.splitext(resume_file.filename)[1].lower()
         if resume_ext not in config.allowed_resume_extensions:
@@ -145,7 +143,9 @@ async def prepare_interview_with_files(
 
         # Save files
         jd_path = save_uploaded_file(jd_content, jd_file.filename, "session_temp")
-        resume_path = save_uploaded_file(resume_content, resume_file.filename, "session_temp")
+        resume_path = save_uploaded_file(
+            resume_content, resume_file.filename, "session_temp"
+        )
 
         # Process
         if not session.load_documents(jd_path, resume_path):
@@ -167,18 +167,19 @@ async def prepare_interview_with_files(
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),
-            interview_mode=session.config.interview_mode
+            interview_mode=session.config.interview_mode,
         )
 
     except Exception as e:
         logger.error(f"Error preparing interview with files: {e}")
         raise
 
+
 @router.post("/{session_id}/start", response_model=InterviewStartResponse)
 async def start_interview(
     session_id: str,
     request: InterviewStartRequest,
-    logger: logging.Logger = Depends(get_logger)
+    logger: logging.Logger = Depends(get_logger),
 ):
     """
     Start the interview session with optional panel introduction.
@@ -204,12 +205,13 @@ async def start_interview(
         return InterviewStartResponse(
             status="started",
             message=f"Interview session started for {session.candidate_name}",
-            panel_introduced=panel_introduced
+            panel_introduced=panel_introduced,
         )
 
     except Exception as e:
         logger.error(f"Error starting interview: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
+
 
 @router.post("/{session_id}/record-answer", response_model=AudioSubmissionResponse)
 async def submit_answer(
@@ -217,7 +219,7 @@ async def submit_answer(
     question_number: int = Form(..., ge=1),
     audio_file: UploadFile = File(..., description="Audio recording"),
     logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_api_config)
+    config=Depends(get_api_config),
 ):
     """
     Submit audio answer for a question and get transcription, grade, and follow-up.
@@ -237,7 +239,7 @@ async def submit_answer(
         audio_path = save_uploaded_file(
             audio_content,
             f"answer_{question_number}{audio_ext}",
-            f"session_{session_id}"
+            f"session_{session_id}",
         )
 
         # Create resource manager for this request
@@ -286,17 +288,17 @@ async def submit_answer(
             transcription=transcription,
             follow_up_question=follow_up,
             grade=grade,
-            response_time_seconds=round(response_time, 2)
+            response_time_seconds=round(response_time, 2),
         )
 
     except Exception as e:
         logger.error(f"Error processing audio answer: {e}")
         raise
 
+
 @router.get("/{session_id}/results", response_model=InterviewResultsResponse)
 async def get_interview_results(
-    session_id: str,
-    logger: logging.Logger = Depends(get_logger)
+    session_id: str, logger: logging.Logger = Depends(get_logger)
 ):
     """
     Get final interview results including transcript, grades, and analysis.
@@ -313,7 +315,9 @@ async def get_interview_results(
         results = session.finalize_interview()
 
         if not results["success"]:
-            raise HTTPException(status_code=500, detail=results.get("error", "Unknown error"))
+            raise HTTPException(
+                status_code=500, detail=results.get("error", "Unknown error")
+            )
 
         return InterviewResultsResponse(
             session_id=results["candidate_id"],
@@ -328,17 +332,17 @@ async def get_interview_results(
             overall_comment=results.get("overall_comment", ""),
             similar_candidates=results.get("similar_candidates", []),
             session_duration_seconds=results["session_duration"],
-            saved_paths=results["saved_paths"]
+            saved_paths=results["saved_paths"],
         )
 
     except Exception as e:
         logger.error(f"Error getting interview results: {e}")
         raise
 
+
 @router.get("/sessions/active", response_model=ActiveSessionsResponse)
 async def get_active_interview_sessions(
-    logger: logging.Logger = Depends(get_logger),
-    config = Depends(get_api_config)
+    logger: logging.Logger = Depends(get_logger), config=Depends(get_api_config)
 ):
     """
     Get list of all active interview sessions.
@@ -355,23 +359,23 @@ async def get_active_interview_sessions(
                 questions_asked=info.get("questions_asked", 0),
                 total_questions=info.get("total_questions", 0),
                 current_average_grade=info.get("current_average_grade", 0.0),
-                session_active=info.get("session_active", False)
+                session_active=info.get("session_active", False),
             )
 
         return ActiveSessionsResponse(
             active_sessions=sessions_dict,
             total_active=len(sessions_dict),
-            max_allowed=config.max_concurrent_sessions
+            max_allowed=config.max_concurrent_sessions,
         )
 
     except Exception as e:
         logger.error(f"Error getting active sessions: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.delete("/{session_id}")
 async def cleanup_interview_session(
-    session_id: str,
-    logger: logging.Logger = Depends(get_logger)
+    session_id: str, logger: logging.Logger = Depends(get_logger)
 ):
     """
     Clean up and remove an interview session.
@@ -388,10 +392,10 @@ async def cleanup_interview_session(
         logger.error(f"Error cleaning up session: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
 @router.get("/{session_id}/transcript/download")
 async def download_transcript(
-    session_id: str,
-    logger: logging.Logger = Depends(get_logger)
+    session_id: str, logger: logging.Logger = Depends(get_logger)
 ):
     """
     Download the interview transcript file.
@@ -403,6 +407,7 @@ async def download_transcript(
     # Check if transcript exists
     transcript_path = os.path.join(session.candidate_dir, "*_transcript.txt")
     import glob
+
     files = glob.glob(transcript_path)
 
     if not files:
@@ -411,5 +416,5 @@ async def download_transcript(
     return FileResponse(
         files[0],
         media_type="text/plain",
-        filename=f"{session.candidate_name}_transcript.txt"
+        filename=f"{session.candidate_name}_transcript.txt",
     )

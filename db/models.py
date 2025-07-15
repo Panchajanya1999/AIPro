@@ -159,6 +159,7 @@ class InterviewSession(Base):
     duration_seconds = Column(Integer)
     config = Column(JSON, default={})
     client_type = Column(SQLEnum(ClientType), default=ClientType.TERMINAL)
+    liveness_check_passed = Column(Boolean, default=False)
 
     # Relationships
     candidate = relationship("Candidate", back_populates="sessions")

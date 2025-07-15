@@ -25,6 +25,7 @@ from system.utils.unique_identifier import (
     save_interview_data,
     save_interview_session,
 )
+from system.verification.liveness import check_liveness
 from utils import ValidationError, quiet_chromadb, suppress_specific_warnings
 from utils.memory.memory_utils import MemoryManager
 from utils.resources.resource_manager import ResourceManager
@@ -228,6 +229,13 @@ class InterviewSession:
             True if successful, False otherwise
         """
         try:
+            # Verify candidate liveness
+            if not self.verify_candidate_liveness():
+                self.logger.error(
+                    "Liveness check failed. Aborting interview preparation."
+                )
+                return False
+
             # Generate candidate ID
             self.candidate_id = generate_candidate_id()
             self.logger.info(f"Generated candidate ID: {self.candidate_id}")
@@ -267,6 +275,34 @@ class InterviewSession:
         except Exception as e:
             self.logger.error(f"Error preparing interview: {e}")
             return False
+
+    def verify_candidate_liveness(self) -> bool:
+        """
+        Performs a liveness check on the candidate.
+
+        Returns:
+            True if the liveness check is passed, False otherwise.
+        """
+        self.logger.info("Starting liveness verification...")
+        passed = check_liveness()
+
+        if self.db_integration and self.db_integration.session_id:
+            try:
+                self.db_integration.update_liveness_check_status(passed)
+                self.logger.info(
+                    f"Liveness check result for session {self.db_integration.session_id} updated to {passed}."
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Failed to update liveness check status in the database: {e}"
+                )
+
+        if not passed:
+            self.logger.warning("Liveness check failed.")
+            return False
+
+        self.logger.info("Liveness check passed.")
+        return True
 
     def conduct_interview(
         self, resource_manager: ResourceManager, memory_manager: MemoryManager

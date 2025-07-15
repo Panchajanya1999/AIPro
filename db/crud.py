@@ -147,6 +147,7 @@ def create_interview_session(
     session_mode: SessionMode = SessionMode.STANDARD,
     client_type: ClientType = ClientType.TERMINAL,
     config: Optional[dict] = None,
+    liveness_check_passed: bool = False,
 ) -> InterviewSession:
     """Create a new interview session"""
     interview_session = InterviewSession(
@@ -156,6 +157,7 @@ def create_interview_session(
         client_type=client_type,
         config=config or {},
         status=SessionStatus.PENDING,
+        liveness_check_passed=liveness_check_passed,
     )
     session.add(interview_session)
     session.flush()
@@ -196,6 +198,17 @@ def update_session_status(
                 timezone.utc
             )  # Use UTC timezone
             interview_session.duration_seconds = interview_session.calculate_duration()
+        session.flush()
+    return interview_session
+
+
+def update_liveness_check_status(
+    session: Session, session_id: uuid.UUID, passed: bool
+) -> Optional[InterviewSession]:
+    """Update the liveness check status for a session."""
+    interview_session = get_session_by_id(session, session_id)
+    if interview_session:
+        interview_session.liveness_check_passed = passed
         session.flush()
     return interview_session
 

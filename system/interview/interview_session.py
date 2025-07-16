@@ -285,15 +285,15 @@ class InterviewSession:
         """
         self.logger.info("Starting liveness verification...")
         # Use headless mode for non-interactive sessions
-        headless = self.config.get("headless", False)
-        camera_index = self.config.get("camera_index", 0)
-        liveness_timeout = self.config.get("liveness_timeout", 30)
+        headless = getattr(self.config, "headless", True)  # Default to True for API mode
+        camera_index = getattr(self.config, "camera_index", 0)
+        liveness_timeout = getattr(self.config, "liveness_timeout", 30)
 
         passed = check_liveness(
             timeout=liveness_timeout, camera_index=camera_index, headless=headless
         )
 
-        if self.db_integration and self.db_integration.session_id:
+        if self.db_integration and hasattr(self.db_integration, 'session_id'):
             try:
                 self.db_integration.update_liveness_check_status(passed)
                 self.logger.info(

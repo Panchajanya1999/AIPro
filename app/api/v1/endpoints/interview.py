@@ -172,7 +172,10 @@ async def prepare_interview_with_files(
 
     except Exception as e:
         logger.error(f"Error preparing interview with files: {e}")
-        raise
+        # Add more detailed error information
+        import traceback
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Failed to prepare interview: {str(e)}")
 
 
 @router.post("/{session_id}/start", response_model=InterviewStartResponse)

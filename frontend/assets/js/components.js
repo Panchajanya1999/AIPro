@@ -242,7 +242,12 @@ class AudioRecorder {
     async initialize() {
         try {
             this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            this.mediaRecorder = new MediaRecorder(this.stream);
+            
+            // Check for supported mime types
+            const mimeType = this.getSupportedMimeType();
+            
+            this.mediaRecorder = new MediaRecorder(this.stream, { mimeType });
+            this.mimeType = mimeType;
             
             this.mediaRecorder.ondataavailable = (event) => {
                 this.audioChunks.push(event.data);
@@ -253,6 +258,27 @@ class AudioRecorder {
             console.error('Error initializing audio recorder:', error);
             throw new Error('Failed to access microphone. Please check permissions.');
         }
+    }
+    
+    getSupportedMimeType() {
+        // Check for supported audio mime types in order of preference
+        const types = [
+            'audio/webm',
+            'audio/webm;codecs=opus',
+            'audio/mp4',
+            'audio/mpeg',
+            'audio/wav'
+        ];
+        
+        for (const type of types) {
+            if (MediaRecorder.isTypeSupported(type)) {
+                console.log('Using audio format:', type);
+                return type;
+            }
+        }
+        
+        // Default to webm if nothing else is supported
+        return 'audio/webm';
     }
 
     start() {
@@ -273,7 +299,7 @@ class AudioRecorder {
             }
             
             this.mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(this.audioChunks, { type: 'audio/wav' });
+                const audioBlob = new Blob(this.audioChunks, { type: this.mimeType });
                 this.isRecording = false;
                 resolve(audioBlob);
             };

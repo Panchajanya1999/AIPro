@@ -101,7 +101,24 @@ class APIClient {
     async recordAnswer(sessionId, questionNumber, audioFile) {
         const formData = new FormData();
         formData.append('question_number', questionNumber);
-        formData.append('audio_file', audioFile);
+        
+        // Determine file extension from mime type
+        const mimeType = audioFile.type;
+        let extension = '.webm'; // default
+        
+        if (mimeType.includes('mp4')) {
+            extension = '.mp4';
+        } else if (mimeType.includes('mpeg')) {
+            extension = '.mp3';
+        } else if (mimeType.includes('wav')) {
+            extension = '.wav';
+        } else if (mimeType.includes('webm')) {
+            extension = '.webm';
+        }
+        
+        const filename = `answer_${questionNumber}${extension}`;
+        formData.append('audio_file', audioFile, filename);
+        
         return this.post(`/interview/${sessionId}/record-answer`, formData);
     }
 

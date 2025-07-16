@@ -581,14 +581,10 @@ async function handleSubmitAnswer() {
     try {
         LoadingOverlay.show('Processing your answer...');
         
-        // Use the current question number, but append follow-up info for tracking
-        const questionNumber = AppState.isFollowUpMode ? 
-            `${AppState.currentQuestion}_followup` : 
-            AppState.currentQuestion;
-        
+        // Always send integer question number for backend validation
         const response = await api.recordAnswer(
             AppState.currentSession,
-            questionNumber,
+            AppState.currentQuestion,
             AppState.recordedAudio
         );
         

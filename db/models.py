@@ -146,9 +146,7 @@ class InterviewSession(Base):
     __tablename__ = "interview_sessions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(
-        Integer, ForeignKey("candidates.id"), nullable=False
-    )
+    candidate_id = Column(Integer, ForeignKey("candidates.id"), nullable=False)
     job_description_id = Column(
         Integer, ForeignKey("job_descriptions.id"), nullable=False
     )

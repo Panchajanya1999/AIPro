@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from system.verification.liveness import check_liveness
 
-router = APIRouter()
+router = APIRouter(tags=["System"])
 
 # Create a thread pool for blocking operations
 executor = ThreadPoolExecutor(max_workers=2)

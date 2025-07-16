@@ -229,13 +229,7 @@ class InterviewSession:
             True if successful, False otherwise
         """
         try:
-            # Verify candidate liveness
-            if not self.verify_candidate_liveness():
-                self.logger.error(
-                    "Liveness check failed. Aborting interview preparation."
-                )
-                return False
-
+            self.logger.info("Preparing for interview...")
             # Generate candidate ID
             self.candidate_id = generate_candidate_id()
             self.logger.info(f"Generated candidate ID: {self.candidate_id}")
@@ -285,7 +279,7 @@ class InterviewSession:
         """
         self.logger.info("Starting liveness verification...")
         # Use headless mode for non-interactive sessions
-        headless = getattr(self.config, "headless", True)  # Default to True for API mode
+        headless = getattr(self.config, "headless", False)  # Default to False for UI mode
         camera_index = getattr(self.config, "camera_index", 0)
         liveness_timeout = getattr(self.config, "liveness_timeout", 30)
 

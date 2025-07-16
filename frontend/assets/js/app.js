@@ -236,6 +236,9 @@ function displayInterviewSession(sessionData) {
     document.getElementById('session-id-display').textContent = `Session ID: ${sessionData.session_id}`;
     document.getElementById('interview-status').textContent = 'Status: Prepared';
     
+    // Load available cameras for liveness check
+    loadCameraDevices();
+    
     // Update candidate info
     const candidateDetails = document.getElementById('candidate-details');
     candidateDetails.innerHTML = `
@@ -270,12 +273,49 @@ function displayQuestion(question) {
     document.querySelector('#question-progress p').textContent = `Question ${AppState.currentQuestion} of ${AppState.totalQuestions}`;
 }
 
+// Camera Selection
+async function loadCameraDevices() {
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(device => device.kind === 'videoinput');
+        
+        const cameraSelect = document.getElementById('camera-select');
+        cameraSelect.innerHTML = '';
+        
+        if (videoDevices.length === 0) {
+            cameraSelect.innerHTML = '<option value="">No cameras found</option>';
+            return;
+        }
+        
+        videoDevices.forEach((device, index) => {
+            const option = document.createElement('option');
+            option.value = index;
+            option.textContent = device.label || `Camera ${index + 1}`;
+            cameraSelect.appendChild(option);
+        });
+        
+        // Set default to first camera
+        if (videoDevices.length > 0) {
+            cameraSelect.value = '0';
+        }
+        
+    } catch (error) {
+        console.error('Error loading cameras:', error);
+        const cameraSelect = document.getElementById('camera-select');
+        cameraSelect.innerHTML = '<option value="">Error loading cameras</option>';
+    }
+}
+
 // Liveness Check
 async function handleLivenessCheck() {
     try {
         LoadingOverlay.show('Performing liveness check...');
         
-        const response = await api.verifyLiveness(10, 0, false);
+        // Get selected camera index
+        const cameraSelect = document.getElementById('camera-select');
+        const selectedCameraIndex = parseInt(cameraSelect.value) || 0;
+        
+        const response = await api.verifyLiveness(10, selectedCameraIndex, false);
         
         const resultDiv = document.getElementById('liveness-result');
         

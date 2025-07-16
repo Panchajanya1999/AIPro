@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 from pathlib import Path
@@ -5,6 +6,9 @@ from pathlib import Path
 import cv2
 import dlib
 import numpy as np
+
+# Set up logging
+logger = logging.getLogger(__name__)
 
 # Initialize dlib's face detector and facial landmark predictor
 detector = None
@@ -62,13 +66,13 @@ def check_liveness(timeout=30):
 
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
-        print("Error: Could not open webcam.")
+        logger.error("Could not open webcam for liveness check")
         return False
 
     (l_start, l_end) = (42, 48)
     (r_start, r_end) = (36, 42)
 
-    print("Please blink to verify you are a live person.")
+    logger.info("Starting liveness check - waiting for blink detection")
     start_time = time.time()
 
     while time.time() - start_time < timeout:
@@ -133,7 +137,7 @@ def check_liveness(timeout=30):
         cv2.imshow("Liveness Check", frame)
 
         if blink_counter > 0:
-            print("Blink detected. Liveness check passed.")
+            logger.info("Blink detected - liveness check passed")
             break
 
         if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -143,6 +147,8 @@ def check_liveness(timeout=30):
     cv2.destroyAllWindows()
 
     if blink_counter == 0:
-        print("Liveness check failed: No blink detected within the time limit.")
+        logger.warning(f"Liveness check failed: No blink detected within {timeout} seconds")
+    else:
+        logger.info(f"Liveness check completed successfully with {blink_counter} blinks detected")
 
     return blink_counter > 0

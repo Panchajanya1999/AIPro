@@ -63,92 +63,102 @@ def check_liveness(timeout=30):
 
     frame_counter = 0
     blink_counter = 0
+    cap = None
+    
+    try:
+        cap = cv2.VideoCapture(0)
+        if not cap.isOpened():
+            logger.error("Could not open webcam for liveness check")
+            return False
 
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        logger.error("Could not open webcam for liveness check")
+        (l_start, l_end) = (42, 48)
+        (r_start, r_end) = (36, 42)
+
+        logger.info("Starting liveness check - waiting for blink detection")
+        start_time = time.time()
+
+        while time.time() - start_time < timeout:
+            ret, frame = cap.read()
+            if not ret:
+                break
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            rects = detector(gray, 0)
+
+            if not rects:
+                cv2.putText(
+                    frame,
+                    "No face detected",
+                    (10, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 0, 255),
+                    2,
+                )
+
+            for rect in rects:
+                shape = predictor(gray, rect)
+                shape = np.array([(shape.part(i).x, shape.part(i).y) for i in range(68)])
+
+                left_eye = shape[l_start:l_end]
+                right_eye = shape[r_start:r_end]
+                left_ear = eye_aspect_ratio(left_eye)
+                right_ear = eye_aspect_ratio(right_eye)
+
+                ear = (left_ear + right_ear) / 2.0
+
+                if ear < ear_threshold:
+                    frame_counter += 1
+                else:
+                    if frame_counter >= consecutive_frames:
+                        blink_counter += 1
+                    frame_counter = 0
+
+                cv2.putText(
+                    frame,
+                    f"Blinks: {blink_counter}",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 0, 255),
+                    2,
+                )
+
+            # Display remaining time
+            remaining_time = int(timeout - (time.time() - start_time))
+            cv2.putText(
+                frame,
+                f"Time left: {remaining_time}",
+                (10, 90),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 0, 255),
+                2,
+            )
+
+            cv2.imshow("Liveness Check", frame)
+
+            if blink_counter > 0:
+                logger.info("Blink detected - liveness check passed")
+                break
+
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+
+        if blink_counter == 0:
+            logger.warning(f"Liveness check failed: No blink detected within {timeout} seconds")
+        else:
+            logger.info(f"Liveness check completed successfully with {blink_counter} blinks detected")
+
+        return blink_counter > 0
+        
+    except Exception as e:
+        logger.error(f"Error during liveness check: {e}")
         return False
-
-    (l_start, l_end) = (42, 48)
-    (r_start, r_end) = (36, 42)
-
-    logger.info("Starting liveness check - waiting for blink detection")
-    start_time = time.time()
-
-    while time.time() - start_time < timeout:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        rects = detector(gray, 0)
-
-        if not rects:
-            cv2.putText(
-                frame,
-                "No face detected",
-                (10, 60),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (0, 0, 255),
-                2,
-            )
-
-        for rect in rects:
-            shape = predictor(gray, rect)
-            shape = np.array([(shape.part(i).x, shape.part(i).y) for i in range(68)])
-
-            left_eye = shape[l_start:l_end]
-            right_eye = shape[r_start:r_end]
-            left_ear = eye_aspect_ratio(left_eye)
-            right_ear = eye_aspect_ratio(right_eye)
-
-            ear = (left_ear + right_ear) / 2.0
-
-            if ear < ear_threshold:
-                frame_counter += 1
-            else:
-                if frame_counter >= consecutive_frames:
-                    blink_counter += 1
-                frame_counter = 0
-
-            cv2.putText(
-                frame,
-                f"Blinks: {blink_counter}",
-                (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (0, 0, 255),
-                2,
-            )
-
-        # Display remaining time
-        remaining_time = int(timeout - (time.time() - start_time))
-        cv2.putText(
-            frame,
-            f"Time left: {remaining_time}",
-            (10, 90),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 0, 255),
-            2,
-        )
-
-        cv2.imshow("Liveness Check", frame)
-
-        if blink_counter > 0:
-            logger.info("Blink detected - liveness check passed")
-            break
-
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-
-    cap.release()
-    cv2.destroyAllWindows()
-
-    if blink_counter == 0:
-        logger.warning(f"Liveness check failed: No blink detected within {timeout} seconds")
-    else:
-        logger.info(f"Liveness check completed successfully with {blink_counter} blinks detected")
-
-    return blink_counter > 0
+        
+    finally:
+        # Ensure resources are always cleaned up
+        if cap is not None:
+            cap.release()
+        cv2.destroyAllWindows()
+        logger.debug("Camera resources released")

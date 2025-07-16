@@ -1,14 +1,38 @@
+import os
 import time
+from pathlib import Path
 
 import cv2
 import dlib
 import numpy as np
 
 # Initialize dlib's face detector and facial landmark predictor
-detector = dlib.get_frontal_face_detector()
-predictor = dlib.shape_predictor(
-    "system/verification/resources/shape_predictor_68_face_landmarks.dat"
-)
+detector = None
+predictor = None
+
+def initialize_dlib():
+    """Initialize dlib components with proper error handling."""
+    global detector, predictor
+    
+    if detector is not None and predictor is not None:
+        return True
+    
+    try:
+        detector = dlib.get_frontal_face_detector()
+        
+        # Get the landmark file path relative to this file
+        current_dir = Path(__file__).parent
+        landmark_path = current_dir / "resources" / "shape_predictor_68_face_landmarks.dat"
+        
+        if not landmark_path.exists():
+            raise FileNotFoundError(f"Landmark file not found at {landmark_path}")
+        
+        predictor = dlib.shape_predictor(str(landmark_path))
+        return True
+    except Exception as e:
+        detector = None
+        predictor = None
+        raise RuntimeError(f"Failed to initialize dlib components: {e}")
 
 
 # Function to calculate the eye aspect ratio (EAR)
@@ -24,6 +48,12 @@ def check_liveness(timeout=30):
     """
     Performs a liveness check by detecting a blink within a given timeout.
     """
+    # Initialize dlib components if not already done
+    try:
+        initialize_dlib()
+    except Exception as e:
+        raise RuntimeError(f"Liveness check initialization failed: {e}")
+    
     ear_threshold = 0.25
     consecutive_frames = 3
 

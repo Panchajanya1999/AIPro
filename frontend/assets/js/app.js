@@ -742,12 +742,24 @@ function displaySystemHealth(health) {
         { name: 'LLM Provider', status: health.llm_provider }
     ];
     
-    healthContent.innerHTML = healthItems.map(item => `
-        <div class="health-item">
-            <span>${item.name}</span>
-            <span class="health-status ${item.status}">${Utils.capitalizeFirst(item.status)}</span>
-        </div>
-    `).join('');
+    healthContent.innerHTML = healthItems.map(item => {
+        // Convert boolean to appropriate status string
+        let statusText, statusClass;
+        if (typeof item.status === 'boolean') {
+            statusText = item.status ? 'Healthy' : 'Unhealthy';
+            statusClass = item.status ? 'healthy' : 'unhealthy';
+        } else {
+            statusText = Utils.capitalizeFirst(String(item.status));
+            statusClass = item.status === 'healthy' ? 'healthy' : 'unhealthy';
+        }
+        
+        return `
+            <div class="health-item">
+                <span>${item.name}</span>
+                <span class="health-status ${statusClass}">${statusText}</span>
+            </div>
+        `;
+    }).join('');
 }
 
 async function checkSystemHealth() {

@@ -650,27 +650,25 @@ async function handleSubmitAnswer() {
                 resetRecordingInterface();
             }, 3000);
         } else {
-            // Reset follow-up mode after follow-up is answered
+            // No more follow-ups, move to next main question or finish
             if (AppState.isFollowUpMode) {
+                // Reset follow-up mode and move to next question
                 AppState.isFollowUpMode = false;
-                setTimeout(() => {
+                ToastManager.info('Follow-ups completed for this question.');
+            }
+            
+            // Move to next main question or finish
+            if (AppState.currentQuestion < AppState.totalQuestions) {
+                setTimeout(async () => {
+                    AppState.currentQuestion++;
+                    AppState.currentFollowUpNumber = 0; // Reset follow-up counter for new question
+                    await loadCurrentQuestion();
                     resetRecordingInterface();
-                    ToastManager.info('Follow-up completed. Continue with next question.');
                 }, 3000);
             } else {
-                // Move to next main question or finish
-                if (AppState.currentQuestion < AppState.totalQuestions) {
-                    setTimeout(async () => {
-                        AppState.currentQuestion++;
-                        AppState.currentFollowUpNumber = 0; // Reset follow-up counter for new question
-                        await loadCurrentQuestion();
-                        resetRecordingInterface();
-                    }, 3000);
-                } else {
-                    // Interview complete
-                    document.getElementById('finish-interview').style.display = 'inline-flex';
-                    ToastManager.success('Interview completed! You can now view results.');
-                }
+                // Interview complete
+                document.getElementById('finish-interview').style.display = 'inline-flex';
+                ToastManager.success('Interview completed! You can now view results.');
             }
         }
         
@@ -688,13 +686,26 @@ function displayResponse(response) {
     document.getElementById('transcription').textContent = response.transcription;
     
     const gradeDisplay = document.getElementById('grade-display');
-    gradeDisplay.innerHTML = `
-        <span class="grade-score">${response.grade.grade}/${response.grade.max_grade}</span>
-        <span class="grade-category">${response.grade.grade_category}</span>
-    `;
+    // Handle both integer grade and object grade formats
+    if (typeof response.grade === 'number') {
+        gradeDisplay.innerHTML = `
+            <span class="grade-score">${response.grade}/10</span>
+            <span class="grade-category">Grade</span>
+        `;
+    } else {
+        gradeDisplay.innerHTML = `
+            <span class="grade-score">${response.grade.grade}/${response.grade.max_grade}</span>
+            <span class="grade-category">${response.grade.grade_category}</span>
+        `;
+    }
     
     const feedbackDiv = document.getElementById('feedback');
-    feedbackDiv.innerHTML = response.grade.feedback || 'No feedback available';
+    // Handle both integer grade and object grade formats
+    if (typeof response.grade === 'number') {
+        feedbackDiv.innerHTML = 'Grade recorded successfully';
+    } else {
+        feedbackDiv.innerHTML = response.grade.feedback || 'No feedback available';
+    }
     
     // Handle follow-up questions
     if (response.follow_up_question) {
@@ -705,10 +716,7 @@ function displayResponse(response) {
     } else {
         AppState.hasFollowUp = false;
         AppState.followUpQuestion = null;
-        // Reset follow-up counter when no more follow-ups
-        if (AppState.isFollowUpMode) {
-            AppState.currentFollowUpNumber = 0;
-        }
+        // Don't reset counter here - will be reset when moving to next question
     }
 }
 

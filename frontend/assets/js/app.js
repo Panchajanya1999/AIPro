@@ -462,6 +462,28 @@ function addTTSControls(questionText) {
     questionSection.appendChild(ttsControls);
 }
 
+// Display follow-up question with TTS
+async function displayFollowUpQuestion(followUpText) {
+    try {
+        AppState.isFollowUpMode = true;
+        
+        // Display the follow-up question
+        document.getElementById('question-number').textContent = `${AppState.currentQuestion} (Follow-up)`;
+        document.getElementById('question-text').textContent = followUpText;
+        
+        // Play TTS for the follow-up question
+        await playQuestionTTS(followUpText);
+        
+        // Clear follow-up state after displaying
+        AppState.hasFollowUp = false;
+        AppState.followUpQuestion = null;
+        
+    } catch (error) {
+        console.error('Error displaying follow-up question:', error);
+        ToastManager.error(`Failed to display follow-up question: ${error.message}`);
+    }
+}
+
 // Interview Controls
 async function handleStartInterview() {
     try {
@@ -479,7 +501,8 @@ async function handleStartInterview() {
         // Update status
         document.getElementById('interview-status').textContent = 'Status: In Progress';
         
-        // Load first question and play TTS
+        // Load first question and play TTS, but keep loading overlay until TTS completes
+        LoadingOverlay.show('Loading first question...');
         await loadCurrentQuestion();
         
         ToastManager.success('Interview started successfully!');
@@ -558,25 +581,48 @@ async function handleSubmitAnswer() {
     try {
         LoadingOverlay.show('Processing your answer...');
         
+        // Use the current question number, but append follow-up info for tracking
+        const questionNumber = AppState.isFollowUpMode ? 
+            `${AppState.currentQuestion}_followup` : 
+            AppState.currentQuestion;
+        
         const response = await api.recordAnswer(
             AppState.currentSession,
-            AppState.currentQuestion,
+            questionNumber,
             AppState.recordedAudio
         );
         
         displayResponse(response);
         
-        // Move to next question or finish
-        if (AppState.currentQuestion < AppState.totalQuestions) {
-            setTimeout(() => {
-                AppState.currentQuestion++;
-                displayQuestion(AppState.sessionQuestions[AppState.currentQuestion - 1]);
+        // Check if there's a follow-up question
+        if (AppState.hasFollowUp && AppState.followUpQuestion) {
+            // Display follow-up question
+            setTimeout(async () => {
+                await displayFollowUpQuestion(AppState.followUpQuestion);
                 resetRecordingInterface();
             }, 3000);
         } else {
-            // Interview complete
-            document.getElementById('finish-interview').style.display = 'inline-flex';
-            ToastManager.success('Interview completed! You can now view results.');
+            // Reset follow-up mode after follow-up is answered
+            if (AppState.isFollowUpMode) {
+                AppState.isFollowUpMode = false;
+                setTimeout(() => {
+                    resetRecordingInterface();
+                    ToastManager.info('Follow-up completed. Continue with next question.');
+                }, 3000);
+            } else {
+                // Move to next main question or finish
+                if (AppState.currentQuestion < AppState.totalQuestions) {
+                    setTimeout(async () => {
+                        AppState.currentQuestion++;
+                        await loadCurrentQuestion();
+                        resetRecordingInterface();
+                    }, 3000);
+                } else {
+                    // Interview complete
+                    document.getElementById('finish-interview').style.display = 'inline-flex';
+                    ToastManager.success('Interview completed! You can now view results.');
+                }
+            }
         }
         
     } catch (error) {
@@ -601,10 +647,14 @@ function displayResponse(response) {
     const feedbackDiv = document.getElementById('feedback');
     feedbackDiv.innerHTML = response.grade.feedback || 'No feedback available';
     
+    // Handle follow-up questions
     if (response.follow_up_question) {
-        setTimeout(() => {
-            ToastManager.info('Follow-up question generated');
-        }, 1000);
+        AppState.hasFollowUp = true;
+        AppState.followUpQuestion = response.follow_up_question;
+        ToastManager.info('Follow-up question generated');
+    } else {
+        AppState.hasFollowUp = false;
+        AppState.followUpQuestion = null;
     }
 }
 

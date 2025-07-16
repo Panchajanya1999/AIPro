@@ -14,7 +14,11 @@ const AppState = {
     audioChunks: [],
     sessionsData: [],
     currentOffset: 0,
-    totalSessions: 0
+    totalSessions: 0,
+    // Follow-up question state
+    hasFollowUp: false,
+    followUpQuestion: null,
+    isFollowUpMode: false
 };
 
 // Loading overlay utility

@@ -89,9 +89,9 @@ class JobDescription(Base):
 
     __tablename__ = "job_descriptions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     organization_id = Column(
-        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True
     )
     title = Column(String(255), nullable=False)
     content = Column(Text, nullable=False)
@@ -114,7 +114,7 @@ class Candidate(Base):
 
     __tablename__ = "candidates"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     email = Column(String(255), unique=True, nullable=False)
     name = Column(String(255), nullable=False)
     phone = Column(String(50))
@@ -145,12 +145,12 @@ class InterviewSession(Base):
 
     __tablename__ = "interview_sessions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     candidate_id = Column(
-        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+        Integer, ForeignKey("candidates.id"), nullable=False
     )
     job_description_id = Column(
-        UUID(as_uuid=True), ForeignKey("job_descriptions.id"), nullable=False
+        Integer, ForeignKey("job_descriptions.id"), nullable=False
     )
     session_mode = Column(SQLEnum(SessionMode), default=SessionMode.STANDARD)
     status = Column(SQLEnum(SessionStatus), default=SessionStatus.PENDING)

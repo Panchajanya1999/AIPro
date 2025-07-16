@@ -42,7 +42,7 @@ from system.database.chromaDB import (
 )
 
 # Create router
-router = APIRouter(prefix="/database", tags=["Database"])
+router = APIRouter(tags=["Database"])
 
 
 @router.get("/stats", response_model=DatabaseStatsResponse)

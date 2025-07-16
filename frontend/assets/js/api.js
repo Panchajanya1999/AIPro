@@ -242,7 +242,7 @@ class APIClient {
     }
 
     async speakText(text, emotion = 'neutral') {
-        return this.post('/system/tts/speak', null, { text, emotion });
+        return this.post('/system/tts/speak', { text, emotion });
     }
 
     // Database endpoints

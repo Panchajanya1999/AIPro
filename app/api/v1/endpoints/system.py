@@ -435,10 +435,15 @@ async def get_recent_logs(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+from pydantic import BaseModel
+
+class TTSRequest(BaseModel):
+    text: str
+    emotion: str = "neutral"
+
 @router.post("/tts/speak")
 async def speak_text(
-    text: str,
-    emotion: str = "neutral",
+    request: TTSRequest,
     config=Depends(get_system_config),
     logger: logging.Logger = Depends(get_logger)
 ):
@@ -454,17 +459,14 @@ async def speak_text(
         tts_handler = TTSHandler(config, logger)
         
         # Generate TTS audio
-        success = tts_handler.speak_with_emotion(text, emotion)
+        tts_handler.speak_with_emotion(request.text, request.emotion)
         
-        if success:
-            return {
-                "message": "TTS generated successfully",
-                "text": text,
-                "emotion": emotion,
-                "provider": tts_handler.tts_provider.value
-            }
-        else:
-            raise HTTPException(status_code=500, detail="TTS generation failed")
+        return {
+            "message": "TTS generated successfully",
+            "text": request.text,
+            "emotion": request.emotion,
+            "provider": tts_handler.tts_provider.value
+        }
             
     except Exception as e:
         logger.error(f"TTS error: {e}")

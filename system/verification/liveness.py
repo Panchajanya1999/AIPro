@@ -48,9 +48,14 @@ def eye_aspect_ratio(eye):
     return ear
 
 
-def check_liveness(timeout=30):
+def check_liveness(timeout=30, camera_index=0, headless=False):
     """
     Performs a liveness check by detecting a blink within a given timeout.
+    
+    Args:
+        timeout: Maximum time in seconds to wait for blink detection
+        camera_index: Camera device index to use (default: 0)
+        headless: If True, disables GUI window display (default: False)
     """
     # Initialize dlib components if not already done
     try:
@@ -66,9 +71,9 @@ def check_liveness(timeout=30):
     cap = None
     
     try:
-        cap = cv2.VideoCapture(0)
+        cap = cv2.VideoCapture(camera_index)
         if not cap.isOpened():
-            logger.error("Could not open webcam for liveness check")
+            logger.error(f"Could not open camera device {camera_index} for liveness check")
             return False
 
         (l_start, l_end) = (42, 48)
@@ -136,14 +141,18 @@ def check_liveness(timeout=30):
                 2,
             )
 
-            cv2.imshow("Liveness Check", frame)
+            if not headless:
+                cv2.imshow("Liveness Check", frame)
 
             if blink_counter > 0:
                 logger.info("Blink detected - liveness check passed")
                 break
 
-            if cv2.waitKey(1) & 0xFF == ord("q"):
+            if not headless and cv2.waitKey(1) & 0xFF == ord("q"):
                 break
+            elif headless:
+                # Small delay to prevent CPU spinning in headless mode
+                time.sleep(0.03)
 
         if blink_counter == 0:
             logger.warning(f"Liveness check failed: No blink detected within {timeout} seconds")
@@ -160,5 +169,6 @@ def check_liveness(timeout=30):
         # Ensure resources are always cleaned up
         if cap is not None:
             cap.release()
-        cv2.destroyAllWindows()
+        if not headless:
+            cv2.destroyAllWindows()
         logger.debug("Camera resources released")

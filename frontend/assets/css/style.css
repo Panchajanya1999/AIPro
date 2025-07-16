@@ -360,6 +360,14 @@ body {
     overflow: hidden;
 }
 
+.tts-controls {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #f8f9fa;
+    border-radius: 5px;
+    border: 1px solid #e9ecef;
+}
+
 .interview-sidebar {
     background: #f8f9fa;
     padding: 2rem;

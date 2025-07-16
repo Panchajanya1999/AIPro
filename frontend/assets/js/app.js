@@ -381,6 +381,87 @@ function handleSkipLivenessCheck() {
     ToastManager.info('Liveness check skipped - proceeding to interview');
 }
 
+// Load and display current question with TTS
+async function loadCurrentQuestion() {
+    try {
+        // Get current question from session questions
+        if (!AppState.sessionQuestions || AppState.sessionQuestions.length === 0) {
+            ToastManager.error('No questions available for this interview');
+            return;
+        }
+        
+        const currentQuestionIndex = AppState.currentQuestion - 1;
+        const question = AppState.sessionQuestions[currentQuestionIndex];
+        
+        if (!question) {
+            ToastManager.error('Current question not found');
+            return;
+        }
+        
+        // Display the question
+        displayQuestion(question);
+        
+        // Play TTS for the question
+        await playQuestionTTS(question);
+        
+    } catch (error) {
+        console.error('Error loading current question:', error);
+        ToastManager.error(`Failed to load question: ${error.message}`);
+    }
+}
+
+// Play TTS for a question
+async function playQuestionTTS(question) {
+    try {
+        // Handle both string questions and object questions
+        const questionText = typeof question === 'string' ? question : question.question_text;
+        
+        if (!questionText) {
+            console.warn('No question text available for TTS');
+            return;
+        }
+        
+        // Add question number prefix
+        const fullText = `Question ${AppState.currentQuestion}. ${questionText}`;
+        
+        // Call TTS API
+        const response = await api.speakText(fullText, 'neutral');
+        
+        if (response.message) {
+            console.log('TTS generated successfully:', response.provider);
+            
+            // Add TTS control to UI
+            addTTSControls(questionText);
+        }
+        
+    } catch (error) {
+        console.error('TTS error:', error);
+        ToastManager.warning(`TTS not available: ${error.message}`);
+    }
+}
+
+// Add TTS controls to the question section
+function addTTSControls(questionText) {
+    const questionSection = document.querySelector('.question-section');
+    
+    // Remove existing TTS controls if any
+    const existingControls = questionSection.querySelector('.tts-controls');
+    if (existingControls) {
+        existingControls.remove();
+    }
+    
+    // Create TTS controls
+    const ttsControls = document.createElement('div');
+    ttsControls.className = 'tts-controls';
+    ttsControls.innerHTML = `
+        <button class="btn btn-secondary" onclick="playQuestionTTS('${questionText.replace(/'/g, "\\'")}')">
+            <i class="fas fa-volume-up"></i> Repeat Question
+        </button>
+    `;
+    
+    questionSection.appendChild(ttsControls);
+}
+
 // Interview Controls
 async function handleStartInterview() {
     try {
@@ -397,6 +478,9 @@ async function handleStartInterview() {
         
         // Update status
         document.getElementById('interview-status').textContent = 'Status: In Progress';
+        
+        // Load first question and play TTS
+        await loadCurrentQuestion();
         
         ToastManager.success('Interview started successfully!');
         

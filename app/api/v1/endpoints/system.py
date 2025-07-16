@@ -433,3 +433,39 @@ async def get_recent_logs(
     except Exception as e:
         logger.error(f"Error getting logs: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/tts/speak")
+async def speak_text(
+    text: str,
+    emotion: str = "neutral",
+    config=Depends(get_system_config),
+    logger: logging.Logger = Depends(get_logger)
+):
+    """
+    Generate TTS audio for given text.
+    
+    Returns audio file or streaming response for text-to-speech.
+    """
+    try:
+        from system.tts.tts_handler import TTSHandler
+        
+        # Initialize TTS handler
+        tts_handler = TTSHandler(config, logger)
+        
+        # Generate TTS audio
+        success = tts_handler.speak_with_emotion(text, emotion)
+        
+        if success:
+            return {
+                "message": "TTS generated successfully",
+                "text": text,
+                "emotion": emotion,
+                "provider": tts_handler.tts_provider.value
+            }
+        else:
+            raise HTTPException(status_code=500, detail="TTS generation failed")
+            
+    except Exception as e:
+        logger.error(f"TTS error: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e

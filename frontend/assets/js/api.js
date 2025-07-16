@@ -241,6 +241,10 @@ class APIClient {
         return this.get('/system/logs/recent', { lines, level });
     }
 
+    async speakText(text, emotion = 'neutral') {
+        return this.post('/system/tts/speak', null, { text, emotion });
+    }
+
     // Database endpoints
     async getDatabaseStats() {
         return this.get('/database/stats');

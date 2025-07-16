@@ -28,6 +28,7 @@ function setupEventListeners() {
 
     // Interview controls
     document.getElementById('start-liveness')?.addEventListener('click', handleLivenessCheck);
+    document.getElementById('skip-liveness')?.addEventListener('click', handleSkipLivenessCheck);
     document.getElementById('start-interview')?.addEventListener('click', handleStartInterview);
     document.getElementById('start-recording')?.addEventListener('click', handleStartRecording);
     document.getElementById('stop-recording')?.addEventListener('click', handleStopRecording);
@@ -356,6 +357,25 @@ async function handleLivenessCheck() {
     } finally {
         LoadingOverlay.hide();
     }
+}
+
+// Skip Liveness Check (TEMP)
+function handleSkipLivenessCheck() {
+    const resultDiv = document.getElementById('liveness-result');
+    
+    resultDiv.innerHTML = `
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i>
+            Liveness check skipped for development/testing purposes.
+        </div>
+    `;
+    
+    // Hide liveness section and show interview content
+    document.getElementById('liveness-check').style.display = 'none';
+    document.getElementById('interview-content').style.display = 'block';
+    document.getElementById('start-interview').style.display = 'inline-block';
+    
+    ToastManager.info('Liveness check skipped - proceeding to interview');
 }
 
 // Interview Controls

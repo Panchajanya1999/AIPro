@@ -135,12 +135,12 @@ async def get_audio_devices(logger: logging.Logger = Depends(get_logger)):
         # Handle default device properly - it can be a tuple (input, output) or single value
         default_device = None
         try:
-            if isinstance(sd.default.device, (tuple, list)):
+            if hasattr(sd.default.device, '__getitem__'):
                 # Use input device (first element) for input device list
-                default_device = sd.default.device[0]
+                default_device = int(sd.default.device[0])
             else:
-                default_device = sd.default.device
-        except (IndexError, TypeError):
+                default_device = int(sd.default.device)
+        except (IndexError, TypeError, ValueError):
             # If there's any issue accessing default device, set to None
             default_device = None
 

@@ -467,12 +467,16 @@ async function displayFollowUpQuestion(followUpText) {
     try {
         AppState.isFollowUpMode = true;
         
+        // Create descriptive follow-up label
+        const followUpLabel = getFollowUpLabel(AppState.currentQuestion, AppState.currentFollowUpNumber);
+        
         // Display the follow-up question
-        document.getElementById('question-number').textContent = `${AppState.currentQuestion} (Follow-up)`;
+        document.getElementById('question-number').textContent = followUpLabel;
         document.getElementById('question-text').textContent = followUpText;
         
-        // Play TTS for the follow-up question
-        await playQuestionTTS(followUpText);
+        // Play TTS for the follow-up question with proper numbering
+        const ttsText = `${followUpLabel}. ${followUpText}`;
+        await playFollowUpTTS(ttsText);
         
         // Clear follow-up state after displaying
         AppState.hasFollowUp = false;
@@ -482,6 +486,54 @@ async function displayFollowUpQuestion(followUpText) {
         console.error('Error displaying follow-up question:', error);
         ToastManager.error(`Failed to display follow-up question: ${error.message}`);
     }
+}
+
+// Generate follow-up label based on question and follow-up number
+function getFollowUpLabel(questionNumber, followUpNumber) {
+    const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
+    const ordinal = ordinals[followUpNumber - 1] || `${followUpNumber}th`;
+    return `${ordinal} follow-up for question ${questionNumber}`;
+}
+
+// Play TTS for follow-up questions
+async function playFollowUpTTS(ttsText) {
+    try {
+        // Call TTS API with follow-up text
+        const response = await api.speakText(ttsText, 'neutral');
+        
+        if (response.message) {
+            console.log('Follow-up TTS generated successfully:', response.provider);
+            
+            // Add TTS control to UI for follow-up
+            addFollowUpTTSControls(ttsText);
+        }
+        
+    } catch (error) {
+        console.error('Follow-up TTS error:', error);
+        ToastManager.warning(`Follow-up TTS not available: ${error.message}`);
+    }
+}
+
+// Add TTS controls for follow-up questions
+function addFollowUpTTSControls(ttsText) {
+    const questionSection = document.querySelector('.question-section');
+    
+    // Remove existing TTS controls if any
+    const existingControls = questionSection.querySelector('.tts-controls');
+    if (existingControls) {
+        existingControls.remove();
+    }
+    
+    // Create TTS controls for follow-up
+    const ttsControls = document.createElement('div');
+    ttsControls.className = 'tts-controls';
+    ttsControls.innerHTML = `
+        <button class="btn btn-secondary" onclick="playFollowUpTTS('${ttsText.replace(/'/g, "\\'")}')">
+            <i class="fas fa-volume-up"></i> Repeat Follow-up
+        </button>
+    `;
+    
+    questionSection.appendChild(ttsControls);
 }
 
 // Interview Controls
@@ -610,6 +662,7 @@ async function handleSubmitAnswer() {
                 if (AppState.currentQuestion < AppState.totalQuestions) {
                     setTimeout(async () => {
                         AppState.currentQuestion++;
+                        AppState.currentFollowUpNumber = 0; // Reset follow-up counter for new question
                         await loadCurrentQuestion();
                         resetRecordingInterface();
                     }, 3000);
@@ -647,10 +700,15 @@ function displayResponse(response) {
     if (response.follow_up_question) {
         AppState.hasFollowUp = true;
         AppState.followUpQuestion = response.follow_up_question;
-        ToastManager.info('Follow-up question generated');
+        AppState.currentFollowUpNumber++; // Increment follow-up counter
+        ToastManager.info(`Follow-up question ${AppState.currentFollowUpNumber} generated`);
     } else {
         AppState.hasFollowUp = false;
         AppState.followUpQuestion = null;
+        // Reset follow-up counter when no more follow-ups
+        if (AppState.isFollowUpMode) {
+            AppState.currentFollowUpNumber = 0;
+        }
     }
 }
 

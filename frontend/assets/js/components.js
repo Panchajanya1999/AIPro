@@ -18,7 +18,8 @@ const AppState = {
     // Follow-up question state
     hasFollowUp: false,
     followUpQuestion: null,
-    isFollowUpMode: false
+    isFollowUpMode: false,
+    currentFollowUpNumber: 0, // Track consecutive follow-ups for current question
 };
 
 // Loading overlay utility

@@ -109,9 +109,53 @@ frontend/
 
 ## Getting Started
 
-1. Ensure the backend API is running on `http://127.0.0.1:8000`
-2. Open `index.html` in a modern web browser
-3. The application will automatically check system health
+### Prerequisites
+- Python 3.8+ with required dependencies installed
+- Modern web browser (Chrome, Firefox, Safari, Edge)
+- Microphone access for audio recording
+- Camera access for liveness detection
+
+### Quick Start
+
+1. **Start the backend API server**:
+   ```bash
+   # Navigate to the backend directory
+   cd backend
+   
+   # Activate virtual environment (if using one)
+   source venv/bin/activate
+   
+   # Start the server
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+2. **Open the frontend**:
+   ```bash
+   # The server will be running on http://127.0.0.1:8000
+   # Open frontend/index.html in a modern web browser
+   # Or navigate to: file:///path/to/backend/frontend/index.html
+   ```
+
+3. **Verify setup**:
+   - The application will automatically check system health
+   - You should see the AIPPro Interview System dashboard
+   - All API endpoints should be accessible
+
+### Testing the Integration
+
+You can use the provided test script to verify everything is working:
+
+```bash
+# Run the integration test
+python test_frontend.py
+```
+
+This will:
+- Start the API server
+- Test all endpoints
+- Create sample data
+- Verify frontend files
+- Provide usage instructions
 
 ## Browser Requirements
 
@@ -151,6 +195,45 @@ frontend/
 ## API Coverage
 
 This frontend exercises **ALL** available API endpoints in the system, providing comprehensive testing and demonstration of the complete AIPPro Interview System functionality.
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Port 8000 already in use**:
+   ```bash
+   # Kill existing processes
+   lsof -ti:8000 | xargs kill -9
+   
+   # Then restart the server
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+2. **API endpoints not working**:
+   - Verify the server is running: `curl http://127.0.0.1:8000/health`
+   - Check server logs for errors
+   - Ensure all dependencies are installed
+
+3. **Audio recording not working**:
+   - Grant microphone permissions in browser
+   - Use HTTPS or localhost for Web Audio API
+   - Check browser compatibility
+
+4. **File upload errors**:
+   - Verify file formats (PDF, DOC, TXT for JD; PDF for resume)
+   - Check file size limits
+   - Ensure proper file encoding
+
+5. **Database connection issues**:
+   - Check PostgreSQL connection
+   - Verify database credentials
+   - Initialize database if needed
+
+### Browser Compatibility
+- ✅ Chrome 80+
+- ✅ Firefox 75+
+- ✅ Safari 13+
+- ✅ Edge 80+
 
 ## Notes
 

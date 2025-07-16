@@ -288,11 +288,9 @@ class InterviewSession:
         headless = self.config.get("headless", False)
         camera_index = self.config.get("camera_index", 0)
         liveness_timeout = self.config.get("liveness_timeout", 30)
-        
+
         passed = check_liveness(
-            timeout=liveness_timeout,
-            camera_index=camera_index,
-            headless=headless
+            timeout=liveness_timeout, camera_index=camera_index, headless=headless
         )
 
         if self.db_integration and self.db_integration.session_id:

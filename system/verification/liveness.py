@@ -14,29 +14,32 @@ logger = logging.getLogger(__name__)
 detector = None
 predictor = None
 
+
 def initialize_dlib():
     """Initialize dlib components with proper error handling."""
     global detector, predictor
-    
+
     if detector is not None and predictor is not None:
         return True
-    
+
     try:
         detector = dlib.get_frontal_face_detector()
-        
+
         # Get the landmark file path relative to this file
         current_dir = Path(__file__).parent
-        landmark_path = current_dir / "resources" / "shape_predictor_68_face_landmarks.dat"
-        
+        landmark_path = (
+            current_dir / "resources" / "shape_predictor_68_face_landmarks.dat"
+        )
+
         if not landmark_path.exists():
             raise FileNotFoundError(f"Landmark file not found at {landmark_path}")
-        
+
         predictor = dlib.shape_predictor(str(landmark_path))
         return True
     except Exception as e:
         detector = None
         predictor = None
-        raise RuntimeError(f"Failed to initialize dlib components: {e}")
+        raise RuntimeError(f"Failed to initialize dlib components: {e}") from e
 
 
 # Function to calculate the eye aspect ratio (EAR)
@@ -51,7 +54,7 @@ def eye_aspect_ratio(eye):
 def check_liveness(timeout=30, camera_index=0, headless=False):
     """
     Performs a liveness check by detecting a blink within a given timeout.
-    
+
     Args:
         timeout: Maximum time in seconds to wait for blink detection
         camera_index: Camera device index to use (default: 0)
@@ -61,19 +64,21 @@ def check_liveness(timeout=30, camera_index=0, headless=False):
     try:
         initialize_dlib()
     except Exception as e:
-        raise RuntimeError(f"Liveness check initialization failed: {e}")
-    
+        raise RuntimeError(f"Liveness check initialization failed: {e}") from e
+
     ear_threshold = 0.25
     consecutive_frames = 3
 
     frame_counter = 0
     blink_counter = 0
     cap = None
-    
+
     try:
         cap = cv2.VideoCapture(camera_index)
         if not cap.isOpened():
-            logger.error(f"Could not open camera device {camera_index} for liveness check")
+            logger.error(
+                f"Could not open camera device {camera_index} for liveness check"
+            )
             return False
 
         (l_start, l_end) = (42, 48)
@@ -103,7 +108,9 @@ def check_liveness(timeout=30, camera_index=0, headless=False):
 
             for rect in rects:
                 shape = predictor(gray, rect)
-                shape = np.array([(shape.part(i).x, shape.part(i).y) for i in range(68)])
+                shape = np.array(
+                    [(shape.part(i).x, shape.part(i).y) for i in range(68)]
+                )
 
                 left_eye = shape[l_start:l_end]
                 right_eye = shape[r_start:r_end]
@@ -155,16 +162,20 @@ def check_liveness(timeout=30, camera_index=0, headless=False):
                 time.sleep(0.03)
 
         if blink_counter == 0:
-            logger.warning(f"Liveness check failed: No blink detected within {timeout} seconds")
+            logger.warning(
+                f"Liveness check failed: No blink detected within {timeout} seconds"
+            )
         else:
-            logger.info(f"Liveness check completed successfully with {blink_counter} blinks detected")
+            logger.info(
+                f"Liveness check completed successfully with {blink_counter} blinks detected"
+            )
 
         return blink_counter > 0
-        
+
     except Exception as e:
         logger.error(f"Error during liveness check: {e}")
         return False
-        
+
     finally:
         # Ensure resources are always cleaned up
         if cap is not None:

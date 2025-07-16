@@ -266,7 +266,10 @@ function displayInterviewSession(sessionData) {
 
 function displayQuestion(question) {
     document.getElementById('question-number').textContent = AppState.currentQuestion;
-    document.getElementById('question-text').textContent = question.question_text;
+    
+    // Handle both string questions and object questions
+    const questionText = typeof question === 'string' ? question : question.question_text;
+    document.getElementById('question-text').textContent = questionText;
     
     // Update progress
     const progress = ((AppState.currentQuestion - 1) / AppState.totalQuestions) * 100;

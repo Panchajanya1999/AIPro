@@ -547,11 +547,17 @@ const Utils = {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
     },
 
-    capitalizeFirst(str) {
-        if (typeof str !== 'string') {
-            str = String(str);
-        }
-        return str.charAt(0).toUpperCase() + str.slice(1);
+    capitalizeFirst(raw) {
+    // Coerce everything (including null/undefined) to a primitive string
+    const str = raw == null
+        ? ''
+        : String(raw);
+
+    if (str.length === 0) {
+        return '';
+    }
+
+    return str.charAt(0).toUpperCase() + str.slice(1);
     },
 
     formatScore(score, maxScore = 10) {

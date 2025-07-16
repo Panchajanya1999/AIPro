@@ -725,10 +725,22 @@ async function loadSystemHealth() {
         
         displaySystemHealth(response);
         
+        // Also load system info when system page loads
+        loadSystemInfo();
+        
     } catch (error) {
         ToastManager.error(`Failed to load system health: ${error.message}`);
     } finally {
         LoadingOverlay.hide();
+    }
+}
+
+async function loadSystemInfo() {
+    try {
+        const response = await api.getSystemInfo();
+        displaySystemInfo(response);
+    } catch (error) {
+        ToastManager.error(`Failed to load system info: ${error.message}`);
     }
 }
 
@@ -760,6 +772,37 @@ function displaySystemHealth(health) {
             </div>
         `;
     }).join('');
+}
+
+function displaySystemInfo(info) {
+    const infoContent = document.getElementById('system-info-content');
+    
+    if (!info) {
+        infoContent.innerHTML = '<p>No system information available</p>';
+        return;
+    }
+    
+    const infoItems = [
+        { name: 'API Version', value: info.version || 'Unknown' },
+        { name: 'Environment', value: info.environment || 'Unknown' },
+        { name: 'Build Date', value: info.build_date || 'Unknown' },
+        { name: 'Python Version', value: info.python_version || 'Unknown' },
+        { name: 'FastAPI Version', value: info.fastapi_version || 'Unknown' },
+        { name: 'Available Endpoints', value: info.endpoints_count || 'Unknown' },
+        { name: 'Database Type', value: info.database_type || 'Unknown' },
+        { name: 'Audio Support', value: info.audio_support ? 'Enabled' : 'Disabled' },
+        { name: 'TTS Engine', value: info.tts_engine || 'Unknown' },
+        { name: 'LLM Provider', value: info.llm_provider || 'Unknown' },
+        { name: 'Max File Size', value: info.max_file_size || 'Unknown' },
+        { name: 'Session Timeout', value: info.session_timeout || 'Unknown' }
+    ];
+    
+    infoContent.innerHTML = infoItems.map(item => `
+        <div class="info-item">
+            <span class="info-label">${item.name}:</span>
+            <span class="info-value">${item.value}</span>
+        </div>
+    `).join('');
 }
 
 async function checkSystemHealth() {

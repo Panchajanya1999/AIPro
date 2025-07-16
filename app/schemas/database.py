@@ -1,5 +1,6 @@
 # app/schemas/database.py
 
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -113,3 +114,42 @@ class DatabaseHealthResponse(BaseModel):
     can_write: bool
     can_read: bool
     error_message: Optional[str] = None
+
+
+class SessionListItem(BaseModel):
+    """Single session item in list"""
+
+    session_id: str = Field(..., description="Session UUID")
+    candidate_id: str = Field(..., description="Candidate UUID")
+    candidate_name: str = Field(..., description="Candidate name")
+    candidate_email: str = Field(..., description="Candidate email")
+    job_title: str = Field(..., description="Job position title")
+    status: str = Field(..., description="Session status")
+    session_mode: str = Field(..., description="Session mode")
+    started_at: Optional[datetime] = Field(None, description="Session start time")
+    completed_at: Optional[datetime] = Field(
+        None, description="Session completion time"
+    )
+    duration_seconds: Optional[int] = Field(
+        None, description="Session duration in seconds"
+    )
+    client_type: str = Field(..., description="Client type used")
+
+
+class SessionListRequest(BaseModel):
+    """Request parameters for listing sessions"""
+
+    limit: Optional[int] = Field(
+        50, ge=1, le=200, description="Maximum results to return"
+    )
+    offset: int = Field(0, ge=0, description="Offset for pagination")
+    status: Optional[str] = Field(None, description="Filter by session status")
+
+
+class SessionListResponse(BaseModel):
+    """Response with list of sessions"""
+
+    sessions: list[SessionListItem]
+    total_count: int = Field(..., description="Total number of sessions")
+    limit: int
+    offset: int

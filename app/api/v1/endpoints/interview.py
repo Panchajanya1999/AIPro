@@ -2,6 +2,7 @@
 
 import logging
 import os
+import random
 import time
 from typing import Optional
 
@@ -50,6 +51,51 @@ from utils.resources.resource_manager import ResourceManager
 
 # Create router
 router = APIRouter(tags=["Interview"])
+
+# Helper function to determine if follow-up should be generated
+def should_generate_follow_up(session, question_number: int, grade: int) -> bool:
+    """
+    Determine if a follow-up question should be generated based on configuration and limits.
+    
+    Args:
+        session: Current interview session
+        question_number: Current question number
+        grade: Grade of the current response
+        
+    Returns:
+        True if follow-up should be generated, False otherwise
+    """
+    config = session.config
+    
+    # Initialize follow-up count tracking if not exists
+    if not hasattr(session, 'follow_up_counts'):
+        session.follow_up_counts = {}
+    
+    # Get current follow-up count for this question
+    current_count = session.follow_up_counts.get(question_number, 0)
+    
+    # Determine how many follow-ups to generate based on adaptive logic
+    if config.adaptive_follow_ups:
+        if grade >= config.grade_threshold_reduce_followups:
+            # High-quality response - use minimum follow-ups
+            max_allowed = config.min_follow_ups
+        elif grade <= config.grade_threshold_increase_followups:
+            # Low-quality response - use maximum follow-ups
+            max_allowed = config.max_follow_ups
+        else:
+            # Average response - random between min and max
+            max_allowed = random.randint(config.min_follow_ups, config.max_follow_ups)
+    else:
+        # Non-adaptive mode - random between min and max
+        max_allowed = random.randint(config.min_follow_ups, config.max_follow_ups)
+    
+    # Check if we should generate a follow-up
+    if current_count < max_allowed:
+        # Increment the count
+        session.follow_up_counts[question_number] = current_count + 1
+        return True
+    
+    return False
 
 
 @router.post("/prepare", response_model=InterviewPrepareResponse)
@@ -264,15 +310,19 @@ async def submit_answer(
 
         question = session.questions[question_number - 1]
 
-        # Generate follow-up
-        follow_up = session.interview_engine.generate_follow_up(
-            question, transcription, session.jd, session.resume
-        )
-
-        # Grade the response
+        # Grade the response first
         grade = session.interview_engine.grade_response(
             question, transcription, transcription, session.jd, session.resume
         )
+
+        # Generate follow-up based on limits and quality
+        follow_up = None
+        
+        # Check if we should generate a follow-up
+        if should_generate_follow_up(session, question_number, grade):
+            follow_up = session.interview_engine.generate_follow_up(
+                question, transcription, session.jd, session.resume
+            )
 
         # Store in session (simplified for now)
         session.response_times.append(response_time)

@@ -737,8 +737,13 @@ async function loadSystemHealth() {
 
 async function loadSystemInfo() {
     try {
-        const response = await api.getSystemInfo();
-        displaySystemInfo(response);
+        // Load both system info and system config
+        const [infoResponse, configResponse] = await Promise.all([
+            api.getSystemInfo(),
+            api.getSystemConfig()
+        ]);
+        
+        displaySystemInfo(infoResponse, configResponse);
     } catch (error) {
         ToastManager.error(`Failed to load system info: ${error.message}`);
     }
@@ -774,27 +779,33 @@ function displaySystemHealth(health) {
     }).join('');
 }
 
-function displaySystemInfo(info) {
+function displaySystemInfo(info, config) {
     const infoContent = document.getElementById('system-info-content');
     
-    if (!info) {
+    if (!info && !config) {
         infoContent.innerHTML = '<p>No system information available</p>';
         return;
     }
     
     const infoItems = [
-        { name: 'API Version', value: info.version || 'Unknown' },
-        { name: 'Environment', value: info.environment || 'Unknown' },
-        { name: 'Build Date', value: info.build_date || 'Unknown' },
-        { name: 'Python Version', value: info.python_version || 'Unknown' },
-        { name: 'FastAPI Version', value: info.fastapi_version || 'Unknown' },
-        { name: 'Available Endpoints', value: info.endpoints_count || 'Unknown' },
-        { name: 'Database Type', value: info.database_type || 'Unknown' },
-        { name: 'Audio Support', value: info.audio_support ? 'Enabled' : 'Disabled' },
-        { name: 'TTS Engine', value: info.tts_engine || 'Unknown' },
-        { name: 'LLM Provider', value: info.llm_provider || 'Unknown' },
-        { name: 'Max File Size', value: info.max_file_size || 'Unknown' },
-        { name: 'Session Timeout', value: info.session_timeout || 'Unknown' }
+        { name: 'API Name', value: info?.name || 'AIPPro Interview System' },
+        { name: 'API Version', value: info?.version || config?.api_version || '1.0.0' },
+        { name: 'Description', value: info?.description || 'AI-powered interview system' },
+        { name: 'Available Endpoints', value: info?.endpoints_count || 'Unknown' },
+        { name: 'Documentation', value: info?.documentation_url || '/docs' },
+        { name: 'LLM Provider', value: config?.llm_provider || 'Unknown' },
+        { name: 'LLM Model', value: config?.llm_model || 'Unknown' },
+        { name: 'TTS Provider', value: config?.tts_provider || 'Unknown' },
+        { name: 'Whisper Model', value: config?.whisper_model || 'Unknown' },
+        { name: 'Audio Sample Rate', value: config?.sample_rate ? `${config.sample_rate}Hz` : 'Unknown' },
+        { name: 'Audio Channels', value: config?.audio_channels || 'Unknown' },
+        { name: 'Default Questions', value: config?.num_questions || 'Unknown' },
+        { name: 'Max Grade', value: config?.max_grade || 'Unknown' },
+        { name: 'Min Grade', value: config?.min_grade || 'Unknown' },
+        { name: 'Database Path', value: config?.chroma_db_path || 'Unknown' },
+        { name: 'Output Directory', value: config?.output_dir || 'Unknown' },
+        { name: 'Resources Directory', value: config?.resources_dir || 'Unknown' },
+        { name: 'Log Directory', value: config?.log_dir || 'Unknown' }
     ];
     
     infoContent.innerHTML = infoItems.map(item => `

@@ -132,11 +132,17 @@ async def get_audio_devices(logger: logging.Logger = Depends(get_logger)):
     try:
         devices = sd.query_devices()
         input_devices = []
-        default_device = (
-            sd.default.device[0]
-            if isinstance(sd.default.device, tuple)
-            else sd.default.device
-        )
+        # Handle default device properly - it can be a tuple (input, output) or single value
+        default_device = None
+        try:
+            if isinstance(sd.default.device, (tuple, list)):
+                # Use input device (first element) for input device list
+                default_device = sd.default.device[0]
+            else:
+                default_device = sd.default.device
+        except (IndexError, TypeError):
+            # If there's any issue accessing default device, set to None
+            default_device = None
 
         for idx, device in enumerate(devices):
             if device["max_input_channels"] > 0:

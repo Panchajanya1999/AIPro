@@ -8,3 +8,5 @@ out/
 *.mp3
 databases/
 logs/
+# Dlib facial landmark model
+system/verification/resources/*.dat

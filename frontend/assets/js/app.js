@@ -1084,11 +1084,16 @@ async function showAudioDevices() {
         const content = document.getElementById('system-content');
         content.innerHTML = `
             <h4>Audio Devices</h4>
-            <p><strong>Default Device:</strong> ${response.default_device}</p>
+            <p><strong>Default Device:</strong> ${response.default_device || 'None'}</p>
             <p><strong>Total Devices:</strong> ${response.total_devices}</p>
             <h5>Input Devices:</h5>
             <ul>
-                ${response.input_devices.map(device => `<li>${device}</li>`).join('')}
+                ${response.input_devices.map(device => `
+                    <li>
+                        <strong>Device ${device.device_id}:</strong> ${device.name}<br>
+                        <small>Channels: ${device.channels}, Sample Rate: ${device.sample_rate}Hz</small>
+                    </li>
+                `).join('')}
             </ul>
         `;
         

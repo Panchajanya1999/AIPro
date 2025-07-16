@@ -222,6 +222,30 @@ def get_active_sessions(session: Session) -> list[InterviewSession]:
     )
 
 
+def get_all_sessions(
+    session: Session,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    status: Optional[SessionStatus] = None,
+) -> list[InterviewSession]:
+    """Get all interview sessions with optional filtering and pagination"""
+    query = session.query(InterviewSession).join(Candidate).join(JobDescription)
+
+    if status:
+        query = query.filter(InterviewSession.status == status)
+
+    # Order by most recent first (use started_at or id as proxy for creation time)
+    query = query.order_by(InterviewSession.started_at.desc().nullslast())
+
+    if offset:
+        query = query.offset(offset)
+
+    if limit:
+        query = query.limit(limit)
+
+    return query.all()
+
+
 # Question CRUD
 
 

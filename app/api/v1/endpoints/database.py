@@ -15,6 +15,9 @@ from app.core.exceptions import DatabaseException
 from app.schemas.database import (
     DatabaseHealthResponse,
     DatabaseStatsResponse,
+    SessionListItem,
+    SessionListRequest,
+    SessionListResponse,
     SimilarCandidateItem,
     SimilarCandidatesRequest,
     SimilarCandidatesResponse,
@@ -27,7 +30,8 @@ from app.schemas.database import (
     StoreResponseResponse,
 )
 
-# Import ChromaDB functions
+# Import database functions
+from db import SessionStatus, get_all_sessions, get_session
 from system.database.chromaDB import (
     add_standard_questions,
     find_similar_candidates,
@@ -358,3 +362,75 @@ async def export_database_data(
     except Exception as e:
         logger.error(f"Error exporting data: {e}")
         raise DatabaseException(str(e)) from e
+
+
+@router.get("/sessions", response_model=SessionListResponse)
+async def list_all_sessions(
+    limit: Optional[int] = 50,
+    offset: int = 0,
+    status: Optional[str] = None,
+    logger: logging.Logger = Depends(get_logger),
+):
+    """
+    Get a list of all interview sessions with pagination.
+
+    Supports filtering by status and pagination for large datasets.
+    Useful for finding historical session IDs to view results.
+    """
+    try:
+        # Validate status if provided
+        status_filter = None
+        if status:
+            try:
+                status_filter = SessionStatus(status.lower())
+            except ValueError as e:
+                valid_statuses = [s.value for s in SessionStatus]
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid status. Valid options: {valid_statuses}",
+                ) from e
+
+        # Get sessions from database
+        with get_session() as db_session:
+            sessions = get_all_sessions(
+                db_session, limit=limit, offset=offset, status=status_filter
+            )
+
+            # Get total count for pagination info
+            # For simplicity, we'll use the current batch size as total
+            # In production, you might want a separate count query
+            total_count = len(sessions) + offset
+
+            # Convert to response format
+            session_items = []
+            for session in sessions:
+                session_items.append(
+                    SessionListItem(
+                        session_id=str(session.id),
+                        candidate_id=str(session.candidate_id),
+                        candidate_name=session.candidate.name,
+                        candidate_email=session.candidate.email,
+                        job_title=session.job_description.title,
+                        status=session.status.value,
+                        session_mode=session.session_mode.value,
+                        started_at=session.started_at,
+                        completed_at=session.completed_at,
+                        duration_seconds=session.duration_seconds,
+                        client_type=session.client_type.value,
+                    )
+                )
+
+            return SessionListResponse(
+                sessions=session_items,
+                total_count=total_count,
+                limit=limit or 50,
+                offset=offset,
+            )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error listing sessions: {e}")
+        raise HTTPException(
+            status_code=500, detail="Internal server error while listing sessions"
+        ) from e

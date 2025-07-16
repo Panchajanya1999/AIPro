@@ -91,7 +91,7 @@ class APIClient {
         return this.post('/interview/prepare-files', formData);
     }
 
-    async startInterview(sessionId, interviewMode = 'standard', multiVoice = false) {
+    async startInterview(sessionId, interviewMode = 'challenging', multiVoice = false) {
         return this.post(`/interview/${sessionId}/start`, {
             interview_mode: interviewMode,
             multi_voice: multiVoice

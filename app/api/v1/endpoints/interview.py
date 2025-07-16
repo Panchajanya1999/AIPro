@@ -49,7 +49,7 @@ from app.schemas.interview import (
 from utils.resources.resource_manager import ResourceManager
 
 # Create router
-router = APIRouter(prefix="/interview", tags=["Interview"])
+router = APIRouter(tags=["Interview"])
 
 
 @router.post("/prepare", response_model=InterviewPrepareResponse)

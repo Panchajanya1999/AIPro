@@ -1,0 +1,1107 @@
+// Main Application Logic for AIPPro Interview System
+
+// Initialize the application
+document.addEventListener('DOMContentLoaded', function() {
+    initializeApp();
+});
+
+function initializeApp() {
+    setupEventListeners();
+    setupFileUploadHandlers();
+    setupAudioRecorder();
+    loadInitialData();
+    
+    // Check system health on startup
+    checkSystemHealth();
+}
+
+// Event Listeners Setup
+function setupEventListeners() {
+    // Navigation
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.addEventListener('click', handleNavigation);
+    });
+
+    // Form submissions
+    document.getElementById('text-form').addEventListener('submit', handleTextFormSubmit);
+    document.getElementById('files-form').addEventListener('submit', handleFilesFormSubmit);
+
+    // Interview controls
+    document.getElementById('start-liveness')?.addEventListener('click', handleLivenessCheck);
+    document.getElementById('start-interview')?.addEventListener('click', handleStartInterview);
+    document.getElementById('start-recording')?.addEventListener('click', handleStartRecording);
+    document.getElementById('stop-recording')?.addEventListener('click', handleStopRecording);
+    document.getElementById('submit-answer')?.addEventListener('click', handleSubmitAnswer);
+    document.getElementById('finish-interview')?.addEventListener('click', handleFinishInterview);
+
+    // Results actions
+    document.getElementById('download-transcript')?.addEventListener('click', handleDownloadTranscript);
+
+    // Sessions filters
+    document.getElementById('status-filter')?.addEventListener('change', loadSessions);
+    document.getElementById('limit-filter')?.addEventListener('change', loadSessions);
+}
+
+// File Upload Handlers
+function setupFileUploadHandlers() {
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    fileInputs.forEach(input => {
+        input.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                updateFileUploadDisplay(input, file);
+            }
+        });
+    });
+}
+
+function updateFileUploadDisplay(input, file) {
+    const uploadDiv = input.closest('.file-upload');
+    const textDiv = uploadDiv.querySelector('.file-upload-text');
+    
+    textDiv.innerHTML = `
+        <i class="fas fa-file-alt"></i>
+        <span>${file.name} (${Utils.formatBytes(file.size)})</span>
+    `;
+    uploadDiv.style.borderColor = '#28a745';
+    uploadDiv.style.backgroundColor = '#f8fff8';
+}
+
+// Audio Recorder Setup
+function setupAudioRecorder() {
+    AppState.audioRecorder = new AudioRecorder();
+}
+
+// Navigation Handler
+function handleNavigation(e) {
+    e.preventDefault();
+    const targetPage = e.target.getAttribute('href').substring(1);
+    showPage(targetPage);
+}
+
+// Page Navigation
+function showPage(pageId) {
+    // Update navigation
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.classList.remove('active');
+    });
+    
+    const activeLink = document.querySelector(`a[href="#${pageId}"]`);
+    if (activeLink) {
+        activeLink.classList.add('active');
+    }
+
+    // Update pages
+    document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+    });
+    
+    const targetPage = document.getElementById(pageId);
+    if (targetPage) {
+        targetPage.classList.add('active');
+        AppState.currentPage = pageId;
+        
+        // Load page-specific data
+        loadPageData(pageId);
+    }
+}
+
+function loadPageData(pageId) {
+    switch(pageId) {
+        case 'sessions':
+            loadSessions();
+            break;
+        case 'database':
+            loadDatabaseStats();
+            break;
+        case 'system':
+            loadSystemHealth();
+            break;
+    }
+}
+
+// Upload Form Handlers
+function showUploadForm() {
+    showPage('upload');
+}
+
+function showTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.remove('active');
+    });
+    
+    document.querySelector(`button[onclick="showTab('${tabName}')"]`).classList.add('active');
+    document.getElementById(`${tabName}-tab`).classList.add('active');
+}
+
+async function handleTextFormSubmit(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const jobDescription = formData.get('job_description');
+    const resume = formData.get('resume');
+    
+    if (!jobDescription || !resume) {
+        ToastManager.error('Please fill in both job description and resume');
+        return;
+    }
+    
+    await prepareInterview(jobDescription, resume);
+}
+
+async function handleFilesFormSubmit(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const jdFile = formData.get('jd_file');
+    const resumeFile = formData.get('resume_file');
+    
+    if (!jdFile || !resumeFile) {
+        ToastManager.error('Please select both job description and resume files');
+        return;
+    }
+    
+    // Validate file types
+    if (!validateFileTypes(jdFile, resumeFile)) {
+        return;
+    }
+    
+    await prepareInterviewFiles(jdFile, resumeFile);
+}
+
+function validateFileTypes(jdFile, resumeFile) {
+    const allowedJdTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+    const allowedResumeTypes = ['application/pdf'];
+    
+    if (!allowedJdTypes.includes(jdFile.type)) {
+        ToastManager.error('Job description must be PDF, DOC, DOCX, or TXT');
+        return false;
+    }
+    
+    if (!allowedResumeTypes.includes(resumeFile.type)) {
+        ToastManager.error('Resume must be PDF');
+        return false;
+    }
+    
+    return true;
+}
+
+// Interview Preparation
+async function prepareInterview(jobDescription, resume) {
+    try {
+        LoadingOverlay.show('Preparing interview...');
+        
+        const response = await api.prepareInterview(jobDescription, resume);
+        
+        AppState.currentSession = response.session_id;
+        AppState.totalQuestions = response.questions.length;
+        AppState.currentQuestion = 1;
+        
+        displayInterviewSession(response);
+        showPage('interview');
+        
+        ToastManager.success('Interview prepared successfully!');
+    } catch (error) {
+        ToastManager.error(`Failed to prepare interview: ${error.message}`);
+        console.error('Interview preparation error:', error);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function prepareInterviewFiles(jdFile, resumeFile) {
+    try {
+        LoadingOverlay.show('Processing files and preparing interview...');
+        
+        const response = await api.prepareInterviewFiles(jdFile, resumeFile);
+        
+        AppState.currentSession = response.session_id;
+        AppState.totalQuestions = response.questions.length;
+        AppState.currentQuestion = 1;
+        
+        displayInterviewSession(response);
+        showPage('interview');
+        
+        ToastManager.success('Interview prepared successfully!');
+    } catch (error) {
+        ToastManager.error(`Failed to prepare interview: ${error.message}`);
+        console.error('Interview preparation error:', error);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displayInterviewSession(sessionData) {
+    document.getElementById('session-id-display').textContent = `Session ID: ${sessionData.session_id}`;
+    document.getElementById('interview-status').textContent = 'Status: Prepared';
+    
+    // Update candidate info
+    const candidateDetails = document.getElementById('candidate-details');
+    candidateDetails.innerHTML = `
+        <p><strong>Name:</strong> ${sessionData.candidate_name}</p>
+        <p><strong>Email:</strong> ${sessionData.candidate_email || 'N/A'}</p>
+        <p><strong>Position:</strong> ${sessionData.job_title}</p>
+    `;
+    
+    // Update progress
+    const progressDiv = document.getElementById('question-progress');
+    progressDiv.innerHTML = `
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p>Question 1 of ${sessionData.questions.length}</p>
+    `;
+    
+    // Store questions for later use
+    AppState.sessionQuestions = sessionData.questions;
+    
+    // Show first question
+    displayQuestion(sessionData.questions[0]);
+}
+
+function displayQuestion(question) {
+    document.getElementById('question-number').textContent = AppState.currentQuestion;
+    document.getElementById('question-text').textContent = question.question_text;
+    
+    // Update progress
+    const progress = ((AppState.currentQuestion - 1) / AppState.totalQuestions) * 100;
+    document.querySelector('.progress-fill').style.width = `${progress}%`;
+    document.querySelector('#question-progress p').textContent = `Question ${AppState.currentQuestion} of ${AppState.totalQuestions}`;
+}
+
+// Liveness Check
+async function handleLivenessCheck() {
+    try {
+        LoadingOverlay.show('Performing liveness check...');
+        
+        const response = await api.verifyLiveness(10, 0, false);
+        
+        const resultDiv = document.getElementById('liveness-result');
+        
+        if (response.success || response.liveness_passed) {
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    Liveness check passed! You may proceed with the interview.
+                </div>
+            `;
+            
+            // Show start interview button
+            document.getElementById('start-interview').style.display = 'inline-flex';
+            
+            ToastManager.success('Liveness check passed!');
+        } else {
+            resultDiv.innerHTML = `
+                <div class="alert alert-error">
+                    <i class="fas fa-exclamation-circle"></i>
+                    Liveness check failed. Please try again.
+                </div>
+            `;
+            
+            ToastManager.error('Liveness check failed. Please try again.');
+        }
+        
+        resultDiv.classList.add('show');
+        
+    } catch (error) {
+        document.getElementById('liveness-result').innerHTML = `
+            <div class="alert alert-error">
+                <i class="fas fa-exclamation-circle"></i>
+                Error during liveness check: ${error.message}
+            </div>
+        `;
+        
+        ToastManager.error(`Liveness check error: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+// Interview Controls
+async function handleStartInterview() {
+    try {
+        LoadingOverlay.show('Starting interview...');
+        
+        const response = await api.startInterview(AppState.currentSession);
+        
+        AppState.interviewStarted = true;
+        
+        // Hide liveness section and show interview content
+        document.getElementById('liveness-check').style.display = 'none';
+        document.getElementById('interview-content').style.display = 'block';
+        document.getElementById('start-interview').style.display = 'none';
+        
+        // Update status
+        document.getElementById('interview-status').textContent = 'Status: In Progress';
+        
+        ToastManager.success('Interview started successfully!');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to start interview: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function handleStartRecording() {
+    try {
+        // Initialize audio recorder if not already done
+        if (!AppState.audioRecorder.mediaRecorder) {
+            await AppState.audioRecorder.initialize();
+        }
+        
+        // Start recording
+        AppState.audioRecorder.start();
+        AppState.recordingState = 'recording';
+        AppState.recordingStartTime = Date.now();
+        
+        // Update UI
+        document.getElementById('start-recording').disabled = true;
+        document.getElementById('stop-recording').disabled = false;
+        document.getElementById('submit-answer').disabled = true;
+        
+        const statusDiv = document.getElementById('recording-status');
+        statusDiv.textContent = 'Recording...';
+        statusDiv.className = 'recording-status recording';
+        
+        // Start timer
+        startRecordingTimer();
+        
+        ToastManager.info('Recording started');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to start recording: ${error.message}`);
+        console.error('Recording start error:', error);
+    }
+}
+
+async function handleStopRecording() {
+    try {
+        const audioBlob = await AppState.audioRecorder.stop();
+        AppState.recordingState = 'ready';
+        AppState.recordedAudio = audioBlob;
+        
+        // Update UI
+        document.getElementById('start-recording').disabled = false;
+        document.getElementById('stop-recording').disabled = true;
+        document.getElementById('submit-answer').disabled = false;
+        
+        const statusDiv = document.getElementById('recording-status');
+        statusDiv.textContent = 'Recording ready to submit';
+        statusDiv.className = 'recording-status ready';
+        
+        // Stop timer
+        stopRecordingTimer();
+        
+        ToastManager.success('Recording stopped. Ready to submit.');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to stop recording: ${error.message}`);
+        console.error('Recording stop error:', error);
+    }
+}
+
+async function handleSubmitAnswer() {
+    if (!AppState.recordedAudio) {
+        ToastManager.error('No recording to submit');
+        return;
+    }
+    
+    try {
+        LoadingOverlay.show('Processing your answer...');
+        
+        const response = await api.recordAnswer(
+            AppState.currentSession,
+            AppState.currentQuestion,
+            AppState.recordedAudio
+        );
+        
+        displayResponse(response);
+        
+        // Move to next question or finish
+        if (AppState.currentQuestion < AppState.totalQuestions) {
+            setTimeout(() => {
+                AppState.currentQuestion++;
+                displayQuestion(AppState.sessionQuestions[AppState.currentQuestion - 1]);
+                resetRecordingInterface();
+            }, 3000);
+        } else {
+            // Interview complete
+            document.getElementById('finish-interview').style.display = 'inline-flex';
+            ToastManager.success('Interview completed! You can now view results.');
+        }
+        
+    } catch (error) {
+        ToastManager.error(`Failed to submit answer: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displayResponse(response) {
+    const responseSection = document.getElementById('response-section');
+    responseSection.style.display = 'block';
+    
+    document.getElementById('transcription').textContent = response.transcription;
+    
+    const gradeDisplay = document.getElementById('grade-display');
+    gradeDisplay.innerHTML = `
+        <span class="grade-score">${response.grade.grade}/${response.grade.max_grade}</span>
+        <span class="grade-category">${response.grade.grade_category}</span>
+    `;
+    
+    const feedbackDiv = document.getElementById('feedback');
+    feedbackDiv.innerHTML = response.grade.feedback || 'No feedback available';
+    
+    if (response.follow_up_question) {
+        setTimeout(() => {
+            ToastManager.info('Follow-up question generated');
+        }, 1000);
+    }
+}
+
+function resetRecordingInterface() {
+    document.getElementById('response-section').style.display = 'none';
+    document.getElementById('recording-status').textContent = '';
+    document.getElementById('recording-timer').textContent = '00:00';
+    document.getElementById('start-recording').disabled = false;
+    document.getElementById('stop-recording').disabled = true;
+    document.getElementById('submit-answer').disabled = true;
+    
+    AppState.recordedAudio = null;
+    AppState.recordingState = 'idle';
+}
+
+function startRecordingTimer() {
+    let seconds = 0;
+    AppState.recordingTimer = setInterval(() => {
+        seconds++;
+        document.getElementById('recording-timer').textContent = DateTimeUtils.formatTimer(seconds);
+    }, 1000);
+}
+
+function stopRecordingTimer() {
+    if (AppState.recordingTimer) {
+        clearInterval(AppState.recordingTimer);
+        AppState.recordingTimer = null;
+    }
+}
+
+async function handleFinishInterview() {
+    try {
+        LoadingOverlay.show('Finalizing interview...');
+        
+        const response = await api.getInterviewResults(AppState.currentSession);
+        
+        displayResults(response);
+        showPage('results');
+        
+        ToastManager.success('Interview completed successfully!');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to get interview results: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displayResults(results) {
+    document.getElementById('overall-score').textContent = `${results.average_grade.toFixed(1)}/10`;
+    document.getElementById('interview-status-result').textContent = results.overall_comment ? 'Completed' : 'Completed';
+    
+    // Performance comment
+    document.getElementById('performance-comment').innerHTML = results.overall_comment || 'No overall comment available';
+    
+    // Question-wise grades
+    const questionGrades = document.getElementById('question-grades');
+    questionGrades.innerHTML = '';
+    
+    if (results.grades && results.grades.length > 0) {
+        results.grades.forEach((grade, index) => {
+            const gradeItem = document.createElement('div');
+            gradeItem.className = 'question-grade-item';
+            gradeItem.innerHTML = `
+                <div>
+                    <strong>Question ${index + 1}:</strong>
+                    <span>${grade.question_text}</span>
+                </div>
+                <div class="grade-score" style="color: ${Utils.getScoreColor(grade.grade, grade.max_grade)}">
+                    ${grade.grade}/${grade.max_grade}
+                </div>
+            `;
+            questionGrades.appendChild(gradeItem);
+        });
+    }
+    
+    // Transcript
+    document.getElementById('full-transcript').innerHTML = results.transcript || 'No transcript available';
+}
+
+async function handleDownloadTranscript() {
+    try {
+        const response = await api.downloadTranscript(AppState.currentSession);
+        
+        const blob = new Blob([response], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `interview_transcript_${AppState.currentSession}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        ToastManager.success('Transcript downloaded successfully!');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to download transcript: ${error.message}`);
+    }
+}
+
+// Sessions Management
+async function loadSessions() {
+    try {
+        LoadingOverlay.show('Loading sessions...');
+        
+        const statusFilter = document.getElementById('status-filter')?.value || '';
+        const limit = parseInt(document.getElementById('limit-filter')?.value || '50');
+        
+        const response = await api.getAllSessions(limit, AppState.currentOffset, statusFilter || null);
+        
+        AppState.sessionsData = response.sessions;
+        AppState.totalSessions = response.total_count;
+        
+        displaySessions(response.sessions);
+        updateSessionsPagination(response);
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load sessions: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displaySessions(sessions) {
+    const tableContainer = document.getElementById('sessions-table');
+    
+    if (sessions.length === 0) {
+        tableContainer.innerHTML = `
+            <div class="empty-state">
+                <i class="fas fa-clipboard-list empty-state-icon"></i>
+                <h3 class="empty-state-title">No Sessions Found</h3>
+                <p class="empty-state-description">No interview sessions match your current filters.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    const columns = [
+        { key: 'session_id', title: 'Session ID' },
+        { key: 'candidate_name', title: 'Candidate' },
+        { key: 'candidate_email', title: 'Email' },
+        { key: 'job_title', title: 'Position' },
+        { 
+            key: 'status', 
+            title: 'Status',
+            render: (status) => TableRenderer.renderStatusBadge(status)
+        },
+        { key: 'session_mode', title: 'Mode' },
+        { 
+            key: 'started_at', 
+            title: 'Started',
+            render: (date) => date ? DateTimeUtils.formatDate(date) : 'N/A'
+        },
+        { 
+            key: 'duration_seconds', 
+            title: 'Duration',
+            render: (duration) => duration ? DateTimeUtils.formatDuration(duration) : 'N/A'
+        },
+        {
+            key: 'actions',
+            title: 'Actions',
+            render: (_, session) => `
+                <button class="btn btn-sm btn-primary" onclick="viewSessionDetails('${session.session_id}')">
+                    <i class="fas fa-eye"></i> View
+                </button>
+            `
+        }
+    ];
+    
+    const table = TableRenderer.createTable(sessions, columns);
+    tableContainer.innerHTML = '';
+    tableContainer.appendChild(table);
+}
+
+function updateSessionsPagination(response) {
+    const paginationDiv = document.getElementById('sessions-pagination');
+    const totalPages = Math.ceil(response.total_count / response.limit);
+    const currentPage = Math.floor(response.offset / response.limit) + 1;
+    
+    let paginationHTML = '';
+    
+    // Previous button
+    if (currentPage > 1) {
+        paginationHTML += `<button class="pagination-item" onclick="goToPage(${currentPage - 1})">Previous</button>`;
+    }
+    
+    // Page numbers
+    for (let i = Math.max(1, currentPage - 2); i <= Math.min(totalPages, currentPage + 2); i++) {
+        const activeClass = i === currentPage ? 'active' : '';
+        paginationHTML += `<button class="pagination-item ${activeClass}" onclick="goToPage(${i})">${i}</button>`;
+    }
+    
+    // Next button
+    if (currentPage < totalPages) {
+        paginationHTML += `<button class="pagination-item" onclick="goToPage(${currentPage + 1})">Next</button>`;
+    }
+    
+    paginationDiv.innerHTML = paginationHTML;
+}
+
+function goToPage(page) {
+    const limit = parseInt(document.getElementById('limit-filter')?.value || '50');
+    AppState.currentOffset = (page - 1) * limit;
+    loadSessions();
+}
+
+async function viewSessionDetails(sessionId) {
+    try {
+        LoadingOverlay.show('Loading session details...');
+        
+        const response = await api.getInterviewResults(sessionId);
+        
+        AppState.currentSession = sessionId;
+        displayResults(response);
+        showPage('results');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load session details: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+// Database Management
+async function loadDatabaseStats() {
+    try {
+        LoadingOverlay.show('Loading database statistics...');
+        
+        const response = await api.getDatabaseStats();
+        
+        const statsContent = document.getElementById('database-stats-content');
+        statsContent.innerHTML = `
+            <div class="stat-card">
+                <h4>Standard Questions</h4>
+                <div class="stat-value">${response.standard_questions_count}</div>
+            </div>
+            <div class="stat-card">
+                <h4>Candidate Responses</h4>
+                <div class="stat-value">${response.candidate_responses_count}</div>
+            </div>
+            <div class="stat-card">
+                <h4>Storage Size</h4>
+                <div class="stat-value">${response.storage_size_mb} MB</div>
+            </div>
+            <div class="stat-card">
+                <h4>Collections</h4>
+                <div class="stat-value">${response.collections.length}</div>
+            </div>
+        `;
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load database stats: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+// System Health
+async function loadSystemHealth() {
+    try {
+        LoadingOverlay.show('Checking system health...');
+        
+        const response = await api.getSystemHealth();
+        
+        displaySystemHealth(response);
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load system health: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displaySystemHealth(health) {
+    const healthContent = document.getElementById('system-health-content');
+    
+    const healthItems = [
+        { name: 'Database', status: health.database },
+        { name: 'Audio System', status: health.audio },
+        { name: 'TTS Service', status: health.tts },
+        { name: 'LLM Provider', status: health.llm_provider }
+    ];
+    
+    healthContent.innerHTML = healthItems.map(item => `
+        <div class="health-item">
+            <span>${item.name}</span>
+            <span class="health-status ${item.status}">${Utils.capitalizeFirst(item.status)}</span>
+        </div>
+    `).join('');
+}
+
+async function checkSystemHealth() {
+    try {
+        const response = await api.getSystemHealth();
+        
+        if (response.status !== 'healthy') {
+            ToastManager.warning('System health check detected issues. Please check the System page for details.');
+        }
+        
+    } catch (error) {
+        ToastManager.error('Failed to check system health');
+    }
+}
+
+// Utility Functions
+function loadInitialData() {
+    // Load any initial data needed for the application
+    if (AppState.currentPage === 'home') {
+        // Check for any active sessions
+        loadActiveSessions();
+    }
+}
+
+async function loadActiveSessions() {
+    try {
+        const response = await api.getActiveSessions();
+        
+        if (response.active_sessions && response.active_sessions.length > 0) {
+            ToastManager.info(`You have ${response.active_sessions.length} active session(s)`);
+        }
+        
+    } catch (error) {
+        console.error('Failed to load active sessions:', error);
+    }
+}
+
+// Database utility functions
+async function showQuestionBank() {
+    try {
+        LoadingOverlay.show('Loading question bank...');
+        
+        const response = await api.getQuestionBankStats();
+        
+        const content = document.getElementById('database-content');
+        content.innerHTML = `
+            <h4>Question Bank Statistics</h4>
+            <p>Total Questions: ${response.total_questions}</p>
+            <p>Job Roles: ${response.job_roles}</p>
+            <pre>${JSON.stringify(response.questions_by_role, null, 2)}</pre>
+        `;
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load question bank: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function showAddQuestions() {
+    const content = document.getElementById('database-content');
+    content.innerHTML = `
+        <h4>Add Questions to Bank</h4>
+        <form id="add-questions-form">
+            <div class="form-group">
+                <label>Job Title</label>
+                <input type="text" id="job-title" required>
+            </div>
+            <div class="form-group">
+                <label>Questions (one per line)</label>
+                <textarea id="questions-text" rows="10" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Questions</button>
+        </form>
+    `;
+    
+    document.getElementById('add-questions-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const jobTitle = document.getElementById('job-title').value;
+        const questionsText = document.getElementById('questions-text').value;
+        const questions = questionsText.split('\n').filter(q => q.trim().length > 0);
+        
+        try {
+            LoadingOverlay.show('Adding questions...');
+            
+            await api.addQuestionsToBank(jobTitle, questions);
+            
+            ToastManager.success('Questions added successfully!');
+            showQuestionBank();
+            
+        } catch (error) {
+            ToastManager.error(`Failed to add questions: ${error.message}`);
+        } finally {
+            LoadingOverlay.hide();
+        }
+    });
+}
+
+async function showSimilarResponses() {
+    const content = document.getElementById('database-content');
+    content.innerHTML = `
+        <h4>Find Similar Responses</h4>
+        <form id="similar-responses-form">
+            <div class="form-group">
+                <label>Response Text</label>
+                <textarea id="response-text" rows="5" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>Minimum Grade</label>
+                <input type="number" id="min-grade" min="0" max="10" value="0">
+            </div>
+            <button type="submit" class="btn btn-primary">Find Similar</button>
+        </form>
+        <div id="similar-responses-results"></div>
+    `;
+    
+    document.getElementById('similar-responses-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const responseText = document.getElementById('response-text').value;
+        const minGrade = parseInt(document.getElementById('min-grade').value);
+        
+        try {
+            LoadingOverlay.show('Finding similar responses...');
+            
+            const response = await api.findSimilarResponses(responseText, minGrade);
+            
+            const resultsDiv = document.getElementById('similar-responses-results');
+            resultsDiv.innerHTML = `
+                <h5>Found ${response.total_found} similar responses</h5>
+                ${response.similar_responses.map(item => `
+                    <div class="card" style="margin-bottom: 1rem;">
+                        <div class="card-body">
+                            <p><strong>Grade:</strong> ${item.grade}</p>
+                            <p><strong>Candidate:</strong> ${item.candidate_id}</p>
+                            <p><strong>Response:</strong> ${item.response}</p>
+                            ${item.question ? `<p><strong>Question:</strong> ${item.question}</p>` : ''}
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+            
+        } catch (error) {
+            ToastManager.error(`Failed to find similar responses: ${error.message}`);
+        } finally {
+            LoadingOverlay.hide();
+        }
+    });
+}
+
+async function showSimilarCandidates() {
+    const content = document.getElementById('database-content');
+    content.innerHTML = `
+        <h4>Find Similar Candidates</h4>
+        <form id="similar-candidates-form">
+            <div class="form-group">
+                <label>Combined Responses</label>
+                <textarea id="combined-responses" rows="10" required placeholder="Enter combined responses from a candidate..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Find Similar</button>
+        </form>
+        <div id="similar-candidates-results"></div>
+    `;
+    
+    document.getElementById('similar-candidates-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const combinedResponses = document.getElementById('combined-responses').value;
+        
+        try {
+            LoadingOverlay.show('Finding similar candidates...');
+            
+            const response = await api.findSimilarCandidates(combinedResponses);
+            
+            const resultsDiv = document.getElementById('similar-candidates-results');
+            resultsDiv.innerHTML = `
+                <h5>Found ${response.total_found} similar candidates</h5>
+                ${response.similar_candidates.map(candidate => `
+                    <div class="card" style="margin-bottom: 1rem;">
+                        <div class="card-body">
+                            <p><strong>Candidate ID:</strong> ${candidate.candidate_id}</p>
+                            <p><strong>Name:</strong> ${candidate.candidate_name || 'N/A'}</p>
+                            <p><strong>Similarity Score:</strong> ${candidate.similarity_score}</p>
+                            <p><strong>Average Grade:</strong> ${candidate.average_grade || 'N/A'}</p>
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+            
+        } catch (error) {
+            ToastManager.error(`Failed to find similar candidates: ${error.message}`);
+        } finally {
+            LoadingOverlay.hide();
+        }
+    });
+}
+
+async function exportData() {
+    try {
+        LoadingOverlay.show('Exporting data...');
+        
+        const response = await api.exportData();
+        
+        Utils.downloadJSON(response, `aippro_export_${new Date().toISOString().split('T')[0]}.json`);
+        
+        ToastManager.success('Data exported successfully!');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to export data: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function cleanupOldData() {
+    if (!confirm('Are you sure you want to cleanup old data? This action cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        LoadingOverlay.show('Cleaning up old data...');
+        
+        await api.cleanupOldData(30);
+        
+        ToastManager.success('Old data cleaned up successfully!');
+        loadDatabaseStats();
+        
+    } catch (error) {
+        ToastManager.error(`Failed to cleanup old data: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+// System utilities
+async function testAudio() {
+    try {
+        LoadingOverlay.show('Testing audio...');
+        
+        const response = await api.testAudio();
+        
+        const content = document.getElementById('system-content');
+        content.innerHTML = `
+            <h4>Audio Test Results</h4>
+            <div class="alert ${response.audio_working ? 'alert-success' : 'alert-error'}">
+                <strong>Status:</strong> ${response.audio_working ? 'Working' : 'Not Working'}
+            </div>
+            <p><strong>Message:</strong> ${response.message}</p>
+            <p><strong>Detected Level:</strong> ${response.detected_level}</p>
+        `;
+        
+    } catch (error) {
+        ToastManager.error(`Failed to test audio: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function showAudioDevices() {
+    try {
+        LoadingOverlay.show('Loading audio devices...');
+        
+        const response = await api.getAudioDevices();
+        
+        const content = document.getElementById('system-content');
+        content.innerHTML = `
+            <h4>Audio Devices</h4>
+            <p><strong>Default Device:</strong> ${response.default_device}</p>
+            <p><strong>Total Devices:</strong> ${response.total_devices}</p>
+            <h5>Input Devices:</h5>
+            <ul>
+                ${response.input_devices.map(device => `<li>${device}</li>`).join('')}
+            </ul>
+        `;
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load audio devices: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function showMemoryUsage() {
+    try {
+        LoadingOverlay.show('Loading memory usage...');
+        
+        const response = await api.getMemoryUsage();
+        
+        const content = document.getElementById('system-content');
+        content.innerHTML = `
+            <h4>Memory Usage</h4>
+            <div class="stat-card">
+                <h5>Memory Usage</h5>
+                <div class="stat-value">${response.memory_usage_mb} MB</div>
+            </div>
+            <div class="stat-card">
+                <h5>Active Sessions</h5>
+                <div class="stat-value">${response.active_sessions}</div>
+            </div>
+            <div class="stat-card">
+                <h5>Model Status</h5>
+                <div class="stat-value">${response.model_status}</div>
+            </div>
+        `;
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load memory usage: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+async function cleanupSessions() {
+    if (!confirm('Are you sure you want to cleanup sessions? This will terminate all active sessions.')) {
+        return;
+    }
+    
+    try {
+        LoadingOverlay.show('Cleaning up sessions...');
+        
+        const response = await api.cleanupSessions(true);
+        
+        ToastManager.success(`Cleaned up ${response.cleaned_sessions} sessions`);
+        
+        if (response.failed_cleanups > 0) {
+            ToastManager.warning(`${response.failed_cleanups} sessions failed to cleanup`);
+        }
+        
+        showMemoryUsage();
+        
+    } catch (error) {
+        ToastManager.error(`Failed to cleanup sessions: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+// Make functions globally available
+window.showPage = showPage;
+window.showUploadForm = showUploadForm;
+window.showTab = showTab;
+window.loadSessions = loadSessions;
+window.loadDatabaseStats = loadDatabaseStats;
+window.loadSystemHealth = loadSystemHealth;
+window.goToPage = goToPage;
+window.viewSessionDetails = viewSessionDetails;
+window.showQuestionBank = showQuestionBank;
+window.showAddQuestions = showAddQuestions;
+window.showSimilarResponses = showSimilarResponses;
+window.showSimilarCandidates = showSimilarCandidates;
+window.exportData = exportData;
+window.cleanupOldData = cleanupOldData;
+window.testAudio = testAudio;
+window.showAudioDevices = showAudioDevices;
+window.showMemoryUsage = showMemoryUsage;
+window.cleanupSessions = cleanupSessions;

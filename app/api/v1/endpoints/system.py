@@ -38,7 +38,7 @@ from app.schemas.system import (
 )
 
 # Create router
-router = APIRouter(prefix="/system", tags=["System"])
+router = APIRouter(tags=["System"])
 
 
 @router.get("/health", response_model=HealthCheckResponse)

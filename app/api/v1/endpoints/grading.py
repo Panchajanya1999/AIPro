@@ -26,7 +26,7 @@ from app.schemas.grading import (
 from system.interview.interview_engine import InterviewEngine
 
 # Create router
-router = APIRouter(prefix="/grading", tags=["Grading"])
+router = APIRouter(tags=["Grading"])
 
 
 @router.post("/grade", response_model=GradeResponseResponse)

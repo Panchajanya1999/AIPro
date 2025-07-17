@@ -93,6 +93,7 @@ class InterviewResultsResponse(BaseModel):
     similar_candidates: list[str]
     session_duration_seconds: float
     saved_paths: dict[str, str]
+    question_response_pairs: list[dict[str, Any]]
 
 
 class InterviewQuestionResponse(BaseModel):

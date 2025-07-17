@@ -768,31 +768,31 @@ async function handleFinishInterview() {
 function displayResults(results) {
     document.getElementById('overall-score').textContent = `${results.average_grade.toFixed(1)}/10`;
     document.getElementById('interview-status-result').textContent = results.overall_comment ? 'Completed' : 'Completed';
-    
+
     // Performance comment
     document.getElementById('performance-comment').innerHTML = results.overall_comment || 'No overall comment available';
-    
+
     // Question-wise grades
     const questionGrades = document.getElementById('question-grades');
     questionGrades.innerHTML = '';
-    
-    if (results.grades && results.grades.length > 0) {
-        results.grades.forEach((grade, index) => {
+
+    if (results.question_response_pairs && results.question_response_pairs.length > 0) {
+        results.question_response_pairs.forEach((pair, index) => {
             const gradeItem = document.createElement('div');
             gradeItem.className = 'question-grade-item';
             gradeItem.innerHTML = `
                 <div>
                     <strong>Question ${index + 1}:</strong>
-                    <span>${grade.question_text}</span>
+                    <span>${pair.question}</span>
                 </div>
-                <div class="grade-score" style="color: ${Utils.getScoreColor(grade.grade, grade.max_grade)}">
-                    ${grade.grade}/${grade.max_grade}
+                <div class="grade-score" style="color: ${Utils.getScoreColor(pair.final_grade, 10)}">
+                    ${pair.final_grade}/10
                 </div>
             `;
             questionGrades.appendChild(gradeItem);
         });
     }
-    
+
     // Transcript
     document.getElementById('full-transcript').innerHTML = results.transcript || 'No transcript available';
 }

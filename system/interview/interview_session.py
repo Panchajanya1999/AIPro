@@ -701,6 +701,8 @@ class InterviewSession:
                 "saved_paths": saved_paths,
                 "similar_candidates": similar_candidates,
                 "total_questions": len(self.questions),
+                "question_response_pairs": self.question_response_pairs,
+                "overall_comment": candidate_comment,
             }
 
         except Exception as e:

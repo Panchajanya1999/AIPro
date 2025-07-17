@@ -386,6 +386,7 @@ async def get_interview_results(
             similar_candidates=results.get("similar_candidates", []),
             session_duration_seconds=results["session_duration"],
             saved_paths=results["saved_paths"],
+            question_response_pairs=results.get("question_response_pairs", []),
         )
 
     except Exception as e:

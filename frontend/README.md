@@ -141,21 +141,6 @@ frontend/
    - You should see the AIPPro Interview System dashboard
    - All API endpoints should be accessible
 
-### Testing the Integration
-
-You can use the provided test script to verify everything is working:
-
-```bash
-# Run the integration test
-python test_frontend.py
-```
-
-This will:
-- Start the API server
-- Test all endpoints
-- Create sample data
-- Verify frontend files
-- Provide usage instructions
 
 ## Browser Requirements
 

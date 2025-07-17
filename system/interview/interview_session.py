@@ -279,7 +279,9 @@ class InterviewSession:
         """
         self.logger.info("Starting liveness verification...")
         # Use headless mode for non-interactive sessions
-        headless = getattr(self.config, "headless", False)  # Default to False for UI mode
+        headless = getattr(
+            self.config, "headless", False
+        )  # Default to False for UI mode
         camera_index = getattr(self.config, "camera_index", 0)
         liveness_timeout = getattr(self.config, "liveness_timeout", 30)
 
@@ -287,7 +289,7 @@ class InterviewSession:
             timeout=liveness_timeout, camera_index=camera_index, headless=headless
         )
 
-        if self.db_integration and hasattr(self.db_integration, 'session_id'):
+        if self.db_integration and hasattr(self.db_integration, "session_id"):
             try:
                 self.db_integration.update_liveness_check_status(passed)
                 self.logger.info(
@@ -684,8 +686,12 @@ class InterviewSession:
 
             # Calculate session duration
             if self.session_start_time and self.session_end_time:
-                if isinstance(self.session_start_time, datetime) and isinstance(self.session_end_time, datetime):
-                    duration = (self.session_end_time - self.session_start_time).total_seconds()
+                if isinstance(self.session_start_time, datetime) and isinstance(
+                    self.session_end_time, datetime
+                ):
+                    duration = (
+                        self.session_end_time - self.session_start_time
+                    ).total_seconds()
                 else:
                     duration = self.session_end_time - self.session_start_time
             else:

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIPPro Interview System</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/components.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <div class="container">
+                <div class="logo">
+                    <i class="fas fa-brain"></i>
+                    <h1>AIPPro Interview</h1>
+                </div>
+                <nav class="nav">
+                    <a href="#home" class="nav-link active">Home</a>
+                    <a href="#sessions" class="nav-link">Sessions</a>
+                    <a href="#database" class="nav-link">Database</a>
+                    <a href="#system" class="nav-link">System</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="main">
+            <div class="container">
+                <!-- Home Page -->
+                <section id="home" class="page active">
+                    <div class="hero">
+                        <h2>Welcome to AIPPro Interview System</h2>
+                        <p>Advanced AI-powered interview platform for comprehensive candidate evaluation</p>
+                    </div>
+
+                    <div class="actions">
+                        <div class="action-card">
+                            <div class="card-icon">
+                                <i class="fas fa-upload"></i>
+                            </div>
+                            <h3>Start New Interview</h3>
+                            <p>Upload job description and resume to begin the interview process</p>
+                            <button class="btn btn-primary" onclick="showUploadForm()">
+                                <i class="fas fa-play"></i> Start Interview
+                            </button>
+                        </div>
+
+                        <div class="action-card">
+                            <div class="card-icon">
+                                <i class="fas fa-list"></i>
+                            </div>
+                            <h3>View Sessions</h3>
+                            <p>Browse and manage all interview sessions</p>
+                            <button class="btn btn-secondary" onclick="showPage('sessions')">
+                                <i class="fas fa-eye"></i> View Sessions
+                            </button>
+                        </div>
+
+                        <div class="action-card">
+                            <div class="card-icon">
+                                <i class="fas fa-database"></i>
+                            </div>
+                            <h3>Database Management</h3>
+                            <p>Manage questions, responses, and analytics</p>
+                            <button class="btn btn-secondary" onclick="showPage('database')">
+                                <i class="fas fa-cog"></i> Manage Database
+                            </button>
+                        </div>
+
+                        <div class="action-card">
+                            <div class="card-icon">
+                                <i class="fas fa-heartbeat"></i>
+                            </div>
+                            <h3>System Health</h3>
+                            <p>Monitor system status and performance</p>
+                            <button class="btn btn-secondary" onclick="showPage('system')">
+                                <i class="fas fa-chart-line"></i> System Health
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Upload Form -->
+                <section id="upload" class="page">
+                    <div class="page-header">
+                        <button class="btn btn-link" onclick="showPage('home')">
+                            <i class="fas fa-arrow-left"></i> Back to Home
+                        </button>
+                        <h2>Start New Interview</h2>
+                    </div>
+
+                    <div class="upload-container">
+                        <div class="upload-tabs">
+                            <button class="tab-btn active" onclick="showTab('text')">Text Input</button>
+                            <button class="tab-btn" onclick="showTab('files')">File Upload</button>
+                        </div>
+
+                        <!-- Text Input Tab -->
+                        <div id="text-tab" class="tab-content active">
+                            <form id="text-form">
+                                <div class="form-group">
+                                    <label for="job-description">Job Description</label>
+                                    <textarea id="job-description" name="job_description" required 
+                                              placeholder="Enter the job description here..." rows="8"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="resume">Resume</label>
+                                    <textarea id="resume" name="resume" required 
+                                              placeholder="Enter the resume text here..." rows="8"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-rocket"></i> Prepare Interview
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- File Upload Tab -->
+                        <div id="files-tab" class="tab-content">
+                            <form id="files-form">
+                                <div class="form-group">
+                                    <label for="jd-file">Job Description File</label>
+                                    <div class="file-upload">
+                                        <input type="file" id="jd-file" name="jd_file" accept=".pdf,.doc,.docx,.txt" required>
+                                        <div class="file-upload-text">
+                                            <i class="fas fa-cloud-upload-alt"></i>
+                                            <span>Choose JD file (PDF, DOC, TXT)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="resume-file">Resume File</label>
+                                    <div class="file-upload">
+                                        <input type="file" id="resume-file" name="resume_file" accept=".pdf" required>
+                                        <div class="file-upload-text">
+                                            <i class="fas fa-cloud-upload-alt"></i>
+                                            <span>Choose Resume file (PDF only)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-rocket"></i> Prepare Interview
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Interview Page -->
+                <section id="interview" class="page">
+                    <div class="page-header">
+                        <button class="btn btn-link" onclick="showPage('home')">
+                            <i class="fas fa-arrow-left"></i> Back to Home
+                        </button>
+                        <h2>Interview Session</h2>
+                        <div class="session-info">
+                            <span id="session-id-display"></span>
+                            <span id="interview-status"></span>
+                        </div>
+                    </div>
+
+                    <div class="interview-container">
+                        <div class="interview-sidebar">
+                            <div class="candidate-info">
+                                <h3>Candidate Information</h3>
+                                <div id="candidate-details"></div>
+                            </div>
+                            <div class="interview-progress">
+                                <h3>Progress</h3>
+                                <div id="question-progress"></div>
+                            </div>
+                        </div>
+
+                        <div class="interview-main">
+                            <div id="liveness-check" class="liveness-section">
+                                <h3>Liveness Verification</h3>
+                                <p>Please position yourself in front of the camera and wait for verification</p>
+                                
+                                <div class="camera-selection">
+                                    <label for="camera-select">Select Camera:</label>
+                                    <select id="camera-select" class="form-control">
+                                        <option value="">Loading cameras...</option>
+                                    </select>
+                                </div>
+                                
+                                <button id="start-liveness" class="btn btn-primary">
+                                    <i class="fas fa-video"></i> Start Liveness Check
+                                </button>
+                                <button id="skip-liveness" class="btn btn-secondary">
+                                    <i class="fas fa-forward"></i> Skip Liveness Check
+                                </button>
+                                <div id="liveness-result" class="liveness-result"></div>
+                            </div>
+
+                            <div id="interview-content" class="interview-content" style="display: none;">
+                                <div class="question-section">
+                                    <h3>Question <span id="question-number">1</span></h3>
+                                    <div id="question-text" class="question-text"></div>
+                                </div>
+
+                                <div class="recording-section">
+                                    <div class="recording-controls">
+                                        <button id="start-recording" class="btn btn-primary">
+                                            <i class="fas fa-microphone"></i> Start Recording
+                                        </button>
+                                        <button id="stop-recording" class="btn btn-danger" disabled>
+                                            <i class="fas fa-stop"></i> Stop Recording
+                                        </button>
+                                        <button id="submit-answer" class="btn btn-success" disabled>
+                                            <i class="fas fa-paper-plane"></i> Submit Answer
+                                        </button>
+                                    </div>
+                                    <div id="recording-status" class="recording-status"></div>
+                                    <div id="recording-timer" class="recording-timer">00:00</div>
+                                </div>
+
+                                <div id="response-section" class="response-section" style="display: none;">
+                                    <h4>Your Response</h4>
+                                    <div id="transcription" class="transcription"></div>
+                                    <div id="grade-display" class="grade-display"></div>
+                                    <div id="feedback" class="feedback"></div>
+                                </div>
+                            </div>
+
+                            <div class="interview-actions">
+                                <button id="start-interview" class="btn btn-primary" style="display: none;">
+                                    <i class="fas fa-play"></i> Start Interview
+                                </button>
+                                <button id="finish-interview" class="btn btn-success" style="display: none;">
+                                    <i class="fas fa-check"></i> Finish Interview
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Results Page -->
+                <section id="results" class="page">
+                    <div class="page-header">
+                        <button class="btn btn-link" onclick="showPage('home')">
+                            <i class="fas fa-arrow-left"></i> Back to Home
+                        </button>
+                        <h2>Interview Results</h2>
+                    </div>
+
+                    <div class="results-container">
+                        <div class="results-summary">
+                            <div class="summary-card">
+                                <h3>Overall Score</h3>
+                                <div id="overall-score" class="score-display"></div>
+                            </div>
+                            <div class="summary-card">
+                                <h3>Interview Status</h3>
+                                <div id="interview-status-result" class="status-display"></div>
+                            </div>
+                        </div>
+
+                        <div class="results-details">
+                            <div class="results-section">
+                                <h3>Performance Analysis</h3>
+                                <div id="performance-comment" class="performance-comment"></div>
+                            </div>
+
+                            <div class="results-section">
+                                <h3>Question-wise Performance</h3>
+                                <div id="question-grades" class="question-grades"></div>
+                            </div>
+
+                            <div class="results-section">
+                                <h3>Full Transcript</h3>
+                                <div id="full-transcript" class="transcript"></div>
+                                <button id="download-transcript" class="btn btn-secondary">
+                                    <i class="fas fa-download"></i> Download Transcript
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sessions Page -->
+                <section id="sessions" class="page">
+                    <div class="page-header">
+                        <h2>Interview Sessions</h2>
+                        <button class="btn btn-primary" onclick="loadSessions()">
+                            <i class="fas fa-refresh"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="sessions-container">
+                        <div class="sessions-filters">
+                            <div class="filter-group">
+                                <label>Status:</label>
+                                <select id="status-filter">
+                                    <option value="">All</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="in_progress">In Progress</option>
+                                    <option value="completed">Completed</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Limit:</label>
+                                <select id="limit-filter">
+                                    <option value="10">10</option>
+                                    <option value="25">25</option>
+                                    <option value="50" selected>50</option>
+                                    <option value="100">100</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="sessions-table" class="sessions-table"></div>
+                        <div id="sessions-pagination" class="pagination"></div>
+                    </div>
+                </section>
+
+                <!-- Database Page -->
+                <section id="database" class="page">
+                    <div class="page-header">
+                        <h2>Database Management</h2>
+                        <button class="btn btn-primary" onclick="loadDatabaseStats()">
+                            <i class="fas fa-refresh"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="database-container">
+                        <div class="database-stats">
+                            <h3>Database Statistics</h3>
+                            <div id="database-stats-content" class="stats-content"></div>
+                        </div>
+
+                        <div class="database-actions">
+                            <div class="action-section">
+                                <h3>Question Bank Management</h3>
+                                <div class="action-buttons">
+                                    <button class="btn btn-secondary" onclick="showQuestionBank()">
+                                        <i class="fas fa-question"></i> View Question Bank
+                                    </button>
+                                    <button class="btn btn-secondary" onclick="showAddQuestions()">
+                                        <i class="fas fa-plus"></i> Add Questions
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="action-section">
+                                <h3>Response Analysis</h3>
+                                <div class="action-buttons">
+                                    <button class="btn btn-secondary" onclick="showSimilarResponses()">
+                                        <i class="fas fa-search"></i> Find Similar Responses
+                                    </button>
+                                    <button class="btn btn-secondary" onclick="showSimilarCandidates()">
+                                        <i class="fas fa-users"></i> Find Similar Candidates
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="action-section">
+                                <h3>Data Management</h3>
+                                <div class="action-buttons">
+                                    <button class="btn btn-secondary" onclick="exportData()">
+                                        <i class="fas fa-download"></i> Export Data
+                                    </button>
+                                    <button class="btn btn-warning" onclick="cleanupOldData()">
+                                        <i class="fas fa-trash"></i> Cleanup Old Data
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="database-content" class="database-content"></div>
+                    </div>
+                </section>
+
+                <!-- System Page -->
+                <section id="system" class="page">
+                    <div class="page-header">
+                        <h2>System Health & Management</h2>
+                        <button class="btn btn-primary" onclick="loadSystemHealth()">
+                            <i class="fas fa-refresh"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="system-container">
+                        <div class="system-health">
+                            <h3>System Health</h3>
+                            <div id="system-health-content" class="health-content"></div>
+                        </div>
+
+                        <div class="system-info">
+                            <h3>System Information</h3>
+                            <div id="system-info-content" class="info-content"></div>
+                        </div>
+
+                        <div class="system-actions">
+                            <h3>System Management</h3>
+                            <div class="action-buttons">
+                                <button class="btn btn-secondary" onclick="testAudio()">
+                                    <i class="fas fa-microphone"></i> Test Audio
+                                </button>
+                                <button class="btn btn-secondary" onclick="showAudioDevices()">
+                                    <i class="fas fa-volume-up"></i> Audio Devices
+                                </button>
+                                <button class="btn btn-secondary" onclick="showMemoryUsage()">
+                                    <i class="fas fa-memory"></i> Memory Usage
+                                </button>
+                                <button class="btn btn-warning" onclick="cleanupSessions()">
+                                    <i class="fas fa-broom"></i> Cleanup Sessions
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="system-content" class="system-content"></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <div class="container">
+                <p>&copy; 2024 AIPPro Interview System. All rights reserved.</p>
+            </div>
+        </footer>
+
+        <!-- Loading Overlay -->
+        <div id="loading-overlay" class="loading-overlay">
+            <div class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading...</p>
+            </div>
+        </div>
+
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="toast-container"></div>
+    </div>
+
+    <script src="assets/js/api.js?v=1.0"></script>
+    <script src="assets/js/components.js?v=1.0"></script>
+    <script src="assets/js/app.js?v=1.0"></script>
+</body>
+</html>

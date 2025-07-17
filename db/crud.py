@@ -147,6 +147,7 @@ def create_interview_session(
     session_mode: SessionMode = SessionMode.STANDARD,
     client_type: ClientType = ClientType.TERMINAL,
     config: Optional[dict] = None,
+    liveness_check_passed: bool = False,
 ) -> InterviewSession:
     """Create a new interview session"""
     interview_session = InterviewSession(
@@ -156,6 +157,7 @@ def create_interview_session(
         client_type=client_type,
         config=config or {},
         status=SessionStatus.PENDING,
+        liveness_check_passed=liveness_check_passed,
     )
     session.add(interview_session)
     session.flush()
@@ -200,6 +202,17 @@ def update_session_status(
     return interview_session
 
 
+def update_liveness_check_status(
+    session: Session, session_id: uuid.UUID, passed: bool
+) -> Optional[InterviewSession]:
+    """Update the liveness check status for a session."""
+    interview_session = get_session_by_id(session, session_id)
+    if interview_session:
+        interview_session.liveness_check_passed = passed
+        session.flush()
+    return interview_session
+
+
 def get_active_sessions(session: Session) -> list[InterviewSession]:
     """Get all active interview sessions"""
     return (
@@ -207,6 +220,30 @@ def get_active_sessions(session: Session) -> list[InterviewSession]:
         .filter(InterviewSession.status == SessionStatus.IN_PROGRESS)
         .all()
     )
+
+
+def get_all_sessions(
+    session: Session,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    status: Optional[SessionStatus] = None,
+) -> list[InterviewSession]:
+    """Get all interview sessions with optional filtering and pagination"""
+    query = session.query(InterviewSession).join(Candidate).join(JobDescription)
+
+    if status:
+        query = query.filter(InterviewSession.status == status)
+
+    # Order by most recent first (use started_at or id as proxy for creation time)
+    query = query.order_by(InterviewSession.started_at.desc().nullslast())
+
+    if offset:
+        query = query.offset(offset)
+
+    if limit:
+        query = query.limit(limit)
+
+    return query.all()
 
 
 # Question CRUD

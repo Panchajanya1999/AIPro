@@ -35,10 +35,11 @@ from app.schemas.system import (
     SessionCleanupResponse,
     SystemConfigResponse,
     TestAudioResponse,
+    TTSRequest,
 )
 
 # Create router
-router = APIRouter(prefix="/system", tags=["System"])
+router = APIRouter(tags=["System"])
 
 
 @router.get("/health", response_model=HealthCheckResponse)
@@ -132,11 +133,17 @@ async def get_audio_devices(logger: logging.Logger = Depends(get_logger)):
     try:
         devices = sd.query_devices()
         input_devices = []
-        default_device = (
-            sd.default.device[0]
-            if isinstance(sd.default.device, tuple)
-            else sd.default.device
-        )
+        # Handle default device properly - it can be a tuple (input, output) or single value
+        default_device = None
+        try:
+            if hasattr(sd.default.device, "__getitem__"):
+                # Use input device (first element) for input device list
+                default_device = int(sd.default.device[0])
+            else:
+                default_device = int(sd.default.device)
+        except (IndexError, TypeError, ValueError):
+            # If there's any issue accessing default device, set to None
+            default_device = None
 
         for idx, device in enumerate(devices):
             if device["max_input_channels"] > 0:
@@ -426,4 +433,36 @@ async def get_recent_logs(
 
     except Exception as e:
         logger.error(f"Error getting logs: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/tts/speak")
+async def speak_text(
+    request: TTSRequest,
+    config=Depends(get_system_config),
+    logger: logging.Logger = Depends(get_logger),
+):
+    """
+    Generate TTS audio for given text.
+
+    Returns audio file or streaming response for text-to-speech.
+    """
+    try:
+        from system.tts.tts_handler import TTSHandler
+
+        # Initialize TTS handler
+        tts_handler = TTSHandler(config, logger)
+
+        # Generate TTS audio
+        tts_handler.speak_with_emotion(request.text, request.emotion)
+
+        return {
+            "message": "TTS generated successfully",
+            "text": request.text,
+            "emotion": request.emotion,
+            "provider": tts_handler.tts_provider.value,
+        }
+
+    except Exception as e:
+        logger.error(f"TTS error: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e

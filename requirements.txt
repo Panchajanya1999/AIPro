@@ -15,3 +15,7 @@ scipy==1.15.3
 sounddevice==0.5.1
 SQLAlchemy==2.0.41
 urllib3==2.4.0
+opencv-python
+dlib
+fastapi
+uvicorn

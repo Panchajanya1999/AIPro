@@ -27,6 +27,7 @@ from db.crud import (
     create_session_result,
     get_organization_by_name,
     get_questions_from_bank,
+    update_liveness_check_status,
     update_session_status,
 )
 from db.crud import get_similar_candidates as db_get_similar_candidates
@@ -458,4 +459,21 @@ class DatabaseIntegration:
 
         except Exception as e:
             logger.error(f"Failed to end session: {e}")
+            return False
+
+    def update_liveness_check_status(self, passed: bool) -> bool:
+        """Update the liveness check status for the current session."""
+        if not self.current_session_id:
+            logger.warning("No active session to update liveness status.")
+            return False
+
+        try:
+            with get_session() as session:
+                update_liveness_check_status(session, self.current_session_id, passed)
+                logger.info(
+                    f"Updated liveness check status to {passed} for session {self.current_session_id}"
+                )
+                return True
+        except Exception as e:
+            logger.error(f"Failed to update liveness check status: {e}")
             return False

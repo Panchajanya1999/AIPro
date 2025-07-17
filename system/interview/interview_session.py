@@ -25,6 +25,7 @@ from system.utils.unique_identifier import (
     save_interview_data,
     save_interview_session,
 )
+from system.verification.liveness import check_liveness
 from utils import ValidationError, quiet_chromadb, suppress_specific_warnings
 from utils.memory.memory_utils import MemoryManager
 from utils.resources.resource_manager import ResourceManager
@@ -228,6 +229,7 @@ class InterviewSession:
             True if successful, False otherwise
         """
         try:
+            self.logger.info("Preparing for interview...")
             # Generate candidate ID
             self.candidate_id = generate_candidate_id()
             self.logger.info(f"Generated candidate ID: {self.candidate_id}")
@@ -267,6 +269,43 @@ class InterviewSession:
         except Exception as e:
             self.logger.error(f"Error preparing interview: {e}")
             return False
+
+    def verify_candidate_liveness(self) -> bool:
+        """
+        Performs a liveness check on the candidate.
+
+        Returns:
+            True if the liveness check is passed, False otherwise.
+        """
+        self.logger.info("Starting liveness verification...")
+        # Use headless mode for non-interactive sessions
+        headless = getattr(
+            self.config, "headless", False
+        )  # Default to False for UI mode
+        camera_index = getattr(self.config, "camera_index", 0)
+        liveness_timeout = getattr(self.config, "liveness_timeout", 30)
+
+        passed = check_liveness(
+            timeout=liveness_timeout, camera_index=camera_index, headless=headless
+        )
+
+        if self.db_integration and hasattr(self.db_integration, "session_id"):
+            try:
+                self.db_integration.update_liveness_check_status(passed)
+                self.logger.info(
+                    f"Liveness check result for session {self.db_integration.session_id} updated to {passed}."
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Failed to update liveness check status in the database: {e}"
+                )
+
+        if not passed:
+            self.logger.warning("Liveness check failed.")
+            return False
+
+        self.logger.info("Liveness check passed.")
+        return True
 
     def conduct_interview(
         self, resource_manager: ResourceManager, memory_manager: MemoryManager
@@ -647,9 +686,14 @@ class InterviewSession:
 
             # Calculate session duration
             if self.session_start_time and self.session_end_time:
-                duration = (
-                    self.session_end_time - self.session_start_time
-                ).total_seconds()
+                if isinstance(self.session_start_time, datetime) and isinstance(
+                    self.session_end_time, datetime
+                ):
+                    duration = (
+                        self.session_end_time - self.session_start_time
+                    ).total_seconds()
+                else:
+                    duration = self.session_end_time - self.session_start_time
             else:
                 duration = 0
 
@@ -663,6 +707,8 @@ class InterviewSession:
                 "saved_paths": saved_paths,
                 "similar_candidates": similar_candidates,
                 "total_questions": len(self.questions),
+                "question_response_pairs": self.question_response_pairs,
+                "overall_comment": candidate_comment,
             }
 
         except Exception as e:

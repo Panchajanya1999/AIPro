@@ -684,9 +684,10 @@ class InterviewSession:
 
             # Calculate session duration
             if self.session_start_time and self.session_end_time:
-                duration = (
-                    self.session_end_time - self.session_start_time
-                ).total_seconds()
+                if isinstance(self.session_start_time, datetime) and isinstance(self.session_end_time, datetime):
+                    duration = (self.session_end_time - self.session_start_time).total_seconds()
+                else:
+                    duration = self.session_end_time - self.session_start_time
             else:
                 duration = 0
 

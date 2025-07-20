@@ -332,16 +332,33 @@ async def submit_answer(
         session.response_times.append(response_time)
         session.grades.append(grade)
         
-        # Initialize last follow-up question tracking if not exists
+        # Initialize follow-up tracking if not exists
         if not hasattr(session, 'last_follow_up_question'):
             session.last_follow_up_question = None
+        if not hasattr(session, 'current_parent_question'):
+            session.current_parent_question = None
+        if not hasattr(session, 'expected_question_number'):
+            session.expected_question_number = 1
         
-        # Check if this is a follow-up by comparing with the last generated follow-up
-        is_follow_up = (session.last_follow_up_question and 
-                       question == session.last_follow_up_question and 
-                       len(session.question_response_pairs) > 0)
+        # Determine if this is a follow-up based on multiple criteria
+        is_follow_up = False
         
-        if is_follow_up:
+        # Method 1: Check if the question matches the last generated follow-up
+        if (session.last_follow_up_question and 
+            question == session.last_follow_up_question):
+            is_follow_up = True
+        
+        # Method 2: Check if question_number hasn't advanced but we have existing questions
+        elif (len(session.question_response_pairs) > 0 and 
+              question_number == session.expected_question_number - 1):
+            is_follow_up = True
+            
+        # Method 3: Check if this is the same question as a recent parent (duplicate detection)
+        elif (len(session.question_response_pairs) > 0 and
+              question == session.question_response_pairs[-1]['question']):
+            is_follow_up = True
+        
+        if is_follow_up and len(session.question_response_pairs) > 0:
             # This is a follow-up question - add to the most recent parent question
             latest_qr_pair = session.question_response_pairs[-1]
             latest_qr_pair['follow_ups'].append((question, transcription))
@@ -353,6 +370,8 @@ async def submit_answer(
             # Recalculate final grade
             all_grades = [latest_qr_pair['grades']['parent']] + [f['grade'] for f in latest_qr_pair['grades']['follow_ups']]
             latest_qr_pair['final_grade'] = round(sum(all_grades) / len(all_grades), 2)
+            
+            print(f"[DEBUG] Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}")
         else:
             # This is a parent question
             session.question_response_pairs.append({
@@ -362,6 +381,10 @@ async def submit_answer(
                 "grades": {"parent": grade, "follow_ups": []},
                 "final_grade": grade
             })
+            session.current_parent_question = question
+            session.expected_question_number = question_number + 1
+            
+            print(f"[DEBUG] Added new parent question. Total parent questions: {len(session.question_response_pairs)}")
         
         # Update the last follow-up question for next iteration
         session.last_follow_up_question = follow_up

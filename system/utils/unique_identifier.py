@@ -103,25 +103,47 @@ def save_interview_session(
     if extra_metadata:
         session_metadata.update(extra_metadata)
 
-    # Add each question and response to metadata
+    # Add each question and response to metadata with proper structure
+    question_counter = 1
     for i, qr_data in enumerate(question_response_pairs, 1):
-        question_data = {
-            "question_number": i,
+        # Add parent question
+        parent_question_data = {
+            "question_id": f"q{question_counter}",
+            "question_number": question_counter,
+            "question_type": "parent",
+            "parent_question_id": None,
             "question": qr_data["question"],
             "response": qr_data["response"],
-            "follow_ups": qr_data["follow_ups"],
-            "grades": qr_data.get(
-                "grades",
-                {  # Add nested grades structure
-                    "parent": grades[i - 1],
-                    "follow_ups": [],
-                },
-            ),
-            "final_grade": qr_data.get(
-                "final_grade", grades[i - 1]
-            ),  # Use final averaged grade
+            "grade": qr_data.get("grades", {}).get("parent", grades[i - 1] if i <= len(grades) else 0),
+            "response_time": None  # Will be filled if available
         }
-        session_metadata["questions"].append(question_data)
+        session_metadata["questions"].append(parent_question_data)
+        parent_question_id = f"q{question_counter}"
+        question_counter += 1
+        
+        # Add follow-up questions as separate entries
+        follow_ups = qr_data.get("follow_ups", [])
+        follow_up_grades = qr_data.get("grades", {}).get("follow_ups", [])
+        
+        for j, (follow_up_question, follow_up_response) in enumerate(follow_ups):
+            follow_up_grade = follow_up_grades[j].get("grade", 0) if j < len(follow_up_grades) else 0
+            
+            follow_up_data = {
+                "question_id": f"q{question_counter}",
+                "question_number": question_counter,
+                "question_type": "follow_up", 
+                "parent_question_id": parent_question_id,
+                "question": follow_up_question,
+                "response": follow_up_response,
+                "grade": follow_up_grade,
+                "response_time": None
+            }
+            session_metadata["questions"].append(follow_up_data)
+            question_counter += 1
+        
+        # Add summary for the parent question with final averaged grade
+        parent_question_data["final_grade"] = qr_data.get("final_grade", grades[i - 1] if i <= len(grades) else 0)
+        parent_question_data["follow_up_count"] = len(follow_ups)
 
     # Add final comment
     session_metadata["overall_comment"] = candidate_comment

@@ -103,9 +103,18 @@ def save_interview_session(
     if extra_metadata:
         session_metadata.update(extra_metadata)
 
+    # Extract response times for mapping
+    response_times = extra_metadata.get("response_times", []) if extra_metadata else []
+    
     # Add each question and response to metadata with proper structure
     question_counter = 1
+    response_time_index = 0
+    
     for i, qr_data in enumerate(question_response_pairs, 1):
+        # Get response time for this parent question
+        parent_response_time = response_times[response_time_index] if response_time_index < len(response_times) else None
+        response_time_index += 1
+        
         # Add parent question
         parent_question_data = {
             "question_id": f"q{question_counter}",
@@ -115,7 +124,7 @@ def save_interview_session(
             "question": qr_data["question"],
             "response": qr_data["response"],
             "grade": qr_data.get("grades", {}).get("parent", grades[i - 1] if i <= len(grades) else 0),
-            "response_time": None  # Will be filled if available
+            "response_time": parent_response_time
         }
         session_metadata["questions"].append(parent_question_data)
         parent_question_id = f"q{question_counter}"
@@ -128,6 +137,10 @@ def save_interview_session(
         for j, (follow_up_question, follow_up_response) in enumerate(follow_ups):
             follow_up_grade = follow_up_grades[j].get("grade", 0) if j < len(follow_up_grades) else 0
             
+            # Get response time for this follow-up (if available)
+            follow_up_response_time = response_times[response_time_index] if response_time_index < len(response_times) else None
+            response_time_index += 1
+            
             follow_up_data = {
                 "question_id": f"q{question_counter}",
                 "question_number": question_counter,
@@ -136,7 +149,7 @@ def save_interview_session(
                 "question": follow_up_question,
                 "response": follow_up_response,
                 "grade": follow_up_grade,
-                "response_time": None
+                "response_time": follow_up_response_time
             }
             session_metadata["questions"].append(follow_up_data)
             question_counter += 1

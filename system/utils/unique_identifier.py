@@ -136,18 +136,27 @@ def save_interview_session(
     transcript += f"Candidate: {candidate_name}\n"
     transcript += f"Position: {job_title}\n\n"
     transcript += "Questions and Responses:\n"
+    
+    # Debug: Log the number of questions
+    print(f"[DEBUG] Number of question_response_pairs: {len(question_response_pairs)}")
 
-    for i, qr_data in enumerate(question_response_pairs, 1):
-        transcript += f"Question {i}: {qr_data['question']}\n"
-        transcript += f"Candidate Response: {qr_data['response']}\n"
+    if not question_response_pairs:
+        transcript += "[No questions and responses recorded]\n\n"
+    else:
+        for i, qr_data in enumerate(question_response_pairs, 1):
+            transcript += f"\nQuestion {i}: {qr_data['question']}\n"
+            transcript += f"Candidate Response: {qr_data['response']}\n"
 
-        for j, (follow_up, follow_up_response) in enumerate(qr_data["follow_ups"], 1):
-            transcript += f"Follow-up {j}: {follow_up}\n"
-            transcript += f"Follow-up Response {j}: {follow_up_response}\n"
+            if qr_data.get("follow_ups"):
+                for j, (follow_up, follow_up_response) in enumerate(qr_data["follow_ups"], 1):
+                    transcript += f"  Follow-up {j}: {follow_up}\n"
+                    transcript += f"  Follow-up Response {j}: {follow_up_response}\n"
 
-        transcript += f"Grade: {grades[i - 1]}/10\n\n"
+            # Use final_grade if available, otherwise fall back to grades list
+            grade = qr_data.get("final_grade", grades[i - 1] if i <= len(grades) else "N/A")
+            transcript += f"Grade: {grade}/10\n"
 
-    transcript += f"Average Grade: {average_grade}/10\n\n"
+    transcript += f"\nAverage Grade: {average_grade}/10\n\n"
     transcript += "Overall Comment:\n"
     transcript += f"{candidate_comment}\n"
 

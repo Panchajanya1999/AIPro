@@ -331,6 +331,15 @@ async def submit_answer(
         # Store in session (simplified for now)
         session.response_times.append(response_time)
         session.grades.append(grade)
+        
+        # Store question-response pair for transcript generation
+        session.question_response_pairs.append({
+            "question": question,
+            "response": transcription,
+            "follow_ups": [],  # Follow-ups would be handled separately in API flow
+            "grades": {"parent": grade, "follow_ups": []},
+            "final_grade": grade
+        })
 
         # Store in database
         session.interview_engine.store_candidate_response_in_db(
@@ -365,6 +374,14 @@ async def get_interview_results(
         raise SessionNotFoundException(session_id)
 
     try:
+        # Check if interview has been conducted
+        if not session.question_response_pairs:
+            logger.warning(f"Session {session_id} has no Q&A data when getting results")
+            raise HTTPException(
+                status_code=400,
+                detail="Interview has not been conducted yet. Please complete the interview questions first."
+            )
+        
         # Finalize interview if not already done
         if not session.session_end_time:
             session.session_end_time = time.time()

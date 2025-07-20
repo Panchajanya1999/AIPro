@@ -114,3 +114,11 @@ class SessionCleanupResponse(BaseModel):
     cleaned_sessions: list[str]
     failed_cleanups: list[dict[str, str]]
     remaining_active: int
+
+
+class TTSRequest(BaseModel):
+    """Request for TTS generation"""
+
+    text: str = Field(..., description="Text to convert to speech")
+    voice: Optional[str] = Field(None, description="Voice to use for TTS")
+    emotion: Optional[str] = Field(None, description="Emotion for TTS")

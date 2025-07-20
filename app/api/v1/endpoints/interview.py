@@ -332,14 +332,39 @@ async def submit_answer(
         session.response_times.append(response_time)
         session.grades.append(grade)
         
-        # Store question-response pair for transcript generation
-        session.question_response_pairs.append({
-            "question": question,
-            "response": transcription,
-            "follow_ups": [],  # Follow-ups would be handled separately in API flow
-            "grades": {"parent": grade, "follow_ups": []},
-            "final_grade": grade
-        })
+        # Initialize last follow-up question tracking if not exists
+        if not hasattr(session, 'last_follow_up_question'):
+            session.last_follow_up_question = None
+        
+        # Check if this is a follow-up by comparing with the last generated follow-up
+        is_follow_up = (session.last_follow_up_question and 
+                       question == session.last_follow_up_question and 
+                       len(session.question_response_pairs) > 0)
+        
+        if is_follow_up:
+            # This is a follow-up question - add to the most recent parent question
+            latest_qr_pair = session.question_response_pairs[-1]
+            latest_qr_pair['follow_ups'].append((question, transcription))
+            latest_qr_pair['grades']['follow_ups'].append({
+                "question": question,
+                "response": transcription,
+                "grade": grade
+            })
+            # Recalculate final grade
+            all_grades = [latest_qr_pair['grades']['parent']] + [f['grade'] for f in latest_qr_pair['grades']['follow_ups']]
+            latest_qr_pair['final_grade'] = round(sum(all_grades) / len(all_grades), 2)
+        else:
+            # This is a parent question
+            session.question_response_pairs.append({
+                "question": question,
+                "response": transcription,
+                "follow_ups": [],
+                "grades": {"parent": grade, "follow_ups": []},
+                "final_grade": grade
+            })
+        
+        # Update the last follow-up question for next iteration
+        session.last_follow_up_question = follow_up
 
         # Store in database
         session.interview_engine.store_candidate_response_in_db(

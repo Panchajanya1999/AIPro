@@ -332,6 +332,71 @@ async def submit_answer(
         session.response_times.append(response_time)
         session.grades.append(grade)
 
+        # Initialize follow-up tracking if not exists
+        if not hasattr(session, "last_follow_up_question"):
+            session.last_follow_up_question = None
+        if not hasattr(session, "current_parent_question"):
+            session.current_parent_question = None
+        if not hasattr(session, "expected_question_number"):
+            session.expected_question_number = 1
+
+        # Determine if this is a follow-up based on multiple criteria
+        is_follow_up = False
+
+        # Method 1: Check if the question matches the last generated follow-up
+        if (
+            (
+                session.last_follow_up_question
+                and question == session.last_follow_up_question
+            )
+            or (
+                len(session.question_response_pairs) > 0
+                and question_number == session.expected_question_number - 1
+            )
+            or (
+                len(session.question_response_pairs) > 0
+                and question == session.question_response_pairs[-1]["question"]
+            )
+        ):
+            is_follow_up = True
+
+        if is_follow_up and len(session.question_response_pairs) > 0:
+            # This is a follow-up question - add to the most recent parent question
+            latest_qr_pair = session.question_response_pairs[-1]
+            latest_qr_pair["follow_ups"].append((question, transcription))
+            latest_qr_pair["grades"]["follow_ups"].append(
+                {"question": question, "response": transcription, "grade": grade}
+            )
+            # Recalculate final grade
+            all_grades = [latest_qr_pair["grades"]["parent"]] + [
+                f["grade"] for f in latest_qr_pair["grades"]["follow_ups"]
+            ]
+            latest_qr_pair["final_grade"] = round(sum(all_grades) / len(all_grades), 2)
+
+            print(
+                f"[DEBUG] Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}"
+            )
+        else:
+            # This is a parent question
+            session.question_response_pairs.append(
+                {
+                    "question": question,
+                    "response": transcription,
+                    "follow_ups": [],
+                    "grades": {"parent": grade, "follow_ups": []},
+                    "final_grade": grade,
+                }
+            )
+            session.current_parent_question = question
+            session.expected_question_number = question_number + 1
+
+            print(
+                f"[DEBUG] Added new parent question. Total parent questions: {len(session.question_response_pairs)}"
+            )
+
+        # Update the last follow-up question for next iteration
+        session.last_follow_up_question = follow_up
+
         # Store in database
         session.interview_engine.store_candidate_response_in_db(
             question, transcription, grade, session.candidate_id
@@ -365,6 +430,14 @@ async def get_interview_results(
         raise SessionNotFoundException(session_id)
 
     try:
+        # Check if interview has been conducted
+        if not session.question_response_pairs:
+            logger.warning(f"Session {session_id} has no Q&A data when getting results")
+            raise HTTPException(
+                status_code=400,
+                detail="Interview has not been conducted yet. Please complete the interview questions first.",
+            )
+
         # Finalize interview if not already done
         if not session.session_end_time:
             session.session_end_time = time.time()

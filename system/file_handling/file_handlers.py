@@ -152,7 +152,9 @@ class FileHandler:
             if match:
                 name = match.group(1).strip()
                 # Clean up the name - remove newlines and extra whitespace
-                name = re.sub(r'\s+', ' ', name.replace('\n', ' ').replace('\r', ' ')).strip()
+                name = re.sub(
+                    r"\s+", " ", name.replace("\n", " ").replace("\r", " ")
+                ).strip()
                 # Basic validation - should contain at least 2 characters
                 if len(name) >= 2 and name.lower() != "unknown":
                     self.logger.debug(f"Extracted candidate name: {name}")
@@ -161,7 +163,9 @@ class FileHandler:
         # If no pattern matches, try to get the first line
         first_line = resume_text.split("\n")[0].strip()
         # Clean up the first line too
-        first_line = re.sub(r'\s+', ' ', first_line.replace('\n', ' ').replace('\r', ' ')).strip()
+        first_line = re.sub(
+            r"\s+", " ", first_line.replace("\n", " ").replace("\r", " ")
+        ).strip()
 
         # Check if first line looks like a name (contains only letters and spaces)
         if (

@@ -610,18 +610,22 @@ class InterviewSession:
         """
         try:
             # Log the current state for debugging
-            self.logger.info(f"Finalizing interview with {len(self.question_response_pairs)} Q&A pairs")
+            self.logger.info(
+                f"Finalizing interview with {len(self.question_response_pairs)} Q&A pairs"
+            )
             self.logger.info(f"Number of grades: {len(self.grades)}")
-            
+
             # Check if interview has any content
             if not self.question_response_pairs:
-                self.logger.warning("No question-response pairs found during finalization!")
+                self.logger.warning(
+                    "No question-response pairs found during finalization!"
+                )
                 # Return early with error
                 return {
                     "success": False,
-                    "error": "No interview data found. The interview may not have been conducted."
+                    "error": "No interview data found. The interview may not have been conducted.",
                 }
-            
+
             # Calculate results
             average_grade = self.interview_engine.calculate_average_grade(self.grades)
             average_response_time = (

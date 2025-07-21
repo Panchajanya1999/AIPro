@@ -105,16 +105,20 @@ def save_interview_session(
 
     # Extract response times for mapping
     response_times = extra_metadata.get("response_times", []) if extra_metadata else []
-    
+
     # Add each question and response to metadata with proper structure
     question_counter = 1
     response_time_index = 0
-    
+
     for i, qr_data in enumerate(question_response_pairs, 1):
         # Get response time for this parent question
-        parent_response_time = response_times[response_time_index] if response_time_index < len(response_times) else None
+        parent_response_time = (
+            response_times[response_time_index]
+            if response_time_index < len(response_times)
+            else None
+        )
         response_time_index += 1
-        
+
         # Add parent question
         parent_question_data = {
             "question_id": f"q{question_counter}",
@@ -123,39 +127,49 @@ def save_interview_session(
             "parent_question_id": None,
             "question": qr_data["question"],
             "response": qr_data["response"],
-            "grade": qr_data.get("grades", {}).get("parent", grades[i - 1] if i <= len(grades) else 0),
-            "response_time": parent_response_time
+            "grade": qr_data.get("grades", {}).get(
+                "parent", grades[i - 1] if i <= len(grades) else 0
+            ),
+            "response_time": parent_response_time,
         }
         session_metadata["questions"].append(parent_question_data)
         parent_question_id = f"q{question_counter}"
         question_counter += 1
-        
+
         # Add follow-up questions as separate entries
         follow_ups = qr_data.get("follow_ups", [])
         follow_up_grades = qr_data.get("grades", {}).get("follow_ups", [])
-        
+
         for j, (follow_up_question, follow_up_response) in enumerate(follow_ups):
-            follow_up_grade = follow_up_grades[j].get("grade", 0) if j < len(follow_up_grades) else 0
-            
+            follow_up_grade = (
+                follow_up_grades[j].get("grade", 0) if j < len(follow_up_grades) else 0
+            )
+
             # Get response time for this follow-up (if available)
-            follow_up_response_time = response_times[response_time_index] if response_time_index < len(response_times) else None
+            follow_up_response_time = (
+                response_times[response_time_index]
+                if response_time_index < len(response_times)
+                else None
+            )
             response_time_index += 1
-            
+
             follow_up_data = {
                 "question_id": f"q{question_counter}",
                 "question_number": question_counter,
-                "question_type": "follow_up", 
+                "question_type": "follow_up",
                 "parent_question_id": parent_question_id,
                 "question": follow_up_question,
                 "response": follow_up_response,
                 "grade": follow_up_grade,
-                "response_time": follow_up_response_time
+                "response_time": follow_up_response_time,
             }
             session_metadata["questions"].append(follow_up_data)
             question_counter += 1
-        
+
         # Add summary for the parent question with final averaged grade
-        parent_question_data["final_grade"] = qr_data.get("final_grade", grades[i - 1] if i <= len(grades) else 0)
+        parent_question_data["final_grade"] = qr_data.get(
+            "final_grade", grades[i - 1] if i <= len(grades) else 0
+        )
         parent_question_data["follow_up_count"] = len(follow_ups)
 
     # Add final comment
@@ -171,7 +185,7 @@ def save_interview_session(
     transcript += f"Candidate: {candidate_name}\n"
     transcript += f"Position: {job_title}\n\n"
     transcript += "Questions and Responses:\n"
-    
+
     # Debug: Log the number of questions
     print(f"[DEBUG] Number of question_response_pairs: {len(question_response_pairs)}")
 
@@ -183,12 +197,16 @@ def save_interview_session(
             transcript += f"Candidate Response: {qr_data['response']}\n"
 
             if qr_data.get("follow_ups"):
-                for j, (follow_up, follow_up_response) in enumerate(qr_data["follow_ups"], 1):
+                for j, (follow_up, follow_up_response) in enumerate(
+                    qr_data["follow_ups"], 1
+                ):
                     transcript += f"  Follow-up {j}: {follow_up}\n"
                     transcript += f"  Follow-up Response {j}: {follow_up_response}\n"
 
             # Use final_grade if available, otherwise fall back to grades list
-            grade = qr_data.get("final_grade", grades[i - 1] if i <= len(grades) else "N/A")
+            grade = qr_data.get(
+                "final_grade", grades[i - 1] if i <= len(grades) else "N/A"
+            )
             transcript += f"Grade: {grade}/10\n"
 
     transcript += f"\nAverage Grade: {average_grade}/10\n\n"

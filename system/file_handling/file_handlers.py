@@ -145,6 +145,10 @@ class FileHandler:
             r"Full Name:\s*([A-Za-z\s\'-]+?)(?:\s*[\n\r]|$)",
             r"Candidate Name:\s*([A-Za-z\s\'-]+?)(?:\s*[\n\r]|$)",
             r"^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)",  # Name at the beginning
+            # More flexible pattern for names at the start
+            r"^([A-Z][a-zA-Z]*(?:\s+[A-Z][a-zA-Z]*)+)(?:\s*[\n\r])",
+            # Pattern to catch names before email or contact info
+            r"^([A-Z][a-zA-Z]*(?:\s+[A-Z][a-zA-Z]*)+)(?=\s*[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})",
         ]
 
         for pattern in patterns:
@@ -155,8 +159,9 @@ class FileHandler:
                 name = re.sub(
                     r"\s+", " ", name.replace("\n", " ").replace("\r", " ")
                 ).strip()
-                # Basic validation - should contain at least 2 characters
-                if len(name) >= 2 and name.lower() != "unknown":
+                
+                # Additional validation: exclude names that look like email parts
+                if self._is_valid_name(name):
                     self.logger.debug(f"Extracted candidate name: {name}")
                     return name
 
@@ -172,12 +177,45 @@ class FileHandler:
             first_line
             and re.match(r"^[a-zA-Z\s\'-]+$", first_line)
             and len(first_line.split()) <= 4
+            and self._is_valid_name(first_line)
         ):
             self.logger.debug(f"Using first line as name: {first_line}")
             return first_line
 
         self.logger.warning("Could not extract candidate name from resume")
         return "Unknown"
+    
+    def _is_valid_name(self, name: str) -> bool:
+        """
+        Validate if the extracted text is a valid name.
+        
+        Args:
+            name: The extracted name candidate
+            
+        Returns:
+            True if valid name, False otherwise
+        """
+        if not name or len(name) < 2:
+            return False
+            
+        name_lower = name.lower().strip()
+        
+        # Exclude common email parts that might be mistaken for names
+        email_parts = ['me', 'email', 'contact', 'info', 'admin', 'hello', 'hi']
+        if name_lower in email_parts:
+            return False
+            
+        # Exclude if it looks like an email address
+        if '@' in name or '.' in name_lower and len(name.split('.')) > 2:
+            return False
+            
+        # Exclude single words that are too short or common words
+        words = name.split()
+        if len(words) == 1 and len(name_lower) <= 2:
+            return False
+            
+        # Basic validation - should contain at least 2 characters and not be "unknown"
+        return name_lower != "unknown"
 
     def validate_file_exists(self, file_path: str) -> bool:
         """

@@ -83,7 +83,14 @@ class DatabaseIntegration:
                         DEFAULT_ORG_NAME,
                         {"description": DEFAULT_ORG_DESCRIPTION},
                     )
-                self.current_org_id = org.id
+                # Ensure org_id is a UUID (handle legacy integer IDs)
+                if isinstance(org.id, int):
+                    # For legacy integer IDs, we need to handle them specially
+                    # For now, we'll skip adding to question bank if org ID is integer
+                    self.current_org_id = None
+                    logger.warning(f"Organization {org.name} has integer ID {org.id}, skipping question bank operations")
+                else:
+                    self.current_org_id = org.id
                 logger.info(f"Using organization: {org.name}")
         except Exception as e:
             logger.error(f"Failed to initialize organization: {e}")
@@ -317,6 +324,12 @@ class DatabaseIntegration:
             Number of questions added
         """
         count = 0
+        
+        # Skip if organization ID is not valid (e.g., legacy integer ID)
+        if self.current_org_id is None:
+            logger.warning("Skipping question bank operations due to invalid organization ID")
+            return count
+            
         try:
             with get_session() as session:
                 for question in questions:
@@ -343,6 +356,12 @@ class DatabaseIntegration:
             List of question texts
         """
         questions = []
+        
+        # Skip if organization ID is not valid (e.g., legacy integer ID)
+        if self.current_org_id is None:
+            logger.warning("Skipping question bank retrieval due to invalid organization ID")
+            return questions
+            
         try:
             with get_session() as session:
                 db_questions = get_questions_from_bank(

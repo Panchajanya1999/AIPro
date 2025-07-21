@@ -1,10 +1,25 @@
-# Database Setup for AIPPro
+# AIPPro Database Setup Guide
 
 This directory contains the PostgreSQL database integration for the AIPPro Interview System.
 
-## Quick Setup
+## Quick Setup (Recommended)
 
-### 1. Install PostgreSQL
+For new installations, simply run from the project root:
+
+```bash
+python setup_db.py
+```
+
+This automated setup will:
+- Test database connectivity
+- Check if database exists 
+- Run migrations if database exists, or create fresh tables if not
+- Set up default organization and sample questions
+- Validate the setup
+
+## Prerequisites
+
+1. **PostgreSQL Server**: Ensure PostgreSQL is installed and running
 
 **Ubuntu/Debian:**
 ```bash
@@ -21,13 +36,49 @@ brew services start postgresql
 **Windows:**
 Download and install from [PostgreSQL official website](https://www.postgresql.org/download/windows/)
 
-### 2. Install Python Dependencies
-
+2. **Python Dependencies**: Install required packages
 ```bash
 pip install -r requirements_db.txt
 ```
 
-### 3. Setup Database
+3. **Database Created**: Create an empty database for AIPPro
+4. **Environment Variables**: Set these in your `.env` file:
+
+```bash
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=aippro
+DB_USER=your_username
+DB_PASSWORD=your_password
+```
+
+## Setup Options
+
+### Fresh Installation
+For brand new deployments:
+```bash
+python setup_db.py --fresh
+```
+
+### Existing Database
+For updating existing databases:
+```bash
+python setup_db.py
+```
+
+### Migration Only
+To only run database migrations:
+```bash
+python setup_db.py --migrate-only
+```
+
+### Validation Only
+To only validate database setup:
+```bash
+python setup_db.py --validate-only
+```
+
+## Manual Setup (Advanced)
 
 **Option A: Using the setup script (Linux/macOS)**
 ```bash
@@ -36,7 +87,7 @@ chmod +x setup_postgres.sh
 ./setup_postgres.sh
 ```
 
-**Option B: Manual setup**
+**Option B: Manual database creation**
 ```sql
 -- Connect to PostgreSQL as superuser
 sudo -u postgres psql
@@ -51,37 +102,33 @@ GRANT ALL PRIVILEGES ON DATABASE aippro TO aippro_user;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 ```
 
-### 4. Configure Environment
+**Option C: Manual table creation**
+If you prefer manual control:
 
-Add to your `.env` file:
-```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=aippro
-DB_USER=aippro_user
-DB_PASSWORD=aippro_password
+1. **Create Database Tables**:
+```bash
+cd db
+alembic upgrade head
 ```
 
-### 5. Initialize Database Tables
-
+2. **Initialize Data**:
 ```bash
-python db/init_db.py
+python -m db.init_db
 ```
 
 ## Database Schema
 
-The database includes the following main tables:
-
-- **organizations** - Multi-tenant support
-- **candidates** - Interview candidates
-- **job_descriptions** - Job postings
-- **interview_sessions** - Individual interview sessions
-- **interview_questions** - Questions asked
-- **candidate_responses** - Candidate answers
-- **response_grades** - Grades for responses
-- **session_results** - Final interview results
-- **question_bank** - Reusable questions
-- **candidate_similarities** - Similarity scores between candidates
+The database includes these main tables:
+- `organizations` - Multi-tenant organizations
+- `candidates` - Interview candidates
+- `job_descriptions` - Job postings
+- `interview_sessions` - Interview sessions
+- `interview_questions` - Questions asked during interviews
+- `candidate_responses` - Candidate answers
+- `response_grades` - Grading results
+- `session_results` - Final interview results
+- `question_bank` - Question repository
+- `candidate_similarities` - Candidate comparison data
 
 ## Usage
 
@@ -132,6 +179,25 @@ alembic upgrade head
 
 ## Troubleshooting
 
+### Common Issues
+
+1. **Connection Failed**
+   - Check PostgreSQL is running: `sudo systemctl status postgresql`
+   - Verify credentials in `.env` file
+   - Test connection: `psql -h localhost -U username -d database_name`
+
+2. **Permission Denied**
+   - Ensure database user has CREATE, DROP, INSERT, UPDATE, DELETE permissions
+   - Grant permissions: `GRANT ALL PRIVILEGES ON DATABASE database_name TO username;`
+
+3. **Migration Errors**
+   - Check for conflicting database schema
+   - Consider fresh installation: `python setup_db.py --fresh`
+
+4. **Missing Tables**
+   - Run validation: `python setup_db.py --validate-only`
+   - If validation fails, run: `python setup_db.py --fresh`
+
 ### Connection Issues
 - Check PostgreSQL is running: `sudo service postgresql status`
 - Verify credentials in `.env` file
@@ -141,7 +207,54 @@ alembic upgrade head
 - Ensure user has correct privileges: `GRANT ALL ON DATABASE aippro TO aippro_user;`
 - Check table ownership: `ALTER TABLE table_name OWNER TO aippro_user;`
 
+### Logs
+
+Setup logs are saved to `setup_db.log` for debugging.
+
 ### Performance
 - Add indexes for frequently queried columns
 - Use `VACUUM ANALYZE` periodically
 - Monitor with `pg_stat_user_tables`
+
+## Production Deployment
+
+For production deployments:
+
+1. **Backup Strategy**: Set up regular database backups
+2. **Migration Testing**: Test migrations on staging environment first
+3. **Monitoring**: Set up database monitoring and alerts
+4. **Performance**: Consider database tuning for your workload
+
+## Environment-Specific Setup
+
+### Development
+```bash
+# Use local PostgreSQL
+export DB_HOST=localhost
+export DB_PORT=5432
+python setup_db.py
+```
+
+### Docker
+```bash
+# Use containerized PostgreSQL  
+export DB_HOST=db
+export DB_PORT=5432
+python setup_db.py
+```
+
+### Production
+```bash
+# Use managed database service
+export DB_HOST=your-db-host.amazonaws.com
+export DB_PORT=5432
+python setup_db.py
+```
+
+## Need Help?
+
+If you encounter issues:
+1. Check the logs in `setup_db.log`
+2. Verify your environment variables
+3. Test database connectivity manually
+4. Consider using `--fresh` flag for clean slate

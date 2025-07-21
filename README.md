@@ -143,9 +143,16 @@ python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
-3. Install dependencies:
+3. Install all dependencies:
 ```bash
+# Install core dependencies
 pip install -r requirements.txt
+
+# Install API dependencies  
+pip install -r requirements_api.txt
+
+# Install database dependencies
+pip install -r requirements_db.txt
 ```
 
 4. Set up the database (PostgreSQL):
@@ -205,22 +212,54 @@ mkdir -p resources
 For the fastest setup with OpenAI:
 
 ```bash
+# 1. Set up environment
 cp .env.example .env
 echo "OPENAI_API_KEY=your_actual_api_key_here" >> .env
 echo "DB_USER=aippro_user" >> .env
 echo "DB_PASSWORD=your_secure_password" >> .env
 echo "DB_NAME=aippro" >> .env
-python setup_db.py  # Set up database
-mkdir -p resources
-# Add your jd.txt and resume.pdf to resources/
-python main.py
+
+# 2. Install all dependencies
+pip install -r requirements.txt -r requirements_api.txt -r requirements_db.txt
+
+# 3. Set up database
+python setup_db.py
+
+# 4. Start the backend API server
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 5. In a new terminal, start the frontend server
+# (Install http-server globally if not already: npm install -g http-server)
+http-server -p 3000
+
+# 6. Access the UI at http://127.0.0.1:3000
 ```
+
+**Note**: The traditional CLI mode (`python main.py`) is still available for command-line usage.
 
 ## Usage
 
-### Running an Interview
+### Web UI Mode (Recommended)
 
-Run the interview system:
+1. **Start the backend API**:
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+2. **Start the frontend server** (in a new terminal):
+```bash
+# Install http-server globally if not already installed
+npm install -g http-server
+
+# Start the frontend server
+http-server -p 3000
+```
+
+3. **Access the UI**: Open your browser and navigate to `http://127.0.0.1:3000`
+
+### CLI Mode
+
+Run the interview system from command line:
 ```bash
 python main.py
 ```

@@ -125,12 +125,16 @@ class DatabaseIntegration:
                 # Clean candidate email as well
                 candidate_email = candidate_email.replace('\n', '').replace('\r', '').strip()
 
+                # Only pass organization_id if it's a valid UUID (not integer)
+                org_id_to_pass = self.current_org_id if self.current_org_id is not None else None
+                
                 candidate = create_candidate(
                     session,
                     email=candidate_email,
                     name=candidate_name,
                     resume_text=resume_text,
                     resume_file_path=resume_path,
+                    organization_id=org_id_to_pass,
                 )
                 self.current_candidate_id = candidate.id
 

@@ -55,6 +55,7 @@ def create_candidate(
     resume_text: Optional[str] = None,
     resume_file_path: Optional[str] = None,
     meta_data: Optional[dict] = None,
+    organization_id: Optional[uuid.UUID] = None,
 ) -> Candidate:
     """Create a new candidate or return existing one"""
     # Check if candidate already exists
@@ -71,6 +72,8 @@ def create_candidate(
             existing.resume_file_path = resume_file_path
         if meta_data:
             existing.meta_data = meta_data
+        if organization_id:
+            existing.organization_id = organization_id
         return existing
 
     # Create new candidate
@@ -81,6 +84,7 @@ def create_candidate(
         resume_text=resume_text,
         resume_file_path=resume_file_path,
         meta_data=meta_data or {},
+        organization_id=organization_id,
     )
     session.add(candidate)
     session.flush()

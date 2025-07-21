@@ -7,6 +7,7 @@ Provides hooks to save interview data to PostgreSQL
 
 import logging
 import os
+import re
 import uuid
 from datetime import datetime
 from typing import Any, Optional
@@ -113,10 +114,16 @@ class DatabaseIntegration:
         """
         try:
             with get_session() as session:
+                # Clean candidate name - remove newlines and extra whitespace
+                candidate_name = re.sub(r'\s+', ' ', candidate_name.replace('\n', ' ').replace('\r', ' ')).strip()
+                
                 # Create or get candidate
                 if not candidate_email:
                     # Generate email from name for terminal sessions
                     candidate_email = f"{candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
+                
+                # Clean candidate email as well
+                candidate_email = candidate_email.replace('\n', '').replace('\r', '').strip()
 
                 candidate = create_candidate(
                     session,

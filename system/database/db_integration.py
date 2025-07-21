@@ -117,6 +117,11 @@ class DatabaseIntegration:
                 # Clean candidate name - remove newlines and extra whitespace
                 candidate_name = re.sub(r'\s+', ' ', candidate_name.replace('\n', ' ').replace('\r', ' ')).strip()
                 
+                # Validate candidate name - don't allow email addresses as names
+                if '@' in candidate_name:
+                    self.logger.warning(f"Candidate name contains '@' symbol, using 'Unknown Candidate': {candidate_name}")
+                    candidate_name = "Unknown Candidate"
+                
                 # Create or get candidate
                 if not candidate_email:
                     # Generate email from name for terminal sessions

@@ -230,7 +230,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # 5. In a new terminal, start the frontend server
 # (Install http-server globally if not already: npm install -g http-server)
-http-server -p 3000
+cd frontend && http-server -p 3000
 
 # 6. Access the UI at http://127.0.0.1:3000
 ```
@@ -252,7 +252,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 npm install -g http-server
 
 # Start the frontend server
-http-server -p 3000
+cd frontend && http-server -p 3000
 ```
 
 3. **Access the UI**: Open your browser and navigate to `http://127.0.0.1:3000`

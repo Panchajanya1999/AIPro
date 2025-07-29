@@ -44,33 +44,39 @@ def validate_database_structure() -> bool:
         with get_session() as session:
             inspector = inspect(session.bind)
             tables = inspector.get_table_names()
-            
+
             # Check for required tables
             required_tables = {
-                'organizations', 'candidates', 'job_descriptions', 
-                'interview_sessions', 'interview_questions', 'candidate_responses',
-                'response_grades', 'session_results', 'question_bank', 
-                'candidate_similarities'
+                "organizations",
+                "candidates",
+                "job_descriptions",
+                "interview_sessions",
+                "interview_questions",
+                "candidate_responses",
+                "response_grades",
+                "session_results",
+                "question_bank",
+                "candidate_similarities",
             }
-            
+
             missing_tables = required_tables - set(tables)
             if missing_tables:
                 logger.error(f"Missing required tables: {missing_tables}")
                 return False
-                
+
             # Validate key constraints and columns
             try:
                 # Test that we can create a basic query on each table
                 for table in required_tables:
                     session.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))
-                    
+
                 logger.info("Database structure validation passed")
                 return True
-                
+
             except SQLAlchemyError as e:
                 logger.error(f"Database structure validation failed: {e}")
                 return False
-                
+
     except SQLAlchemyError as e:
         logger.error(f"Could not validate database structure: {e}")
         return False
@@ -81,16 +87,16 @@ def validate_database_data() -> bool:
     try:
         with get_session() as session:
             from db.crud import get_organization_by_name
-            
+
             # Check if default organization exists
             org = get_organization_by_name(session, DEFAULT_ORG_NAME)
             if not org:
                 logger.error("Default organization not found")
                 return False
-                
+
             logger.info("Database data validation passed")
             return True
-            
+
     except SQLAlchemyError as e:
         logger.error(f"Database data validation failed: {e}")
         return False
@@ -113,14 +119,14 @@ def run_migrations():
         # Path to alembic.ini
         alembic_cfg_path = Path(__file__).parent / "alembic.ini"
         alembic_cfg = Config(str(alembic_cfg_path))
-        
+
         # Set the script location to migrations directory
         migrations_dir = Path(__file__).parent / "migrations"
         alembic_cfg.set_main_option("script_location", str(migrations_dir))
-        
+
         # Set database URL from config
         alembic_cfg.set_main_option("sqlalchemy.url", db_config.sync_url)
-        
+
         # Run upgrade to latest
         command.upgrade(alembic_cfg, "head")
         logger.info("Database migrations completed successfully")
@@ -133,9 +139,9 @@ def run_migrations():
 def create_fresh_database():
     """Create fresh database tables without migrations"""
     try:
-        db = init_db(create_tables=True)
+        init_db(create_tables=True)
         logger.info("Fresh database tables created successfully")
-        
+
         # Mark database as up-to-date with latest migration
         try:
             alembic_cfg_path = Path(__file__).parent / "alembic.ini"
@@ -143,13 +149,13 @@ def create_fresh_database():
             migrations_dir = Path(__file__).parent / "migrations"
             alembic_cfg.set_main_option("script_location", str(migrations_dir))
             alembic_cfg.set_main_option("sqlalchemy.url", db_config.sync_url)
-            
+
             # Stamp the database with the current revision
             command.stamp(alembic_cfg, "head")
             logger.info("Database stamped with current revision")
         except Exception as e:
             logger.warning(f"Could not stamp database with migration version: {e}")
-        
+
         return True
     except SQLAlchemyError as e:
         logger.error(f"Failed to create tables: {e}")
@@ -160,116 +166,119 @@ def initialize_database():
     """Initialize database with tables and seed data"""
     logger.info("Starting database initialization...")
 
-    # Validate configuration
-    if not db_config.validate():
-        logger.error("Invalid database configuration")
-        return False
-
-    # Check if database already exists
-    db_exists = check_database_exists()
-    
-    if db_exists:
-        logger.info("Existing database detected, running migrations...")
-        if not run_migrations():
-            logger.error("Migration failed, aborting initialization")
-            return False
-    else:
-        logger.info("No existing database found, creating fresh database...")
-        if not create_fresh_database():
-            logger.error("Failed to create fresh database")
+    try:
+        # Validate configuration
+        if not db_config.validate():
+            logger.error("Invalid database configuration")
             return False
 
-        # Create default organization
-        with get_session() as session:
-            # Check if default organization already exists
-            from db.crud import get_organization_by_name
+        # Check if database already exists
+        db_exists = check_database_exists()
 
-            org = get_organization_by_name(session, DEFAULT_ORG_NAME)
-            if not org:
-                org = create_organization(
-                    session,
-                    name=DEFAULT_ORG_NAME,
-                    settings={
-                        "description": DEFAULT_ORG_DESCRIPTION,
-                        "interview_modes": ["standard", "technical", "behavioral"],
-                        "max_questions": DEFAULT_ORG_MAX_QUESTIONS,
-                        "default_question_count": DEFAULT_ORG_DEFAULT_QUESTIONS,
-                    },
+        if db_exists:
+            logger.info("Existing database detected, running migrations...")
+            if not run_migrations():
+                logger.error("Migration failed, aborting initialization")
+                return False
+        else:
+            logger.info("No existing database found, creating fresh database...")
+            if not create_fresh_database():
+                logger.error("Failed to create fresh database")
+                return False
+
+            # Create default organization
+            with get_session() as session:
+                # Check if default organization already exists
+                from db.crud import get_organization_by_name
+
+                org = get_organization_by_name(session, DEFAULT_ORG_NAME)
+                if not org:
+                    org = create_organization(
+                        session,
+                        name=DEFAULT_ORG_NAME,
+                        settings={
+                            "description": DEFAULT_ORG_DESCRIPTION,
+                            "interview_modes": ["standard", "technical", "behavioral"],
+                            "max_questions": DEFAULT_ORG_MAX_QUESTIONS,
+                            "default_question_count": DEFAULT_ORG_DEFAULT_QUESTIONS,
+                        },
+                    )
+                    logger.info(f"Created default organization: {org.name}")
+                else:
+                    logger.info(f"Using existing organization: {org.name}")
+
+                # Add some sample questions to the bank
+                sample_questions = [
+                    # Technical questions
+                    (
+                        "Software Developer",
+                        "Can you explain the difference between a list and a tuple in Python?",
+                        "technical",
+                        3,
+                    ),
+                    (
+                        "Software Developer",
+                        "What is your experience with microservices architecture?",
+                        "technical",
+                        5,
+                    ),
+                    (
+                        "Software Developer",
+                        "How do you ensure code quality in your projects?",
+                        "technical",
+                        4,
+                    ),
+                    # Behavioral questions
+                    (
+                        "Any",
+                        "Tell me about a time when you had to work under pressure.",
+                        "behavioral",
+                        4,
+                    ),
+                    (
+                        "Any",
+                        "How do you handle conflicts with team members?",
+                        "behavioral",
+                        5,
+                    ),
+                    (
+                        "Any",
+                        "Describe a challenging problem you solved recently.",
+                        "behavioral",
+                        5,
+                    ),
+                    # General questions
+                    ("Any", "Why are you interested in this position?", "general", 2),
+                    ("Any", "Where do you see yourself in 5 years?", "general", 3),
+                    (
+                        "Any",
+                        "What are your greatest strengths and weaknesses?",
+                        "general",
+                        3,
+                    ),
+                ]
+
+                for role, question, category, difficulty in sample_questions:
+                    add_to_question_bank(
+                        session,
+                        job_role=role,
+                        question_text=question,
+                        organization_id=org.id,
+                        question_category=category,
+                        difficulty_level=difficulty,
+                    )
+
+                logger.info(
+                    f"Added {len(sample_questions)} sample questions to the bank"
                 )
-                logger.info(f"Created default organization: {org.name}")
-            else:
-                logger.info(f"Using existing organization: {org.name}")
-
-            # Add some sample questions to the bank
-            sample_questions = [
-                # Technical questions
-                (
-                    "Software Developer",
-                    "Can you explain the difference between a list and a tuple in Python?",
-                    "technical",
-                    3,
-                ),
-                (
-                    "Software Developer",
-                    "What is your experience with microservices architecture?",
-                    "technical",
-                    5,
-                ),
-                (
-                    "Software Developer",
-                    "How do you ensure code quality in your projects?",
-                    "technical",
-                    4,
-                ),
-                # Behavioral questions
-                (
-                    "Any",
-                    "Tell me about a time when you had to work under pressure.",
-                    "behavioral",
-                    4,
-                ),
-                (
-                    "Any",
-                    "How do you handle conflicts with team members?",
-                    "behavioral",
-                    5,
-                ),
-                (
-                    "Any",
-                    "Describe a challenging problem you solved recently.",
-                    "behavioral",
-                    5,
-                ),
-                # General questions
-                ("Any", "Why are you interested in this position?", "general", 2),
-                ("Any", "Where do you see yourself in 5 years?", "general", 3),
-                (
-                    "Any",
-                    "What are your greatest strengths and weaknesses?",
-                    "general",
-                    3,
-                ),
-            ]
-
-            for role, question, category, difficulty in sample_questions:
-                add_to_question_bank(
-                    session,
-                    job_role=role,
-                    question_text=question,
-                    organization_id=org.id,
-                    question_category=category,
-                    difficulty_level=difficulty,
-                )
-
-            logger.info(f"Added {len(sample_questions)} sample questions to the bank")
 
         # Validate database structure and data
         if not validate_database_structure():
             logger.error("Database structure validation failed")
             return False
-            
+
         if not validate_database_data():
-            logger.error("Database data validation failed") 
+            logger.error("Database data validation failed")
             return False
 
         logger.info("Database initialization complete!")

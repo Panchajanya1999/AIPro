@@ -91,10 +91,10 @@ def setup_logging(log_level=logging.INFO, console_only_essential=True):
 
     # Suppress warnings first
     suppress_warnings()
-    
+
     # Get root logger
     root_logger = logging.getLogger()
-    
+
     # Check if logging is already configured by looking for existing handlers
     if root_logger.handlers:
         # Logging already configured, just update level and return

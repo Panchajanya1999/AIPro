@@ -159,7 +159,7 @@ class FileHandler:
                 name = re.sub(
                     r"\s+", " ", name.replace("\n", " ").replace("\r", " ")
                 ).strip()
-                
+
                 # Additional validation: exclude names that look like email parts
                 if self._is_valid_name(name):
                     self.logger.debug(f"Extracted candidate name: {name}")
@@ -184,36 +184,36 @@ class FileHandler:
 
         self.logger.warning("Could not extract candidate name from resume")
         return "Unknown"
-    
+
     def _is_valid_name(self, name: str) -> bool:
         """
         Validate if the extracted text is a valid name.
-        
+
         Args:
             name: The extracted name candidate
-            
+
         Returns:
             True if valid name, False otherwise
         """
         if not name or len(name) < 2:
             return False
-            
+
         name_lower = name.lower().strip()
-        
+
         # Exclude common email parts that might be mistaken for names
-        email_parts = ['me', 'email', 'contact', 'info', 'admin', 'hello', 'hi']
+        email_parts = ["me", "email", "contact", "info", "admin", "hello", "hi"]
         if name_lower in email_parts:
             return False
-            
+
         # Exclude if it looks like an email address
-        if '@' in name or '.' in name_lower and len(name.split('.')) > 2:
+        if "@" in name or ("." in name_lower and len(name.split(".")) > 2):
             return False
-            
+
         # Exclude single words that are too short or common words
         words = name.split()
         if len(words) == 1 and len(name_lower) <= 2:
             return False
-            
+
         # Basic validation - should contain at least 2 characters and not be "unknown"
         return name_lower != "unknown"
 

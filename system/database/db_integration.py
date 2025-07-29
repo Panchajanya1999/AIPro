@@ -89,7 +89,9 @@ class DatabaseIntegration:
                     # For legacy integer IDs, we need to handle them specially
                     # For now, we'll skip adding to question bank if org ID is integer
                     self.current_org_id = None
-                    logger.warning(f"Organization {org.name} has integer ID {org.id}, skipping question bank operations")
+                    logger.warning(
+                        f"Organization {org.name} has integer ID {org.id}, skipping question bank operations"
+                    )
                 else:
                     self.current_org_id = org.id
                 logger.info(f"Using organization: {org.name}")
@@ -115,24 +117,32 @@ class DatabaseIntegration:
         try:
             with get_session() as session:
                 # Clean candidate name - remove newlines and extra whitespace
-                candidate_name = re.sub(r'\s+', ' ', candidate_name.replace('\n', ' ').replace('\r', ' ')).strip()
-                
+                candidate_name = re.sub(
+                    r"\s+", " ", candidate_name.replace("\n", " ").replace("\r", " ")
+                ).strip()
+
                 # Validate candidate name - don't allow email addresses as names
-                if '@' in candidate_name:
-                    self.logger.warning(f"Candidate name contains '@' symbol, using 'Unknown Candidate': {candidate_name}")
+                if "@" in candidate_name:
+                    self.logger.warning(
+                        f"Candidate name contains '@' symbol, using 'Unknown Candidate': {candidate_name}"
+                    )
                     candidate_name = "Unknown Candidate"
-                
+
                 # Create or get candidate
                 if not candidate_email:
                     # Generate email from name for terminal sessions
                     candidate_email = f"{candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
-                
+
                 # Clean candidate email as well
-                candidate_email = candidate_email.replace('\n', '').replace('\r', '').strip()
+                candidate_email = (
+                    candidate_email.replace("\n", "").replace("\r", "").strip()
+                )
 
                 # Only pass organization_id if it's a valid UUID (not integer)
-                org_id_to_pass = self.current_org_id if self.current_org_id is not None else None
-                
+                org_id_to_pass = (
+                    self.current_org_id if self.current_org_id is not None else None
+                )
+
                 candidate = create_candidate(
                     session,
                     email=candidate_email,
@@ -340,12 +350,14 @@ class DatabaseIntegration:
             Number of questions added
         """
         count = 0
-        
+
         # Skip if organization ID is not valid (e.g., legacy integer ID)
         if self.current_org_id is None:
-            logger.warning("Skipping question bank operations due to invalid organization ID")
+            logger.warning(
+                "Skipping question bank operations due to invalid organization ID"
+            )
             return count
-            
+
         try:
             with get_session() as session:
                 for question in questions:
@@ -372,12 +384,14 @@ class DatabaseIntegration:
             List of question texts
         """
         questions = []
-        
+
         # Skip if organization ID is not valid (e.g., legacy integer ID)
         if self.current_org_id is None:
-            logger.warning("Skipping question bank retrieval due to invalid organization ID")
+            logger.warning(
+                "Skipping question bank retrieval due to invalid organization ID"
+            )
             return questions
-            
+
         try:
             with get_session() as session:
                 db_questions = get_questions_from_bank(

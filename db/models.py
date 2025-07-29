@@ -116,8 +116,12 @@ class Candidate(Base):
     __tablename__ = "candidates"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    unique_id = Column(String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True)
+    unique_id = Column(
+        String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4())
+    )
+    organization_id = Column(
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True
+    )
     email = Column(String(255), unique=True, nullable=False)
     name = Column(String(255), nullable=False)
     phone = Column(String(50))

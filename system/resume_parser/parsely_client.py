@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 from typing import Any, Optional
 
@@ -13,17 +14,26 @@ class ParselyClient:
 
     def __init__(
         self,
-        base_url: str = "https://parsely.panchajanya.dev",
+        base_url: Optional[str] = None,
+        timeout: Optional[int] = None,
+        retry_total: Optional[int] = None,
+        retry_backoff_factor: Optional[float] = None,
         logger: Optional[logging.Logger] = None,
     ):
-        self.base_url = base_url
+        # Use environment variables with sensible defaults
+        self.base_url = base_url or os.getenv("PARSELY_BASE_URL", "https://parsely.panchajanya.dev")
+        self.timeout = timeout or int(os.getenv("PARSELY_API_TIMEOUT", "120"))
         self.logger = logger or logging.getLogger(__name__)
+
+        # Configurable retry settings
+        retry_total = retry_total or int(os.getenv("PARSELY_RETRY_TOTAL", "3"))
+        retry_backoff_factor = retry_backoff_factor or float(os.getenv("PARSELY_RETRY_BACKOFF_FACTOR", "1.0"))
 
         # Setup session with retries
         self.session = requests.Session()
         retry_strategy = Retry(
-            total=3,
-            backoff_factor=1,
+            total=retry_total,
+            backoff_factor=retry_backoff_factor,
             status_forcelist=[429, 500, 502, 503, 504],
         )
         adapter = HTTPAdapter(max_retries=retry_strategy)
@@ -54,8 +64,8 @@ class ParselyClient:
                 files = {"file": f}
                 data = {"parser": parser, "dpi": str(dpi)}
 
-                # Make the request with timeout (increased to 120 seconds for complex PDFs)
-                response = self.session.post(url, files=files, data=data, timeout=120)
+                # Make the request with configurable timeout
+                response = self.session.post(url, files=files, data=data, timeout=self.timeout)
 
             # Check response
             if response.status_code == 200:
@@ -70,7 +80,7 @@ class ParselyClient:
 
         except requests.exceptions.Timeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception("Resume parsing timed out after 120 seconds") from None
+            raise Exception(f"Resume parsing timed out after {self.timeout} seconds") from None
         except requests.exceptions.RequestException as e:
             self.logger.error(f"Request error during resume parsing: {e}")
             raise Exception(f"Failed to connect to resume parser: {e}") from e
@@ -105,9 +115,9 @@ class ParselyClient:
                     data.add_field("parser", parser)
                     data.add_field("dpi", str(dpi))
 
-                    # Make the request with timeout (increased to 120 seconds for complex PDFs)
+                    # Make the request with configurable timeout
                     async with session.post(
-                        url, data=data, timeout=aiohttp.ClientTimeout(total=120)
+                        url, data=data, timeout=aiohttp.ClientTimeout(total=self.timeout)
                     ) as response:
                         if response.status == 200:
                             result = await response.json()
@@ -122,7 +132,7 @@ class ParselyClient:
 
         except aiohttp.ClientTimeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception("Resume parsing timed out after 120 seconds") from None
+            raise Exception(f"Resume parsing timed out after {self.timeout} seconds") from None
         except aiohttp.ClientError as e:
             self.logger.error(f"Request error during resume parsing: {e}")
             raise Exception(f"Failed to connect to resume parser: {e}") from e

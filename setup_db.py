@@ -10,6 +10,7 @@ This script sets up the database for new deployments by:
 
 Usage:
     python setup_db.py                    # Full setup with validation
+    python setup_db.py --auto-create-db   # Auto-create database if missing
     python setup_db.py --fresh            # Force fresh database creation
     python setup_db.py --migrate-only     # Only run migrations
     python setup_db.py --validate-only    # Only run validation
@@ -18,6 +19,8 @@ Usage:
 
 import argparse
 import logging
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,7 +43,51 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def test_database_connection():
+def run_postgres_setup():
+    """Run the setup_postgres.sh script to create database"""
+    setup_script = Path(__file__).parent / "db" / "setup_postgres.sh"
+    
+    if not setup_script.exists():
+        logger.error(f"❌ Setup script not found: {setup_script}")
+        return False
+    
+    # Make sure the script is executable
+    os.chmod(setup_script, 0o755)
+    
+    logger.info("🔧 Running PostgreSQL setup script...")
+    logger.info("This will create the database and user if they don't exist.")
+    logger.info("You may be prompted for your sudo password.")
+    
+    try:
+        # Run the setup script
+        result = subprocess.run(
+            [str(setup_script)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, 
+                 "DB_NAME": db_config.name,
+                 "DB_USER": db_config.user,
+                 "DB_PASSWORD": db_config.password,
+                 "DB_HOST": db_config.host,
+                 "DB_PORT": str(db_config.port)
+            }
+        )
+        
+        if result.returncode == 0:
+            logger.info("✅ PostgreSQL setup completed successfully")
+            logger.info(result.stdout)
+            return True
+        else:
+            logger.error("❌ PostgreSQL setup failed")
+            logger.error(result.stderr)
+            return False
+            
+    except Exception as e:
+        logger.error(f"❌ Error running setup script: {e}")
+        return False
+
+
+def test_database_connection(auto_create=False):
     """Test database connection before proceeding"""
     logger.info("Testing database connection...")
 
@@ -56,6 +103,7 @@ def test_database_connection():
 
     try:
         from db.database import DatabaseConnection
+        import psycopg2
 
         db = DatabaseConnection(db_config)
 
@@ -66,6 +114,65 @@ def test_database_connection():
         logger.info("✅ Database connection successful")
         return True
 
+    except psycopg2.OperationalError as e:
+        error_msg = str(e).lower()
+        
+        # Check if database doesn't exist
+        if "does not exist" in error_msg and db_config.name in error_msg:
+            logger.warning(f"⚠️  Database '{db_config.name}' does not exist")
+            
+            # Auto-create if flag is set, otherwise prompt
+            if auto_create:
+                logger.info("🔄 Auto-creating database...")
+                create_db = True
+            else:
+                # Ask user if they want to create it
+                response = input("\nWould you like to create the database now? (yes/no): ").lower().strip()
+                create_db = response in ['yes', 'y']
+            
+            if create_db:
+                if run_postgres_setup():
+                    logger.info("🔄 Retrying database connection...")
+                    # Retry the connection
+                    try:
+                        db = DatabaseConnection(db_config)
+                        if db.test_connection():
+                            logger.info("✅ Database connection successful after setup")
+                            return True
+                    except Exception as retry_e:
+                        logger.error(f"❌ Connection still failed after setup: {retry_e}")
+                        return False
+                else:
+                    logger.error("❌ Database creation failed")
+                    return False
+            else:
+                logger.info("ℹ️  Please create the database manually:")
+                logger.info(f"   Run: ./db/setup_postgres.sh")
+                logger.info(f"   Or create database '{db_config.name}' with user '{db_config.user}'")
+                logger.info(f"   Or run: python setup_db.py --auto-create-db")
+                return False
+                
+        # Check if it's an authentication error
+        elif "authentication failed" in error_msg or "password authentication failed" in error_msg:
+            logger.error("❌ Database authentication failed")
+            logger.error("Please check your database credentials in .env file:")
+            logger.error(f"- DB_USER={db_config.user}")
+            logger.error("- DB_PASSWORD=<your_password>")
+            return False
+            
+        # Check if PostgreSQL is not running
+        elif "could not connect to server" in error_msg:
+            logger.error("❌ Could not connect to PostgreSQL server")
+            logger.error("Please ensure PostgreSQL is running:")
+            logger.error("- On Linux: sudo systemctl start postgresql")
+            logger.error("- On macOS: brew services start postgresql")
+            logger.error(f"- Connection details: {db_config.host}:{db_config.port}")
+            return False
+            
+        else:
+            logger.error(f"❌ Database connection error: {e}")
+            return False
+            
     except Exception as e:
         logger.error(f"❌ Database connection error: {e}")
         return False
@@ -151,6 +258,11 @@ def main():
         action="store_true",
         help="Skip initial database connection test",
     )
+    parser.add_argument(
+        "--auto-create-db",
+        action="store_true",
+        help="Automatically create database if it doesn't exist (no prompt)",
+    )
 
     args = parser.parse_args()
 
@@ -158,7 +270,7 @@ def main():
     logger.info("=" * 50)
 
     # Test database connection first (unless skipped)
-    if not args.skip_connection_test and not test_database_connection():
+    if not args.skip_connection_test and not test_database_connection(auto_create=args.auto_create_db):
         logger.error("❌ Database setup aborted due to connection issues")
         return 1
 
@@ -184,11 +296,19 @@ def main():
     else:
         logger.error("💥 Database setup failed!")
         logger.error("Please check the logs above for details.")
-        logger.error("Common issues:")
-        logger.error("1. Database server not running")
-        logger.error("2. Incorrect database credentials")
-        logger.error("3. Missing database or permissions")
-        logger.error("4. Network connectivity issues")
+        logger.error("")
+        logger.error("Common issues and solutions:")
+        logger.error("1. Database doesn't exist:")
+        logger.error("   - Run: python setup_db.py --auto-create-db")
+        logger.error("   - Or manually: ./db/setup_postgres.sh")
+        logger.error("2. PostgreSQL not running:")
+        logger.error("   - Linux: sudo systemctl start postgresql")
+        logger.error("   - macOS: brew services start postgresql")
+        logger.error("3. Wrong credentials:")
+        logger.error("   - Check your .env file")
+        logger.error("   - Ensure DB_USER and DB_PASSWORD are correct")
+        logger.error("4. Network issues:")
+        logger.error("   - Check DB_HOST and DB_PORT in .env")
         return 1
 
 

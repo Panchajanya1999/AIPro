@@ -13,7 +13,7 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Question Generation**: OpenAI's GPT-4.1 to create tailored interview questions based on job descriptions and resumes
 - **Response Evaluation**: AI-powered grading with contextual follow-up questions
 - **Dual Database Support**: ChromaDB for vector storage and PostgreSQL for structured data
-- **Automated Database Setup**: One-command database initialization and migration
+- **Automated Database Setup**: One-command database creation, initialization and migration
 - **Multi-Voice Panel**: Simulates a real interview panel with different interviewer personalities
 - **Advanced Logging**: Comprehensive logging system with noise suppression for clean console output
 - **Input Validation**: Robust validation for all inputs to ensure data quality
@@ -222,8 +222,9 @@ echo "DB_NAME=aippro" >> .env
 # 2. Install all dependencies
 pip install -r requirements.txt -r requirements_api.txt -r requirements_db.txt
 
-# 3. Set up database
+# 3. Set up database (auto-creates PostgreSQL database if it doesn't exist)
 python setup_db.py
+# Or to skip the prompt: python setup_db.py --auto-create-db
 
 # 4. Start the backend API server
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -291,6 +292,9 @@ The multi-voice panel supports different interview atmospheres:
 
 **PostgreSQL Database:**
 ```bash
+# Automatic database creation and setup (if database doesn't exist)
+python setup_db.py --auto-create-db
+
 # Check database setup status
 python setup_db.py --validate-only
 
@@ -512,6 +516,8 @@ Voice selection is automatic based on content:
    - The system will prompt to re-record if audio quality is poor
 
 2. **PostgreSQL Database Issues**:
+   - If database doesn't exist, `setup_db.py` will prompt to create it automatically
+   - Use `python setup_db.py --auto-create-db` to skip the prompt
    - Ensure PostgreSQL is running: `sudo systemctl status postgresql`
    - Verify database credentials in `.env` file
    - Test connection: `psql -h localhost -U username -d database_name`

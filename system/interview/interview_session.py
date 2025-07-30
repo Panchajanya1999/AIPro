@@ -239,6 +239,12 @@ class InterviewSession:
                     personal_info = resume_data.get("personal_info", {})
                     self.candidate_email = personal_info.get("email", "")
                     
+                    # Update candidate name from parsed data if available
+                    parsed_name = personal_info.get("name", "")
+                    if parsed_name:
+                        self.candidate_name = parsed_name
+                        self.logger.info(f"Updated candidate name from parsed resume: {self.candidate_name}")
+                    
                     # Save parsed resume data to candidate directory
                     parsed_resume_path = save_interview_data(
                         self.candidate_dir, "parsed_resume", self.parsed_resume_data

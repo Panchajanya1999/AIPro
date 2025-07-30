@@ -55,6 +55,8 @@ def create_candidate(
     resume_text: Optional[str] = None,
     resume_file_path: Optional[str] = None,
     meta_data: Optional[dict] = None,
+    organization_id: Optional[uuid.UUID] = None,
+    unique_id: Optional[str] = None,
 ) -> Candidate:
     """Create a new candidate or return existing one"""
     # Check if candidate already exists
@@ -71,6 +73,11 @@ def create_candidate(
             existing.resume_file_path = resume_file_path
         if meta_data:
             existing.meta_data = meta_data
+        if organization_id:
+            existing.organization_id = organization_id
+        if unique_id:
+            existing.unique_id = unique_id
+        session.flush()
         return existing
 
     # Create new candidate
@@ -81,6 +88,8 @@ def create_candidate(
         resume_text=resume_text,
         resume_file_path=resume_file_path,
         meta_data=meta_data or {},
+        organization_id=organization_id,
+        unique_id=unique_id if unique_id else str(uuid.uuid4()),
     )
     session.add(candidate)
     session.flush()
@@ -92,11 +101,14 @@ def get_candidate_by_email(session: Session, email: str) -> Optional[Candidate]:
     return session.query(Candidate).filter(Candidate.email == email).first()
 
 
-def get_candidate_by_id(
-    session: Session, candidate_id: uuid.UUID
-) -> Optional[Candidate]:
+def get_candidate_by_id(session: Session, candidate_id: int) -> Optional[Candidate]:
     """Get candidate by ID"""
     return session.query(Candidate).filter(Candidate.id == candidate_id).first()
+
+
+def get_candidate_by_unique_id(session: Session, unique_id: str) -> Optional[Candidate]:
+    """Get candidate by unique ID"""
+    return session.query(Candidate).filter(Candidate.unique_id == unique_id).first()
 
 
 # Job Description CRUD
@@ -142,8 +154,8 @@ def get_active_job_descriptions(
 
 def create_interview_session(
     session: Session,
-    candidate_id: uuid.UUID,
-    job_description_id: uuid.UUID,
+    candidate_id: int,
+    job_description_id: int,
     session_mode: SessionMode = SessionMode.STANDARD,
     client_type: ClientType = ClientType.TERMINAL,
     config: Optional[dict] = None,
@@ -164,9 +176,7 @@ def create_interview_session(
     return interview_session
 
 
-def get_session_by_id(
-    session: Session, session_id: uuid.UUID
-) -> Optional[InterviewSession]:
+def get_session_by_id(session: Session, session_id: int) -> Optional[InterviewSession]:
     """Get interview session by ID"""
     return (
         session.query(InterviewSession)
@@ -177,7 +187,7 @@ def get_session_by_id(
 
 def update_session_status(
     session: Session,
-    session_id: uuid.UUID,
+    session_id: int,
     status: SessionStatus,
     completed_at: Optional[datetime] = None,
 ) -> Optional[InterviewSession]:
@@ -203,7 +213,7 @@ def update_session_status(
 
 
 def update_liveness_check_status(
-    session: Session, session_id: uuid.UUID, passed: bool
+    session: Session, session_id: int, passed: bool
 ) -> Optional[InterviewSession]:
     """Update the liveness check status for a session."""
     interview_session = get_session_by_id(session, session_id)
@@ -251,7 +261,7 @@ def get_all_sessions(
 
 def create_question(
     session: Session,
-    session_id: uuid.UUID,
+    session_id: int,
     question_number: int,
     question_text: str,
     question_type: QuestionType = QuestionType.STANDARD,
@@ -270,9 +280,7 @@ def create_question(
     return question
 
 
-def get_session_questions(
-    session: Session, session_id: uuid.UUID
-) -> list[InterviewQuestion]:
+def get_session_questions(session: Session, session_id: int) -> list[InterviewQuestion]:
     """Get all questions for a session"""
     return (
         session.query(InterviewQuestion)
@@ -341,7 +349,7 @@ def create_grade(
     return response_grade
 
 
-def get_session_grades(session: Session, session_id: uuid.UUID) -> list[ResponseGrade]:
+def get_session_grades(session: Session, session_id: int) -> list[ResponseGrade]:
     """Get all grades for a session"""
     return (
         session.query(ResponseGrade)
@@ -357,7 +365,7 @@ def get_session_grades(session: Session, session_id: uuid.UUID) -> list[Response
 
 def create_session_result(
     session: Session,
-    session_id: uuid.UUID,
+    session_id: int,
     average_grade: float,
     total_score: Optional[int] = None,
     ai_feedback: Optional[str] = None,
@@ -454,8 +462,8 @@ def get_questions_from_bank(
 
 def create_candidate_similarity(
     session: Session,
-    candidate_id_1: uuid.UUID,
-    candidate_id_2: uuid.UUID,
+    candidate_id_1: int,
+    candidate_id_2: int,
     similarity_score: float,
 ) -> CandidateSimilarity:
     """Create or update candidate similarity"""
@@ -491,7 +499,7 @@ def create_candidate_similarity(
 
 
 def get_similar_candidates(
-    session: Session, candidate_id: uuid.UUID, min_score: float = 0.7, limit: int = 5
+    session: Session, candidate_id: int, min_score: float = 0.7, limit: int = 5
 ) -> list[dict[str, Any]]:
     """Get similar candidates"""
     similarities = (

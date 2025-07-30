@@ -408,6 +408,9 @@ async def list_all_sessions(
                     SessionListItem(
                         session_id=str(session.id),
                         candidate_id=str(session.candidate_id),
+                        candidate_unique_id=session.candidate.unique_id
+                        if session.candidate
+                        else None,
                         candidate_name=session.candidate.name,
                         candidate_email=session.candidate.email,
                         job_title=session.job_description.title,

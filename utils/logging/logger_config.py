@@ -92,6 +92,15 @@ def setup_logging(log_level=logging.INFO, console_only_essential=True):
     # Suppress warnings first
     suppress_warnings()
 
+    # Get root logger
+    root_logger = logging.getLogger()
+
+    # Check if logging is already configured by looking for existing handlers
+    if root_logger.handlers:
+        # Logging already configured, just update level and return
+        root_logger.setLevel(log_level)
+        return root_logger
+
     # Create logs directory if it doesn't exist
     if not os.path.exists(LOG_DIR):
         os.makedirs(LOG_DIR)
@@ -129,7 +138,6 @@ def setup_logging(log_level=logging.INFO, console_only_essential=True):
     error_handler.setFormatter(detailed_formatter)
 
     # Configure root logger
-    root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)

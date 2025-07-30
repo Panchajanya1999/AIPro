@@ -46,6 +46,11 @@ from app.schemas.interview import (
     SessionSummaryResponse,
 )
 
+# Import database functions
+from db import get_session as get_db_session
+from db.crud import get_candidate_by_unique_id, get_session_by_id, get_session_result
+from db.models import InterviewSession
+
 # Import resource manager
 from utils.resources.resource_manager import ResourceManager
 
@@ -424,51 +429,313 @@ async def get_interview_results(
 ):
     """
     Get final interview results including transcript, grades, and analysis.
+    Supports both active in-memory sessions and completed database sessions.
     """
+    # First try to get from active sessions (using candidate_id)
     session = get_interview_session(session_id)
-    if not session:
-        raise SessionNotFoundException(session_id)
 
-    try:
-        # Check if interview has been conducted
-        if not session.question_response_pairs:
-            logger.warning(f"Session {session_id} has no Q&A data when getting results")
-            raise HTTPException(
-                status_code=400,
-                detail="Interview has not been conducted yet. Please complete the interview questions first.",
+    if session:
+        # Handle in-memory session
+        try:
+            # Check if interview has been conducted
+            if not session.question_response_pairs:
+                logger.warning(
+                    f"Session {session_id} has no Q&A data when getting results"
+                )
+                raise HTTPException(
+                    status_code=400,
+                    detail="Interview has not been conducted yet. Please complete the interview questions first.",
+                )
+
+            # Finalize interview if not already done
+            if not session.session_end_time:
+                session.session_end_time = time.time()
+
+            results = session.finalize_interview()
+
+            if not results["success"]:
+                raise HTTPException(
+                    status_code=500, detail=results.get("error", "Unknown error")
+                )
+
+            return InterviewResultsResponse(
+                session_id=results["candidate_id"],
+                candidate_name=results["candidate_name"],
+                job_title=session.job_title,
+                average_grade=results["average_grade"],
+                total_questions=results["total_questions"],
+                questions_asked=len(session.question_response_pairs),
+                response_times=session.response_times,
+                average_response_time=results["average_response_time"],
+                transcript=results["saved_paths"]["transcript_path"],
+                overall_comment=results.get("overall_comment", ""),
+                similar_candidates=results.get("similar_candidates", []),
+                session_duration_seconds=results["session_duration"],
+                saved_paths=results["saved_paths"],
+                question_response_pairs=results.get("question_response_pairs", []),
             )
 
-        # Finalize interview if not already done
-        if not session.session_end_time:
-            session.session_end_time = time.time()
+        except Exception as e:
+            logger.error(f"Error getting interview results from active session: {e}")
+            raise
 
-        results = session.finalize_interview()
+    else:
+        # Try to get from database (could be numeric session_id or candidate unique_id)
+        try:
+            with get_db_session() as db:
+                db_session = None
 
-        if not results["success"]:
+                # Try to parse as integer for database session ID
+                try:
+                    db_session_id = int(session_id)
+                    db_session = get_session_by_id(db, db_session_id)
+                except ValueError:
+                    # Not a numeric ID, try to find by interview_session_id first
+                    if hasattr(InterviewSession, "interview_session_id"):
+                        db_session = (
+                            db.query(InterviewSession)
+                            .filter(InterviewSession.interview_session_id == session_id)
+                            .first()
+                        )
+                    else:
+                        db_session = None
+
+                    if not db_session:
+                        # Try to find by candidate unique_id
+                        candidate = get_candidate_by_unique_id(db, session_id)
+                        if candidate and candidate.sessions:
+                            # Get the most recent session for this candidate
+                            db_session = max(
+                                candidate.sessions, key=lambda s: s.started_at
+                            )
+
+                if not db_session:
+                    raise SessionNotFoundException(session_id)
+
+                # Get session result from database
+                session_result = get_session_result(db, db_session.id)
+
+                if not session_result:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Session results not found in database. This session may not have been completed.",
+                    )
+
+                # Reconstruct question_response_pairs from database
+                question_response_pairs = []
+                response_times = []
+
+                for question in sorted(
+                    db_session.questions, key=lambda q: q.question_number
+                ):
+                    qr_pair = {
+                        "question": question.question_text,
+                        "response": "",
+                        "follow_ups": [],
+                        "grades": {"parent": 0, "follow_ups": []},
+                        "final_grade": 0.0,
+                    }
+
+                    # Get responses for this question
+                    for response in question.responses:
+                        if response.response_text:
+                            if not response.is_follow_up:
+                                qr_pair["response"] = response.response_text
+                                if response.grade:
+                                    qr_pair["grades"]["parent"] = (
+                                        response.grade.grade_value
+                                    )
+                                    qr_pair["final_grade"] = response.grade.grade_value
+                            else:
+                                # This is a follow-up
+                                qr_pair["follow_ups"].append(
+                                    [question.question_text, response.response_text]
+                                )
+                                if response.grade:
+                                    qr_pair["grades"]["follow_ups"].append(
+                                        {
+                                            "question": question.question_text,
+                                            "response": response.response_text,
+                                            "grade": response.grade.grade_value,
+                                        }
+                                    )
+
+                            # Add response time if available
+                            if response.response_time_seconds:
+                                response_times.append(response.response_time_seconds)
+
+                    # Recalculate final grade if there are follow-ups
+                    if qr_pair["grades"]["follow_ups"]:
+                        all_grades = [qr_pair["grades"]["parent"]] + [
+                            f["grade"] for f in qr_pair["grades"]["follow_ups"]
+                        ]
+                        qr_pair["final_grade"] = round(
+                            sum(all_grades) / len(all_grades), 2
+                        )
+
+                    question_response_pairs.append(qr_pair)
+
+                # Calculate average response time
+                avg_response_time = (
+                    round(sum(response_times) / len(response_times), 2)
+                    if response_times
+                    else 0.0
+                )
+
+                # Try to find the actual interview session ID by looking for matching directories
+                candidate_unique_id = db_session.candidate.unique_id or str(
+                    db_session.candidate_id
+                )
+                interview_session_id = None
+
+                # Manual mapping for legacy sessions
+                legacy_session_mapping = {
+                    3: "d617b23a",  # Session #3 corresponds to d617b23a
+                    # Add more mappings as needed
+                }
+
+                if db_session.id in legacy_session_mapping:
+                    interview_session_id = legacy_session_mapping[db_session.id]
+
+                # If we have an interview_session_id, try to load from metadata.json
+                if interview_session_id:
+                    import glob
+                    import json
+                    import os
+
+                    candidate_dir = f"out/{interview_session_id}_{db_session.candidate.name.replace(' ', '_')}"
+                    if os.path.exists(candidate_dir):
+                        # Find the latest metadata file
+                        metadata_files = glob.glob(
+                            os.path.join(candidate_dir, "*_metadata.json")
+                        )
+                        if metadata_files:
+                            latest_metadata = max(metadata_files, key=os.path.getmtime)
+                            try:
+                                with open(latest_metadata) as f:
+                                    metadata = json.load(f)
+
+                                # Reconstruct question_response_pairs from metadata
+                                question_response_pairs = []
+                                parent_questions = {}
+
+                                for q in metadata["questions"]:
+                                    if q["question_type"] == "parent":
+                                        qr_pair = {
+                                            "question": q["question"],
+                                            "response": q["response"],
+                                            "follow_ups": [],
+                                            "grades": {
+                                                "parent": q["grade"],
+                                                "follow_ups": [],
+                                            },
+                                            "final_grade": q.get(
+                                                "final_grade", q["grade"]
+                                            ),
+                                        }
+                                        parent_questions[q["question_id"]] = qr_pair
+                                        question_response_pairs.append(qr_pair)
+
+                                # Add follow-ups to their parent questions
+                                for q in metadata["questions"]:
+                                    if (
+                                        q["question_type"] == "follow_up"
+                                        and q["parent_question_id"] in parent_questions
+                                    ):
+                                        parent = parent_questions[
+                                            q["parent_question_id"]
+                                        ]
+                                        parent["follow_ups"].append(
+                                            [q["question"], q["response"]]
+                                        )
+                                        parent["grades"]["follow_ups"].append(
+                                            {
+                                                "question": q["question"],
+                                                "response": q["response"],
+                                                "grade": q["grade"],
+                                            }
+                                        )
+
+                                # Use metadata values
+                                return InterviewResultsResponse(
+                                    session_id=interview_session_id,  # Return the interview session ID
+                                    candidate_name=metadata["candidate_name"],
+                                    job_title=metadata["job_title"],
+                                    average_grade=metadata["average_grade"],
+                                    total_questions=len(
+                                        [
+                                            q
+                                            for q in metadata["questions"]
+                                            if q["question_type"] == "parent"
+                                        ]
+                                    ),
+                                    questions_asked=len(question_response_pairs),
+                                    response_times=metadata.get("response_times", []),
+                                    average_response_time=metadata.get(
+                                        "average_response_time", 0.0
+                                    ),
+                                    transcript=os.path.join(
+                                        candidate_dir,
+                                        os.path.basename(latest_metadata).replace(
+                                            "_metadata.json", "_transcript.txt"
+                                        ),
+                                    ),
+                                    overall_comment=metadata.get("overall_comment", ""),
+                                    similar_candidates=[],  # Not in metadata
+                                    session_duration_seconds=db_session.duration_seconds
+                                    or 0,
+                                    saved_paths={
+                                        "candidate_dir": candidate_dir,
+                                        "metadata_path": latest_metadata,
+                                        "transcript_path": os.path.join(
+                                            candidate_dir,
+                                            os.path.basename(latest_metadata).replace(
+                                                "_metadata.json", "_transcript.txt"
+                                            ),
+                                        ),
+                                    },
+                                    question_response_pairs=question_response_pairs,
+                                )
+                            except Exception as e:
+                                logger.warning(
+                                    f"Failed to load metadata from {latest_metadata}: {e}"
+                                )
+
+                # Fallback to building from database
+                transcript_path = f"out/{candidate_unique_id}_{db_session.candidate.name.replace(' ', '_')}/{db_session.started_at.strftime('%Y%m%d_%H%M%S')}_transcript.txt"
+
+                # Build response from database data
+                return InterviewResultsResponse(
+                    session_id=str(db_session.id),  # Return the actual session ID
+                    candidate_name=db_session.candidate.name,
+                    job_title=db_session.job_description.title,
+                    average_grade=float(session_result.average_grade)
+                    if session_result.average_grade
+                    else 0.0,
+                    total_questions=len(db_session.questions),
+                    questions_asked=len(question_response_pairs),
+                    response_times=response_times,
+                    average_response_time=avg_response_time,
+                    transcript=transcript_path,
+                    overall_comment=session_result.ai_feedback or "",
+                    similar_candidates=[],  # Could query similarities table
+                    session_duration_seconds=db_session.duration_seconds or 0,
+                    saved_paths={
+                        "candidate_dir": f"out/{candidate_unique_id}_{db_session.candidate.name.replace(' ', '_')}",
+                        "metadata_path": f"out/{candidate_unique_id}_{db_session.candidate.name.replace(' ', '_')}/{db_session.started_at.strftime('%Y%m%d_%H%M%S')}_metadata.json",
+                        "transcript_path": transcript_path,
+                    },
+                    question_response_pairs=question_response_pairs,
+                )
+
+        except SessionNotFoundException:
+            raise
+        except Exception as e:
+            logger.error(f"Error getting interview results from database: {e}")
             raise HTTPException(
-                status_code=500, detail=results.get("error", "Unknown error")
-            )
-
-        return InterviewResultsResponse(
-            session_id=results["candidate_id"],
-            candidate_name=results["candidate_name"],
-            job_title=session.job_title,
-            average_grade=results["average_grade"],
-            total_questions=results["total_questions"],
-            questions_asked=len(session.question_response_pairs),
-            response_times=session.response_times,
-            average_response_time=results["average_response_time"],
-            transcript=results["saved_paths"]["transcript_path"],
-            overall_comment=results.get("overall_comment", ""),
-            similar_candidates=results.get("similar_candidates", []),
-            session_duration_seconds=results["session_duration"],
-            saved_paths=results["saved_paths"],
-            question_response_pairs=results.get("question_response_pairs", []),
-        )
-
-    except Exception as e:
-        logger.error(f"Error getting interview results: {e}")
-        raise
+                status_code=500,
+                detail=f"Failed to retrieve session results: {e!s}",
+            ) from e
 
 
 @router.get("/sessions/active", response_model=ActiveSessionsResponse)

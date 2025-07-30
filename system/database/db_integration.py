@@ -7,6 +7,7 @@ Provides hooks to save interview data to PostgreSQL
 
 import logging
 import os
+import re
 import uuid
 from datetime import datetime
 from typing import Any, Optional
@@ -83,7 +84,16 @@ class DatabaseIntegration:
                         DEFAULT_ORG_NAME,
                         {"description": DEFAULT_ORG_DESCRIPTION},
                     )
-                self.current_org_id = org.id
+                # Ensure org_id is a UUID (handle legacy integer IDs)
+                if isinstance(org.id, int):
+                    # For legacy integer IDs, we need to handle them specially
+                    # For now, we'll skip adding to question bank if org ID is integer
+                    self.current_org_id = None
+                    logger.warning(
+                        f"Organization {org.name} has integer ID {org.id}, skipping question bank operations"
+                    )
+                else:
+                    self.current_org_id = org.id
                 logger.info(f"Using organization: {org.name}")
         except Exception as e:
             logger.error(f"Failed to initialize organization: {e}")
@@ -98,6 +108,7 @@ class DatabaseIntegration:
         resume_path: Optional[str] = None,
         session_mode: str = "standard",
         config: Optional[dict[str, Any]] = None,
+        candidate_unique_id: Optional[str] = None,
     ) -> Optional[str]:
         """Start a new interview session in the database
 
@@ -106,10 +117,32 @@ class DatabaseIntegration:
         """
         try:
             with get_session() as session:
+                # Clean candidate name - remove newlines and extra whitespace
+                candidate_name = re.sub(
+                    r"\s+", " ", candidate_name.replace("\n", " ").replace("\r", " ")
+                ).strip()
+
+                # Validate candidate name - don't allow email addresses as names
+                if "@" in candidate_name:
+                    logger.warning(
+                        f"Candidate name contains '@' symbol, using 'Unknown Candidate': {candidate_name}"
+                    )
+                    candidate_name = "Unknown Candidate"
+
                 # Create or get candidate
                 if not candidate_email:
                     # Generate email from name for terminal sessions
                     candidate_email = f"{candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
+
+                # Clean candidate email as well
+                candidate_email = (
+                    candidate_email.replace("\n", "").replace("\r", "").strip()
+                )
+
+                # Only pass organization_id if it's a valid UUID (not integer)
+                org_id_to_pass = (
+                    self.current_org_id if self.current_org_id is not None else None
+                )
 
                 candidate = create_candidate(
                     session,
@@ -117,6 +150,8 @@ class DatabaseIntegration:
                     name=candidate_name,
                     resume_text=resume_text,
                     resume_file_path=resume_path,
+                    organization_id=org_id_to_pass,
+                    unique_id=candidate_unique_id,
                 )
                 self.current_candidate_id = candidate.id
 
@@ -317,6 +352,14 @@ class DatabaseIntegration:
             Number of questions added
         """
         count = 0
+
+        # Skip if organization ID is not valid (e.g., legacy integer ID)
+        if self.current_org_id is None:
+            logger.warning(
+                "Skipping question bank operations due to invalid organization ID"
+            )
+            return count
+
         try:
             with get_session() as session:
                 for question in questions:
@@ -343,6 +386,14 @@ class DatabaseIntegration:
             List of question texts
         """
         questions = []
+
+        # Skip if organization ID is not valid (e.g., legacy integer ID)
+        if self.current_org_id is None:
+            logger.warning(
+                "Skipping question bank retrieval due to invalid organization ID"
+            )
+            return questions
+
         try:
             with get_session() as session:
                 db_questions = get_questions_from_bank(
@@ -376,7 +427,7 @@ class DatabaseIntegration:
                 create_candidate_similarity(
                     session,
                     candidate_id_1=self.current_candidate_id,
-                    candidate_id_2=uuid.UUID(other_candidate_id),
+                    candidate_id_2=int(other_candidate_id),
                     similarity_score=similarity_score,
                 )
                 logger.debug(f"Saved similarity score: {similarity_score}")

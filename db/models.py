@@ -82,6 +82,7 @@ class Organization(Base):
     # Relationships
     job_descriptions = relationship("JobDescription", back_populates="organization")
     question_bank = relationship("QuestionBank", back_populates="organization")
+    candidates = relationship("Candidate", back_populates="organization")
 
 
 class JobDescription(Base):
@@ -115,6 +116,12 @@ class Candidate(Base):
     __tablename__ = "candidates"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    unique_id = Column(
+        String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4())
+    )
+    organization_id = Column(
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True
+    )
     email = Column(String(255), unique=True, nullable=False)
     name = Column(String(255), nullable=False)
     phone = Column(String(50))
@@ -124,6 +131,7 @@ class Candidate(Base):
     meta_data = Column(JSON, default={})
 
     # Relationships
+    organization = relationship("Organization", back_populates="candidates")
     sessions = relationship("InterviewSession", back_populates="candidate")
     similarities_as_candidate1 = relationship(
         "CandidateSimilarity",
@@ -203,9 +211,7 @@ class InterviewQuestion(Base):
     __tablename__ = "interview_questions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(
-        UUID(as_uuid=True), ForeignKey("interview_sessions.id"), nullable=False
-    )
+    session_id = Column(Integer, ForeignKey("interview_sessions.id"), nullable=False)
     question_number = Column(Integer, nullable=False)
     question_text = Column(Text, nullable=False)
     question_type = Column(SQLEnum(QuestionType), default=QuestionType.STANDARD)
@@ -282,10 +288,7 @@ class SessionResult(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     session_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("interview_sessions.id"),
-        nullable=False,
-        unique=True,
+        Integer, ForeignKey("interview_sessions.id"), nullable=False, unique=True
     )
     average_grade = Column(Float, nullable=False)
     total_score = Column(Integer)
@@ -338,10 +341,14 @@ class CandidateSimilarity(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     candidate_id_1 = Column(
-        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+        Integer,
+        ForeignKey("candidates.id"),
+        nullable=False,  # Changed from UUID to Integer
     )
     candidate_id_2 = Column(
-        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+        Integer,
+        ForeignKey("candidates.id"),
+        nullable=False,  # Changed from UUID to Integer
     )
     similarity_score = Column(Float, nullable=False)
     calculated_at = Column(DateTime(timezone=True), server_default=func.now())

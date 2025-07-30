@@ -12,7 +12,8 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Text-to-Speech**: Microsoft Edge TTS with multi-voice panel simulation for natural-sounding questions
 - **Question Generation**: OpenAI's GPT-4.1 to create tailored interview questions based on job descriptions and resumes
 - **Response Evaluation**: AI-powered grading with contextual follow-up questions
-- **Vector Database**: ChromaDB for storing and retrieving questions and responses to improve over time
+- **Dual Database Support**: ChromaDB for vector storage and PostgreSQL for structured data
+- **Automated Database Setup**: One-command database creation, initialization and migration
 - **Multi-Voice Panel**: Simulates a real interview panel with different interviewer personalities
 - **Advanced Logging**: Comprehensive logging system with noise suppression for clean console output
 - **Input Validation**: Robust validation for all inputs to ensure data quality
@@ -27,7 +28,8 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Multi-Voice Interview Panel**: Different AI voices simulate multiple interviewers with varying personalities
 - **Voice Interaction**: Natural voice interface using speech recognition and synthesis
 - **Persistent Storage**: Comprehensive session data with unique candidate identifiers
-- **Learning System**: ChromaDB vector database that improves with each interview conducted
+- **Learning System**: Dual database approach with ChromaDB for vector similarity and PostgreSQL for structured analytics
+- **Multi-tenant Architecture**: Organization-based data isolation for enterprise deployment
 - **Response Time Analysis**: Track how long candidates take to formulate responses
 - **Similar Response Recognition**: Find patterns across different candidates
 - **Configurable System**: Centralized configuration management with environment variable support
@@ -88,6 +90,12 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - **Sentence Transformers**: Powers embedding generation for ChromaDB (all-MiniLM-L6-v2)
 
 ### Data Storage
+- **PostgreSQL**: Primary database for structured data
+  - Multi-tenant organization support
+  - Interview sessions and results
+  - Candidate information and responses  
+  - Question bank with categorization
+  - Analytics and reporting data
 - **ChromaDB**: Vector database for semantic storage and retrieval
   - Standard questions collection
   - Candidate responses collection
@@ -112,6 +120,9 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 - `pygame`: Audio playback
 - `pdfplumber`: Resume parsing
 - `chromadb`: Vector database
+- `psycopg2`: PostgreSQL database adapter
+- `sqlalchemy`: Database ORM
+- `alembic`: Database migrations
 - `python-dotenv`: Environment variables
 - `scipy`: Audio file handling
 - `psutil`: System resource monitoring
@@ -132,12 +143,27 @@ python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
-3. Install dependencies:
+3. Install all dependencies:
 ```bash
+# Install core dependencies
 pip install -r requirements.txt
+
+# Install API dependencies  
+pip install -r requirements_api.txt
+
+# Install database dependencies
+pip install -r requirements_db.txt
 ```
 
-4. Configure your environment:
+4. Set up the database (PostgreSQL):
+```bash
+# Quick setup with automated script
+python setup_db.py
+
+# Or follow manual setup in db/README.md
+```
+
+5. Configure your environment:
 ```bash
 # Copy the example environment file
 cp .env.example .env
@@ -157,8 +183,10 @@ OPENAI_API_KEY=your_openai_api_key_here        # Required if using OpenAI
 # ANTHROPIC_API_KEY=your_anthropic_api_key     # Required if using Anthropic
 # OLLAMA_BASE_URL=http://localhost:11434       # Required if using Ollama (ensure Ollama is running)
 
-# 2. Database credentials (only if using PostgreSQL features)
-DB_USER=aippro_user
+# 2. Database credentials (required for PostgreSQL)
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=aippro_user  
 DB_PASSWORD=your_secure_password_here
 DB_NAME=aippro
 
@@ -168,13 +196,13 @@ DB_NAME=aippro
 
 **All other settings have sensible defaults and are optional.**
 
-5. Prepare interview files:
+6. Prepare interview files:
 ```bash
 mkdir -p resources
 # Add your job description (jd.txt) and candidate resume (resume.pdf) to the resources directory
 ```
 
-6. Ensure your job description includes required sections:
+7. Ensure your job description includes required sections:
    - Responsibilities or Duties
    - Requirements or Required Skills
    - Skills or Competencies
@@ -184,18 +212,55 @@ mkdir -p resources
 For the fastest setup with OpenAI:
 
 ```bash
+# 1. Set up environment
 cp .env.example .env
 echo "OPENAI_API_KEY=your_actual_api_key_here" >> .env
-mkdir -p resources
-# Add your jd.txt and resume.pdf to resources/
-python main.py
+echo "DB_USER=aippro_user" >> .env
+echo "DB_PASSWORD=your_secure_password" >> .env
+echo "DB_NAME=aippro" >> .env
+
+# 2. Install all dependencies
+pip install -r requirements.txt -r requirements_api.txt -r requirements_db.txt
+
+# 3. Set up database (auto-creates PostgreSQL database if it doesn't exist)
+python setup_db.py
+# Or to skip the prompt: python setup_db.py --auto-create-db
+
+# 4. Start the backend API server
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 5. In a new terminal, start the frontend server
+# (Install http-server globally if not already: npm install -g http-server)
+cd frontend && http-server -p 3000
+
+# 6. Access the UI at http://127.0.0.1:3000
 ```
+
+**Note**: The traditional CLI mode (`python main.py`) is still available for command-line usage.
 
 ## Usage
 
-### Running an Interview
+### Web UI Mode (Recommended)
 
-Run the interview system:
+1. **Start the backend API**:
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+2. **Start the frontend server** (in a new terminal):
+```bash
+# Install http-server globally if not already installed
+npm install -g http-server
+
+# Start the frontend server
+cd frontend && http-server -p 3000
+```
+
+3. **Access the UI**: Open your browser and navigate to `http://127.0.0.1:3000`
+
+### CLI Mode
+
+Run the interview system from command line:
 ```bash
 python main.py
 ```
@@ -223,12 +288,34 @@ The multi-voice panel supports different interview atmospheres:
 - **Challenging**: More rigorous questioning
 - **Intimidating**: Strict evaluation approach
 
-### Checking Database Status
+### Database Management
 
-Check ChromaDB statistics:
+**PostgreSQL Database:**
+```bash
+# Automatic database creation and setup (if database doesn't exist)
+python setup_db.py --auto-create-db
+
+# Check database setup status
+python setup_db.py --validate-only
+
+# Fresh database setup (drops existing data)
+python setup_db.py --fresh
+
+# Run only migrations
+python setup_db.py --migrate-only
+```
+
+**ChromaDB Vector Database:**
 ```bash
 cd management
 python check_chromaDB.py
+```
+
+**Database Schema Updates:**
+```bash
+cd db
+alembic revision --autogenerate -m "Description of change" 
+alembic upgrade head
 ```
 
 ## Directory Structure
@@ -236,12 +323,22 @@ python check_chromaDB.py
 ```
 aippro/
 ├── main.py                     # Main interview system
+├── setup_db.py                # Automated database setup script
 ├── config/                     # Configuration management
 │   ├── __init__.py
 │   └── config.py              # Centralized configuration
+├── db/                         # Database setup and migrations
+│   ├── README.md              # Database setup guide
+│   ├── models.py              # SQLAlchemy database models
+│   ├── init_db.py            # Database initialization
+│   └── migrations/            # Alembic migration files
+│       └── env.py
 ├── system/                     # System modules
 │   ├── database/
-│   │   └── chromaDB.py        # ChromaDB integration
+│   │   ├── chromaDB.py        # ChromaDB integration
+│   │   └── db_integration.py  # PostgreSQL integration
+│   ├── file_handling/
+│   │   └── file_handlers.py   # Enhanced resume processing
 │   └── utils/
 │       └── unique_identifier.py  # Candidate ID and file management
 ├── voice/                      # Voice modules
@@ -322,8 +419,14 @@ aippro/
 ## Data Persistence
 
 Each interview generates:
+- **PostgreSQL Records**: Structured data in database tables
+  - Organizations and candidate information
+  - Interview sessions with metadata
+  - Question bank with classifications  
+  - Response grades and analytics
+  - Session results and comparisons
 - **Unique Candidate Directory**: `out/[candidate_id]_[candidate_name]/`
-- **Audio Recordings**: All responses saved as WAV files
+- **Audio Recordings**: All responses saved as WAV files  
 - **Full Transcript**: Complete interview transcript with grades
 - **Metadata JSON**: Structured data including:
   - Candidate information
@@ -412,20 +515,29 @@ Voice selection is automatic based on content:
    - Check audio levels aren't too loud (clipping) or too quiet
    - The system will prompt to re-record if audio quality is poor
 
-2. **Database Errors**: 
-   - Check that the `databases/` directory has write permissions
-   - The system will continue without database if ChromaDB fails
+2. **PostgreSQL Database Issues**:
+   - If database doesn't exist, `setup_db.py` will prompt to create it automatically
+   - Use `python setup_db.py --auto-create-db` to skip the prompt
+   - Ensure PostgreSQL is running: `sudo systemctl status postgresql`
+   - Verify database credentials in `.env` file
+   - Test connection: `psql -h localhost -U username -d database_name`
+   - Run database validation: `python setup_db.py --validate-only`
 
-3. **API Errors**: 
+3. **ChromaDB Issues**: 
+   - Check that the `databases/` directory has write permissions
+   - The system will continue without ChromaDB if it fails
+
+4. **API Errors**: 
    - Verify your OpenAI API key is valid and has sufficient credits
    - Check your internet connection
    - The system validates all API responses
 
-4. **PDF Reading**: 
+5. **PDF Reading**: 
    - Ensure the resume PDF contains extractable text (not scanned images)
    - Check that candidate name is clearly mentioned in the resume
+   - The system now filters out email parts that might be mistaken for names
 
-5. **Validation Errors**:
+6. **Validation Errors**:
    - Job descriptions must include sections for responsibilities, requirements, and skills
    - Resumes must be at least 100 characters and have a valid candidate name
 

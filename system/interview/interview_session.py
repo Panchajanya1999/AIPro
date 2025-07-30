@@ -188,29 +188,8 @@ class InterviewSession:
             # Store JD in database for context
             self.interview_engine.store_job_description(self.job_title, self.jd)
 
-            # Start database session if available
-            if self.db_integration:
-                try:
-                    # Extract email from resume or use placeholder
-                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
-
-                    session_id = self.db_integration.start_interview_session(
-                        candidate_name=self.candidate_name,
-                        candidate_email=candidate_email,
-                        job_title=self.job_title,
-                        jd_content=self.jd,
-                        resume_text=self.resume,
-                        resume_path=resume_path,
-                        session_mode=self.config.interview_mode,
-                        config={
-                            "num_questions": self.config.num_questions,
-                            "whisper_model": self.config.whisper_model,
-                            "llm_model": self.config.llm_model,
-                        },
-                    )
-                    self.logger.info(f"Database session started: {session_id}")
-                except Exception as e:
-                    self.logger.error(f"Failed to start database session: {e}")
+            # Store resume path for later use in database session
+            self._temp_resume_path = resume_path
 
             return True
 
@@ -239,6 +218,31 @@ class InterviewSession:
                 self.candidate_id, self.candidate_name
             )
             self.logger.info(f"Created candidate directory: {self.candidate_dir}")
+
+            # Start database session if available (now that we have candidate_id)
+            if self.db_integration:
+                try:
+                    # Extract email from resume or use placeholder
+                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
+
+                    session_id = self.db_integration.start_interview_session(
+                        candidate_name=self.candidate_name,
+                        candidate_email=candidate_email,
+                        job_title=self.job_title,
+                        jd_content=self.jd,
+                        resume_text=self.resume,
+                        resume_path=getattr(self, "_temp_resume_path", None),
+                        session_mode=self.config.interview_mode,
+                        config={
+                            "num_questions": self.config.num_questions,
+                            "whisper_model": self.config.whisper_model,
+                            "llm_model": self.config.llm_model,
+                        },
+                        candidate_unique_id=self.candidate_id,
+                    )
+                    self.logger.info(f"Database session started: {session_id}")
+                except Exception as e:
+                    self.logger.error(f"Failed to start database session: {e}")
 
             # Generate questions
             self.logger.info(

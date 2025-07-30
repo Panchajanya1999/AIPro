@@ -992,6 +992,7 @@ function displayCandidateInfo(resumeData) {
     
     // Handle both direct data and wrapped data
     const data = resumeData.data || resumeData;
+    
     const personalInfo = data.personal_info || {};
     const education = data.education || [];
     const experience = data.experience || [];
@@ -1183,9 +1184,34 @@ function displayCandidateInfo(resumeData) {
             ${certifications && certifications.length > 0 ? `
                 <div class="profile-section">
                     <h3><i class="fas fa-certificate"></i> Certifications</h3>
-                    <ul class="certifications-list">
-                        ${certifications.map(cert => `<li>${cert}</li>`).join('')}
-                    </ul>
+                    <div class="certifications-container">
+                        ${certifications.map(cert => {
+                            if (typeof cert === 'string') {
+                                return `<div class="certification-item"><p>${cert}</p></div>`;
+                            } else if (typeof cert === 'object' && cert !== null) {
+                                // Handle object certification
+                                const certName = cert.name || 'Unknown Certification';
+                                const certIssuer = cert.issuer || '';
+                                const certDate = cert.date || '';
+                                const certExpiry = cert.expiry || '';
+                                const certId = cert.credential_id || '';
+                                const certUrl = cert.url || '';
+                                
+                                return `
+                                    <div class="certification-item">
+                                        <h4>${certName}</h4>
+                                        ${certIssuer ? `<p class="cert-issuer">${certIssuer}</p>` : ''}
+                                        ${certDate ? `<p class="cert-date">${certDate}${certExpiry ? ` - ${certExpiry}` : ''}</p>` : ''}
+                                        ${certId ? `<p class="cert-id">Credential ID: ${certId}</p>` : ''}
+                                        ${certUrl ? `<p class="cert-link"><a href="${certUrl}" target="_blank">View Certificate</a></p>` : ''}
+                                    </div>
+                                `;
+                            } else {
+                                // Fallback for unexpected format
+                                return `<div class="certification-item"><p>${String(cert)}</p></div>`;
+                            }
+                        }).join('')}
+                    </div>
                 </div>
             ` : ''}
         </div>

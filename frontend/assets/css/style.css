@@ -1117,14 +1117,55 @@ body {
 }
 
 /* Certifications Styling */
-.certifications-list {
-    margin: 0;
-    padding-left: 1.5rem;
+.certifications-container {
+    display: grid;
+    gap: 1.5rem;
 }
 
-.certifications-list li {
-    margin-bottom: 0.5rem;
-    line-height: 1.6;
+.certification-item {
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.certification-item h4 {
+    margin: 0 0 0.5rem 0;
+    color: #212529;
+    font-size: 1.1rem;
+}
+
+.cert-issuer {
+    margin: 0 0 0.3rem 0;
+    font-weight: 500;
+    color: #495057;
+}
+
+.cert-date {
+    margin: 0 0 0.3rem 0;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.cert-id {
+    margin: 0 0 0.3rem 0;
+    color: #6c757d;
+    font-size: 0.85rem;
+    font-family: monospace;
+}
+
+.cert-link {
+    margin: 0.5rem 0 0 0;
+}
+
+.cert-link a {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.cert-link a:hover {
+    text-decoration: underline;
 }
 
 .health-status.warning {

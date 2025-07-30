@@ -380,8 +380,8 @@ async def submit_answer(
             ]
             latest_qr_pair["final_grade"] = round(sum(all_grades) / len(all_grades), 2)
 
-            print(
-                f"[DEBUG] Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}"
+            logger.debug(
+                f"Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}"
             )
         else:
             # This is a parent question
@@ -397,8 +397,8 @@ async def submit_answer(
             session.current_parent_question = question
             session.expected_question_number = question_number + 1
 
-            print(
-                f"[DEBUG] Added new parent question. Total parent questions: {len(session.question_response_pairs)}"
+            logger.debug(
+                f"Added new parent question. Total parent questions: {len(session.question_response_pairs)}"
             )
 
         # Update the last follow-up question for next iteration

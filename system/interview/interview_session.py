@@ -231,7 +231,7 @@ class InterviewSession:
                         job_title=self.job_title,
                         jd_content=self.jd,
                         resume_text=self.resume,
-                        resume_path=getattr(self, '_temp_resume_path', None),
+                        resume_path=getattr(self, "_temp_resume_path", None),
                         session_mode=self.config.interview_mode,
                         config={
                             "num_questions": self.config.num_questions,

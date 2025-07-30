@@ -101,16 +101,12 @@ def get_candidate_by_email(session: Session, email: str) -> Optional[Candidate]:
     return session.query(Candidate).filter(Candidate.email == email).first()
 
 
-def get_candidate_by_id(
-    session: Session, candidate_id: int
-) -> Optional[Candidate]:
+def get_candidate_by_id(session: Session, candidate_id: int) -> Optional[Candidate]:
     """Get candidate by ID"""
     return session.query(Candidate).filter(Candidate.id == candidate_id).first()
 
 
-def get_candidate_by_unique_id(
-    session: Session, unique_id: str
-) -> Optional[Candidate]:
+def get_candidate_by_unique_id(session: Session, unique_id: str) -> Optional[Candidate]:
     """Get candidate by unique ID"""
     return session.query(Candidate).filter(Candidate.unique_id == unique_id).first()
 
@@ -180,9 +176,7 @@ def create_interview_session(
     return interview_session
 
 
-def get_session_by_id(
-    session: Session, session_id: int
-) -> Optional[InterviewSession]:
+def get_session_by_id(session: Session, session_id: int) -> Optional[InterviewSession]:
     """Get interview session by ID"""
     return (
         session.query(InterviewSession)
@@ -286,9 +280,7 @@ def create_question(
     return question
 
 
-def get_session_questions(
-    session: Session, session_id: int
-) -> list[InterviewQuestion]:
+def get_session_questions(session: Session, session_id: int) -> list[InterviewQuestion]:
     """Get all questions for a session"""
     return (
         session.query(InterviewQuestion)

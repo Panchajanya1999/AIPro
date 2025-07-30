@@ -121,7 +121,9 @@ class SessionListItem(BaseModel):
 
     session_id: str = Field(..., description="Session UUID")
     candidate_id: str = Field(..., description="Candidate UUID")
-    candidate_unique_id: Optional[str] = Field(None, description="Candidate unique identifier")
+    candidate_unique_id: Optional[str] = Field(
+        None, description="Candidate unique identifier"
+    )
     candidate_name: str = Field(..., description="Candidate name")
     candidate_email: str = Field(..., description="Candidate email")
     job_title: str = Field(..., description="Job position title")

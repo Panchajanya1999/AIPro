@@ -425,7 +425,7 @@ class DatabaseIntegration:
                 create_candidate_similarity(
                     session,
                     candidate_id_1=self.current_candidate_id,
-                    candidate_id_2=uuid.UUID(other_candidate_id),
+                    candidate_id_2=int(other_candidate_id),
                     similarity_score=similarity_score,
                 )
                 logger.debug(f"Saved similarity score: {similarity_score}")

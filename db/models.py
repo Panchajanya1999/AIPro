@@ -211,9 +211,7 @@ class InterviewQuestion(Base):
     __tablename__ = "interview_questions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(
-        UUID(as_uuid=True), ForeignKey("interview_sessions.id"), nullable=False
-    )
+    session_id = Column(Integer, ForeignKey("interview_sessions.id"), nullable=False)
     question_number = Column(Integer, nullable=False)
     question_text = Column(Text, nullable=False)
     question_type = Column(SQLEnum(QuestionType), default=QuestionType.STANDARD)
@@ -289,12 +287,7 @@ class SessionResult(Base):
     __tablename__ = "session_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("interview_sessions.id"),
-        nullable=False,
-        unique=True,
-    )
+    session_id = Column(Integer, ForeignKey("interview_sessions.id"), nullable=False, unique=True)
     average_grade = Column(Float, nullable=False)
     total_score = Column(Integer)
     ai_feedback = Column(Text)
@@ -346,10 +339,10 @@ class CandidateSimilarity(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     candidate_id_1 = Column(
-        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+        Integer, ForeignKey("candidates.id"), nullable=False  # Changed from UUID to Integer
     )
     candidate_id_2 = Column(
-        UUID(as_uuid=True), ForeignKey("candidates.id"), nullable=False
+        Integer, ForeignKey("candidates.id"), nullable=False  # Changed from UUID to Integer
     )
     similarity_score = Column(Float, nullable=False)
     calculated_at = Column(DateTime(timezone=True), server_default=func.now())

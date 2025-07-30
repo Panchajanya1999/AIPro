@@ -1,3 +1,15 @@
-from .parsely_client import ParselyClient
+from .parsely_client import (
+    ParselyClient,
+    ParselyServiceError,
+    ParselyTimeoutError,
+    ParselyConnectionError,
+    ParselyAPIError,
+)
 
-__all__ = ["ParselyClient"]
+__all__ = [
+    "ParselyClient",
+    "ParselyServiceError",
+    "ParselyTimeoutError",
+    "ParselyConnectionError",
+    "ParselyAPIError",
+]

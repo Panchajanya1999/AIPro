@@ -9,6 +9,26 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 
+class ParselyServiceError(Exception):
+    """Base exception for Parsely service errors"""
+    pass
+
+
+class ParselyTimeoutError(ParselyServiceError):
+    """Exception raised when Parsely service times out"""
+    pass
+
+
+class ParselyConnectionError(ParselyServiceError):
+    """Exception raised when connection to Parsely service fails"""
+    pass
+
+
+class ParselyAPIError(ParselyServiceError):
+    """Exception raised when Parsely API returns an error response"""
+    pass
+
+
 class ParselyClient:
     """Client for interacting with parsely.panchajanya.dev resume parsing API"""
 
@@ -76,14 +96,14 @@ class ParselyClient:
                 self.logger.error(
                     f"Resume parsing failed with status {response.status_code}: {response.text}"
                 )
-                raise Exception(f"Resume parsing failed: {response.status_code}")
+                raise ParselyAPIError(f"Resume parsing failed: {response.status_code}")
 
         except requests.exceptions.Timeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception(f"Resume parsing timed out after {self.timeout} seconds") from None
+            raise ParselyTimeoutError(f"Resume parsing timed out after {self.timeout} seconds") from None
         except requests.exceptions.RequestException as e:
             self.logger.error(f"Request error during resume parsing: {e}")
-            raise Exception(f"Failed to connect to resume parser: {e}") from e
+            raise ParselyConnectionError(f"Failed to connect to resume parser: {e}") from e
         except Exception as e:
             self.logger.error(f"Error parsing resume: {e}")
             raise
@@ -128,14 +148,14 @@ class ParselyClient:
                             self.logger.error(
                                 f"Resume parsing failed with status {response.status}: {error_text}"
                             )
-                            raise Exception(f"Resume parsing failed: {response.status}")
+                            raise ParselyAPIError(f"Resume parsing failed: {response.status}")
 
         except aiohttp.ClientTimeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception(f"Resume parsing timed out after {self.timeout} seconds") from None
+            raise ParselyTimeoutError(f"Resume parsing timed out after {self.timeout} seconds") from None
         except aiohttp.ClientError as e:
             self.logger.error(f"Request error during resume parsing: {e}")
-            raise Exception(f"Failed to connect to resume parser: {e}") from e
+            raise ParselyConnectionError(f"Failed to connect to resume parser: {e}") from e
         except Exception as e:
             self.logger.error(f"Error parsing resume: {e}")
             raise

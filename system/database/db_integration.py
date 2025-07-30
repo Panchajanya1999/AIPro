@@ -124,7 +124,7 @@ class DatabaseIntegration:
 
                 # Validate candidate name - don't allow email addresses as names
                 if "@" in candidate_name:
-                    self.logger.warning(
+                    logger.warning(
                         f"Candidate name contains '@' symbol, using 'Unknown Candidate': {candidate_name}"
                     )
                     candidate_name = "Unknown Candidate"

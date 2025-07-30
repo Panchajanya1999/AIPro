@@ -138,6 +138,10 @@ class APIClient {
         return this.get(`/interview/${sessionId}/transcript/download`);
     }
 
+    async getCandidateInfo(sessionId) {
+        return this.get(`/interview/${sessionId}/candidate-info`);
+    }
+
     // Question endpoints
     async generateQuestions(jobDescription, resume, numQuestions = 5) {
         return this.post('/questions/generate', {

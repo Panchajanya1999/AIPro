@@ -879,7 +879,15 @@ function displaySessions(sessions) {
     
     const columns = [
         { key: 'session_id', title: 'Session ID' },
-        { key: 'candidate_name', title: 'Candidate' },
+        { 
+            key: 'candidate_name', 
+            title: 'Candidate',
+            render: (name, session) => `
+                <a href="#" onclick="viewCandidateInfo('${session.session_id}'); return false;" class="candidate-link">
+                    ${name}
+                </a>
+            `
+        },
         { key: 'candidate_email', title: 'Email' },
         { key: 'job_title', title: 'Position' },
         { 
@@ -961,6 +969,227 @@ async function viewSessionDetails(sessionId) {
     } finally {
         LoadingOverlay.hide();
     }
+}
+
+async function viewCandidateInfo(sessionId) {
+    try {
+        LoadingOverlay.show('Loading candidate information...');
+        
+        const response = await api.getCandidateInfo(sessionId);
+        
+        displayCandidateInfo(response);
+        showPage('candidate-info');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load candidate information: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displayCandidateInfo(resumeData) {
+    const content = document.getElementById('candidate-info-content');
+    
+    // Handle both direct data and wrapped data
+    const data = resumeData.data || resumeData;
+    const personalInfo = data.personal_info || {};
+    const education = data.education || [];
+    const experience = data.experience || [];
+    const projects = data.projects || [];
+    const skills = data.skills || {};
+    const achievements = data.achievements || [];
+    const languages = data.languages || [];
+    const certifications = data.certifications || [];
+    
+    content.innerHTML = `
+        <div class="candidate-profile">
+            <!-- Personal Information -->
+            <div class="profile-section">
+                <h3><i class="fas fa-user"></i> Personal Information</h3>
+                <div class="profile-grid">
+                    <div class="profile-item">
+                        <span class="profile-label">Name:</span>
+                        <span class="profile-value">${personalInfo.name || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Email:</span>
+                        <span class="profile-value">${personalInfo.email || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Phone:</span>
+                        <span class="profile-value">${personalInfo.phone || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Location:</span>
+                        <span class="profile-value">${personalInfo.location || 'N/A'}</span>
+                    </div>
+                    ${personalInfo.linkedin ? `
+                        <div class="profile-item">
+                            <span class="profile-label">LinkedIn:</span>
+                            <span class="profile-value"><a href="${personalInfo.linkedin}" target="_blank">${personalInfo.linkedin}</a></span>
+                        </div>
+                    ` : ''}
+                    ${personalInfo.github ? `
+                        <div class="profile-item">
+                            <span class="profile-label">GitHub:</span>
+                            <span class="profile-value"><a href="${personalInfo.github}" target="_blank">${personalInfo.github}</a></span>
+                        </div>
+                    ` : ''}
+                    ${personalInfo.portfolio ? `
+                        <div class="profile-item">
+                            <span class="profile-label">Portfolio:</span>
+                            <span class="profile-value"><a href="${personalInfo.portfolio}" target="_blank">${personalInfo.portfolio}</a></span>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Summary -->
+            ${data.summary ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-align-left"></i> Professional Summary</h3>
+                    <p class="profile-summary">${data.summary}</p>
+                </div>
+            ` : ''}
+
+            <!-- Education -->
+            ${education.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-graduation-cap"></i> Education</h3>
+                    ${education.map(edu => `
+                        <div class="education-item">
+                            <h4>${edu.degree || ''} ${edu.field ? `in ${edu.field}` : ''}</h4>
+                            <p class="institution">${edu.institution || ''}</p>
+                            <p class="edu-details">
+                                ${edu.duration || ''} 
+                                ${edu.location ? `• ${edu.location}` : ''}
+                                ${edu.gpa ? `• GPA: ${edu.gpa}` : ''}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Experience -->
+            ${experience.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-briefcase"></i> Work Experience</h3>
+                    ${experience.map(exp => `
+                        <div class="experience-item">
+                            <h4>${exp.position || ''}</h4>
+                            <p class="company">${exp.company || ''} ${exp.location ? `• ${exp.location}` : ''}</p>
+                            <p class="duration">${exp.duration || ''}</p>
+                            ${exp.description ? `<div class="description">${exp.description.replace(/\n/g, '<br>')}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Projects -->
+            ${projects.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-project-diagram"></i> Projects</h3>
+                    ${projects.map(project => `
+                        <div class="project-item">
+                            <h4>${project.name || ''}</h4>
+                            <p class="technologies">${project.technologies || ''}</p>
+                            ${project.description ? `<div class="description">${project.description.replace(/\n/g, '<br>')}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Skills -->
+            <div class="profile-section">
+                <h3><i class="fas fa-tools"></i> Technical Skills</h3>
+                <div class="skills-container">
+                    ${skills.programming_languages ? `
+                        <div class="skill-category">
+                            <h4>Programming Languages</h4>
+                            <div class="skill-tags">
+                                ${skills.programming_languages.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.frameworks ? `
+                        <div class="skill-category">
+                            <h4>Frameworks & Libraries</h4>
+                            <div class="skill-tags">
+                                ${skills.frameworks.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.databases ? `
+                        <div class="skill-category">
+                            <h4>Databases</h4>
+                            <div class="skill-tags">
+                                ${skills.databases.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.cloud_platforms ? `
+                        <div class="skill-category">
+                            <h4>Cloud Platforms</h4>
+                            <div class="skill-tags">
+                                ${skills.cloud_platforms.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.tools ? `
+                        <div class="skill-category">
+                            <h4>Tools</h4>
+                            <div class="skill-tags">
+                                ${skills.tools.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.other_technical ? `
+                        <div class="skill-category">
+                            <h4>Other Skills</h4>
+                            <div class="skill-tags">
+                                ${skills.other_technical.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Achievements -->
+            ${achievements.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-trophy"></i> Achievements</h3>
+                    <ul class="achievements-list">
+                        ${achievements.map(achievement => `<li>${achievement}</li>`).join('')}
+                    </ul>
+                </div>
+            ` : ''}
+
+            <!-- Languages -->
+            ${languages.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-language"></i> Languages</h3>
+                    <div class="languages-grid">
+                        ${languages.map(lang => `
+                            <div class="language-item">
+                                <span class="language-name">${lang.language || ''}</span>
+                                <span class="language-proficiency">${lang.proficiency || ''}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            <!-- Certifications -->
+            ${certifications && certifications.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-certificate"></i> Certifications</h3>
+                    <ul class="certifications-list">
+                        ${certifications.map(cert => `<li>${cert}</li>`).join('')}
+                    </ul>
+                </div>
+            ` : ''}
+        </div>
+    `;
 }
 
 // Database Management
@@ -1466,6 +1695,7 @@ window.loadDatabaseStats = loadDatabaseStats;
 window.loadSystemHealth = loadSystemHealth;
 window.goToPage = goToPage;
 window.viewSessionDetails = viewSessionDetails;
+window.viewCandidateInfo = viewCandidateInfo;
 window.showQuestionBank = showQuestionBank;
 window.showAddQuestions = showAddQuestions;
 window.showSimilarResponses = showSimilarResponses;

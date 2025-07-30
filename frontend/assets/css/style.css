@@ -881,6 +881,252 @@ body {
     color: #721c24;
 }
 
+/* Candidate Link Styling */
+.candidate-link {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.3s ease;
+}
+
+.candidate-link:hover {
+    color: #0056b3;
+    text-decoration: underline;
+}
+
+/* Candidate Profile Styling */
+.candidate-info-content {
+    padding: 2rem;
+    background: #f8f9fa;
+    border-radius: 10px;
+}
+
+.candidate-profile {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.profile-section {
+    background: white;
+    padding: 2rem;
+    border-radius: 10px;
+    margin-bottom: 2rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.profile-section h3 {
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+    color: #333;
+    font-size: 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.profile-section h3 i {
+    color: #007bff;
+}
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1rem;
+}
+
+.profile-item {
+    display: flex;
+    padding: 0.5rem 0;
+}
+
+.profile-label {
+    font-weight: 600;
+    color: #495057;
+    min-width: 100px;
+}
+
+.profile-value {
+    color: #212529;
+}
+
+.profile-value a {
+    color: #007bff;
+    text-decoration: none;
+}
+
+.profile-value a:hover {
+    text-decoration: underline;
+}
+
+.profile-summary {
+    line-height: 1.6;
+    color: #495057;
+}
+
+/* Education Styling */
+.education-item {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.education-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.education-item h4 {
+    margin: 0 0 0.5rem 0;
+    color: #212529;
+}
+
+.institution {
+    margin: 0 0 0.3rem 0;
+    font-weight: 500;
+    color: #495057;
+}
+
+.edu-details {
+    margin: 0;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+/* Experience Styling */
+.experience-item {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.experience-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.experience-item h4 {
+    margin: 0 0 0.5rem 0;
+    color: #212529;
+}
+
+.company {
+    margin: 0 0 0.3rem 0;
+    font-weight: 500;
+    color: #495057;
+}
+
+.duration {
+    margin: 0 0 0.5rem 0;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.description {
+    margin-top: 0.5rem;
+    color: #495057;
+    line-height: 1.6;
+}
+
+/* Projects Styling */
+.project-item {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.project-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.project-item h4 {
+    margin: 0 0 0.5rem 0;
+    color: #212529;
+}
+
+.technologies {
+    margin: 0 0 0.5rem 0;
+    color: #007bff;
+    font-weight: 500;
+}
+
+/* Skills Styling */
+.skills-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+}
+
+.skill-category h4 {
+    margin: 0 0 0.5rem 0;
+    color: #495057;
+    font-size: 1rem;
+}
+
+.skill-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.skill-tag {
+    background: #e9ecef;
+    color: #495057;
+    padding: 0.3rem 0.8rem;
+    border-radius: 15px;
+    font-size: 0.85rem;
+}
+
+/* Achievements Styling */
+.achievements-list {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.achievements-list li {
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+}
+
+/* Languages Styling */
+.languages-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.language-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem;
+    background: #f8f9fa;
+    border-radius: 5px;
+}
+
+.language-name {
+    font-weight: 500;
+    color: #212529;
+}
+
+.language-proficiency {
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+/* Certifications Styling */
+.certifications-list {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.certifications-list li {
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+}
+
 .health-status.warning {
     background: #fff3cd;
     color: #856404;

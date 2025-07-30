@@ -78,29 +78,38 @@ async def health_check(
         parsely_details = {}
         try:
             import requests
+
             # Check Parsely health
-            health_response = requests.get("https://parsely.panchajanya.dev/api/v1/health", timeout=5)
+            health_response = requests.get(
+                "https://parsely.panchajanya.dev/api/v1/health", timeout=5
+            )
             if health_response.status_code == 200:
                 parsely_ok = True
                 parsely_details["status"] = "healthy"
-                
+
                 # Get available parsers
                 try:
-                    parsers_response = requests.get("https://parsely.panchajanya.dev/api/v1/parsers", timeout=5)
+                    parsers_response = requests.get(
+                        "https://parsely.panchajanya.dev/api/v1/parsers", timeout=5
+                    )
                     if parsers_response.status_code == 200:
                         parsers_data = parsers_response.json()
                         if "parsers" in parsers_data:
-                            parsely_details["available_parsers"] = parsers_data["parsers"]
+                            parsely_details["available_parsers"] = parsers_data[
+                                "parsers"
+                            ]
                         else:
                             parsely_details["available_parsers"] = parsers_data
                 except Exception:
                     parsely_details["available_parsers"] = "Unable to fetch"
             else:
-                parsely_details["status"] = f"unhealthy (status code: {health_response.status_code})"
+                parsely_details["status"] = (
+                    f"unhealthy (status code: {health_response.status_code})"
+                )
         except requests.exceptions.Timeout:
             parsely_details["status"] = "timeout"
         except Exception as e:
-            parsely_details["status"] = f"error: {str(e)}"
+            parsely_details["status"] = f"error: {e!s}"
 
         # Overall status
         all_ok = database_ok and audio_ok and tts_ok and parsely_ok

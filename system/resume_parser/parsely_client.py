@@ -10,11 +10,15 @@ from urllib3.util.retry import Retry
 
 class ParselyClient:
     """Client for interacting with parsely.panchajanya.dev resume parsing API"""
-    
-    def __init__(self, base_url: str = "https://parsely.panchajanya.dev", logger: Optional[logging.Logger] = None):
+
+    def __init__(
+        self,
+        base_url: str = "https://parsely.panchajanya.dev",
+        logger: Optional[logging.Logger] = None,
+    ):
         self.base_url = base_url
         self.logger = logger or logging.getLogger(__name__)
-        
+
         # Setup session with retries
         self.session = requests.Session()
         retry_strategy = Retry(
@@ -25,119 +29,126 @@ class ParselyClient:
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
-        
-    def parse_resume(self, file_path: str, parser: str = "openai", dpi: int = 400) -> dict[str, Any]:
+
+    def parse_resume(
+        self, file_path: str, parser: str = "openai", dpi: int = 400
+    ) -> dict[str, Any]:
         """
         Parse a resume file using the Parsely API
-        
+
         Args:
             file_path: Path to the resume file
             parser: Parser to use (default: "openai")
             dpi: DPI for OCR processing (default: 400)
-            
+
         Returns:
             Parsed resume data as dictionary
         """
         try:
             self.logger.info(f"Parsing resume from: {file_path}")
-            
+
             # Prepare the request
             url = f"{self.base_url}/api/v1/extract"
-            
-            with open(file_path, 'rb') as f:
-                files = {'file': f}
-                data = {
-                    'parser': parser,
-                    'dpi': str(dpi)
-                }
-                
+
+            with open(file_path, "rb") as f:
+                files = {"file": f}
+                data = {"parser": parser, "dpi": str(dpi)}
+
                 # Make the request with timeout (increased to 120 seconds for complex PDFs)
                 response = self.session.post(url, files=files, data=data, timeout=120)
-                
+
             # Check response
             if response.status_code == 200:
                 result = response.json()
                 self.logger.info("Resume parsed successfully")
                 return result
             else:
-                self.logger.error(f"Resume parsing failed with status {response.status_code}: {response.text}")
+                self.logger.error(
+                    f"Resume parsing failed with status {response.status_code}: {response.text}"
+                )
                 raise Exception(f"Resume parsing failed: {response.status_code}")
-                
+
         except requests.exceptions.Timeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception("Resume parsing timed out after 120 seconds")
+            raise Exception("Resume parsing timed out after 120 seconds") from None
         except requests.exceptions.RequestException as e:
             self.logger.error(f"Request error during resume parsing: {e}")
-            raise Exception(f"Failed to connect to resume parser: {e}")
+            raise Exception(f"Failed to connect to resume parser: {e}") from e
         except Exception as e:
             self.logger.error(f"Error parsing resume: {e}")
             raise
-            
-    async def parse_resume_async(self, file_path: str, parser: str = "openai", dpi: int = 400) -> dict[str, Any]:
+
+    async def parse_resume_async(
+        self, file_path: str, parser: str = "openai", dpi: int = 400
+    ) -> dict[str, Any]:
         """
         Parse a resume file using the Parsely API (async version)
-        
+
         Args:
             file_path: Path to the resume file
             parser: Parser to use (default: "openai")
             dpi: DPI for OCR processing (default: 400)
-            
+
         Returns:
             Parsed resume data as dictionary
         """
         try:
             self.logger.info(f"Parsing resume from: {file_path}")
-            
+
             # Prepare the request
             url = f"{self.base_url}/api/v1/extract"
-            
+
             async with aiohttp.ClientSession() as session:
-                with open(file_path, 'rb') as f:
+                with open(file_path, "rb") as f:
                     data = aiohttp.FormData()
-                    data.add_field('file', f, filename=file_path.split('/')[-1])
-                    data.add_field('parser', parser)
-                    data.add_field('dpi', str(dpi))
-                    
+                    data.add_field("file", f, filename=file_path.split("/")[-1])
+                    data.add_field("parser", parser)
+                    data.add_field("dpi", str(dpi))
+
                     # Make the request with timeout (increased to 120 seconds for complex PDFs)
-                    async with session.post(url, data=data, timeout=aiohttp.ClientTimeout(total=120)) as response:
+                    async with session.post(
+                        url, data=data, timeout=aiohttp.ClientTimeout(total=120)
+                    ) as response:
                         if response.status == 200:
                             result = await response.json()
                             self.logger.info("Resume parsed successfully")
                             return result
                         else:
                             error_text = await response.text()
-                            self.logger.error(f"Resume parsing failed with status {response.status}: {error_text}")
+                            self.logger.error(
+                                f"Resume parsing failed with status {response.status}: {error_text}"
+                            )
                             raise Exception(f"Resume parsing failed: {response.status}")
-                            
+
         except aiohttp.ClientTimeout:
             self.logger.error("Resume parsing timed out")
-            raise Exception("Resume parsing timed out after 120 seconds")
+            raise Exception("Resume parsing timed out after 120 seconds") from None
         except aiohttp.ClientError as e:
             self.logger.error(f"Request error during resume parsing: {e}")
-            raise Exception(f"Failed to connect to resume parser: {e}")
+            raise Exception(f"Failed to connect to resume parser: {e}") from e
         except Exception as e:
             self.logger.error(f"Error parsing resume: {e}")
             raise
-            
+
     def extract_key_info(self, parsed_data: dict[str, Any]) -> dict[str, Any]:
         """
         Extract key information from parsed resume data
-        
+
         Args:
             parsed_data: Full parsed resume data
-            
+
         Returns:
             Dictionary with key information (name, email, etc.)
         """
-        personal_info = parsed_data.get('personal_info', {})
-        
+        personal_info = parsed_data.get("personal_info", {})
+
         return {
-            'name': personal_info.get('name', 'Unknown'),
-            'email': personal_info.get('email', ''),
-            'phone': personal_info.get('phone', ''),
-            'location': personal_info.get('location', ''),
-            'linkedin': personal_info.get('linkedin', ''),
-            'github': personal_info.get('github', ''),
-            'summary': parsed_data.get('summary', ''),
-            'skills': parsed_data.get('skills', {}),
+            "name": personal_info.get("name", "Unknown"),
+            "email": personal_info.get("email", ""),
+            "phone": personal_info.get("phone", ""),
+            "location": personal_info.get("location", ""),
+            "linkedin": personal_info.get("linkedin", ""),
+            "github": personal_info.get("github", ""),
+            "summary": parsed_data.get("summary", ""),
+            "skills": parsed_data.get("skills", {}),
         }

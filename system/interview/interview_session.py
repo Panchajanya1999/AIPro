@@ -227,30 +227,36 @@ class InterviewSession:
                 try:
                     self.logger.info("Parsing resume details...")
                     parsely_client = ParselyClient(logger=self.logger)
-                    self.parsed_resume_data = parsely_client.parse_resume(self._temp_resume_path)
-                    
+                    self.parsed_resume_data = parsely_client.parse_resume(
+                        self._temp_resume_path
+                    )
+
                     # Extract email from parsed data
                     # Check if data is wrapped in a response object
                     if "data" in self.parsed_resume_data:
                         resume_data = self.parsed_resume_data["data"]
                     else:
                         resume_data = self.parsed_resume_data
-                    
+
                     personal_info = resume_data.get("personal_info", {})
                     self.candidate_email = personal_info.get("email", "")
-                    
+
                     # Update candidate name from parsed data if available
                     parsed_name = personal_info.get("name", "")
                     if parsed_name:
                         self.candidate_name = parsed_name
-                        self.logger.info(f"Updated candidate name from parsed resume: {self.candidate_name}")
-                    
+                        self.logger.info(
+                            f"Updated candidate name from parsed resume: {self.candidate_name}"
+                        )
+
                     # Save parsed resume data to candidate directory
                     parsed_resume_path = save_interview_data(
                         self.candidate_dir, "parsed_resume", self.parsed_resume_data
                     )
-                    self.logger.info(f"Saved parsed resume data to: {parsed_resume_path}")
-                    
+                    self.logger.info(
+                        f"Saved parsed resume data to: {parsed_resume_path}"
+                    )
+
                 except Exception as e:
                     self.logger.warning(f"Failed to parse resume: {e}")
                     self.parsed_resume_data = None

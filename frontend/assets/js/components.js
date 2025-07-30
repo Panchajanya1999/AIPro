@@ -31,6 +31,14 @@ class LoadingOverlay {
         overlay.classList.add('show');
     }
 
+    static updateMessage(message) {
+        const overlay = document.getElementById('loading-overlay');
+        const messageElement = overlay.querySelector('p');
+        if (messageElement) {
+            messageElement.textContent = message;
+        }
+    }
+
     static hide() {
         const overlay = document.getElementById('loading-overlay');
         overlay.classList.remove('show');

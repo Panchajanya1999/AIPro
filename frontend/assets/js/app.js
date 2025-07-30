@@ -193,6 +193,11 @@ async function prepareInterview(jobDescription, resume) {
     try {
         LoadingOverlay.show('Preparing interview...');
         
+        // Show parsing message after initial preparation
+        setTimeout(() => {
+            LoadingOverlay.updateMessage('Parsing student details, will take a minute...');
+        }, 1000);
+        
         const response = await api.prepareInterview(jobDescription, resume);
         
         AppState.currentSession = response.session_id;
@@ -214,6 +219,11 @@ async function prepareInterview(jobDescription, resume) {
 async function prepareInterviewFiles(jdFile, resumeFile) {
     try {
         LoadingOverlay.show('Processing files and preparing interview...');
+        
+        // Show parsing message after initial preparation
+        setTimeout(() => {
+            LoadingOverlay.updateMessage('Parsing student details, will take a minute...');
+        }, 1000);
         
         const response = await api.prepareInterviewFiles(jdFile, resumeFile);
         
@@ -242,11 +252,19 @@ function displayInterviewSession(sessionData) {
     
     // Update candidate info
     const candidateDetails = document.getElementById('candidate-details');
+    const candidateEmail = sessionData.candidate_email && sessionData.candidate_email.trim() !== '' 
+        ? sessionData.candidate_email 
+        : 'N/A';
+    
     candidateDetails.innerHTML = `
         <p><strong>Name:</strong> ${sessionData.candidate_name}</p>
-        <p><strong>Email:</strong> ${sessionData.candidate_email || 'N/A'}</p>
+        <p><strong>Email:</strong> ${candidateEmail}</p>
         <p><strong>Position:</strong> ${sessionData.job_title}</p>
     `;
+    
+    // Store candidate info in AppState for global access
+    AppState.candidateName = sessionData.candidate_name;
+    AppState.candidateEmail = candidateEmail;
     
     // Update progress
     const progressDiv = document.getElementById('question-progress');
@@ -767,7 +785,11 @@ async function handleFinishInterview() {
 
 function displayResults(results) {
     document.getElementById('overall-score').textContent = `${results.average_grade.toFixed(1)}/10`;
-    document.getElementById('interview-status-result').textContent = results.overall_comment ? 'Completed' : 'Completed';
+    document.getElementById('interview-status-result').innerHTML = `
+        <div>Status: Completed</div>
+        <div>Candidate: ${results.candidate_name}</div>
+        <div>Position: ${results.job_title}</div>
+    `;
 
     // Performance comment
     document.getElementById('performance-comment').innerHTML = results.overall_comment || 'No overall comment available';
@@ -985,7 +1007,7 @@ async function loadSystemHealth() {
         displaySystemHealth(response);
         
         // Also load system info when system page loads
-        loadSystemInfo();
+        loadSystemInfo(response);
         
     } catch (error) {
         ToastManager.error(`Failed to load system health: ${error.message}`);
@@ -994,7 +1016,7 @@ async function loadSystemHealth() {
     }
 }
 
-async function loadSystemInfo() {
+async function loadSystemInfo(healthData) {
     try {
         // Load both system info and system config
         const [infoResponse, configResponse] = await Promise.all([
@@ -1002,7 +1024,7 @@ async function loadSystemInfo() {
             api.getSystemConfig()
         ]);
         
-        displaySystemInfo(infoResponse, configResponse);
+        displaySystemInfo(infoResponse, configResponse, healthData);
     } catch (error) {
         ToastManager.error(`Failed to load system info: ${error.message}`);
     }
@@ -1015,6 +1037,7 @@ function displaySystemHealth(health) {
         { name: 'Database', status: health.database },
         { name: 'Audio System', status: health.audio },
         { name: 'TTS Service', status: health.tts },
+        { name: 'Parsely Service', status: health.parsely },
         { name: 'LLM Provider', status: health.llm_provider }
     ];
     
@@ -1038,12 +1061,27 @@ function displaySystemHealth(health) {
     }).join('');
 }
 
-function displaySystemInfo(info, config) {
+function displaySystemInfo(info, config, healthData) {
     const infoContent = document.getElementById('system-info-content');
     
     if (!info && !config) {
         infoContent.innerHTML = '<p>No system information available</p>';
         return;
+    }
+    
+    // Get Parsely provider from health data
+    let parselyProvider = 'Unknown';
+    if (healthData?.details?.parsely?.available_parsers) {
+        const parsers = healthData.details.parsely.available_parsers;
+        if (Array.isArray(parsers) && parsers.length > 0) {
+            // Extract parser types that are available
+            const availableParsers = parsers
+                .filter(parser => parser.available === true)
+                .map(parser => parser.type);
+            parselyProvider = availableParsers.length > 0 ? availableParsers.join(', ') : 'None available';
+        } else if (typeof parsers === 'string') {
+            parselyProvider = parsers;
+        }
     }
     
     const infoItems = [
@@ -1056,6 +1094,7 @@ function displaySystemInfo(info, config) {
         { name: 'LLM Model', value: config?.models?.llm_model || 'Unknown' },
         { name: 'Whisper Model', value: config?.models?.whisper || 'Unknown' },
         { name: 'Embedding Model', value: config?.models?.embedding || 'Unknown' },
+        { name: 'Parsely Provider', value: parselyProvider },
         { name: 'Audio Sample Rate', value: config?.audio?.sample_rate ? `${config.audio.sample_rate}Hz` : 'Unknown' },
         { name: 'Audio Temp File', value: config?.audio?.temp_file || 'Unknown' },
         { name: 'Default Questions', value: config?.interview?.questions || 'Unknown' },

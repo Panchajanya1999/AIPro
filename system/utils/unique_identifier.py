@@ -60,6 +60,12 @@ def save_interview_data(candidate_dir, data_type, data):
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
 
+    elif data_type == "parsed_resume":
+        # Save parsed resume data as JSON
+        file_path = os.path.join(candidate_dir, f"{timestamp}_parsed_resume.json")
+        with open(file_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+
     elif data_type == "audio":
         # Save audio file (assuming data is a file path)
         file_extension = os.path.splitext(data)[1]

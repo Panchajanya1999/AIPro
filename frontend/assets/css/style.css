@@ -847,6 +847,35 @@ body {
     color: #155724;
 }
 
+.health-details {
+    grid-column: 1 / -1;
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 10px;
+    margin-top: 1rem;
+}
+
+.health-details h4 {
+    margin-top: 0;
+    margin-bottom: 1rem;
+    color: #343a40;
+}
+
+.health-details p {
+    margin-bottom: 0.5rem;
+}
+
+.health-details ul {
+    margin-top: 0.5rem;
+    padding-left: 1.5rem;
+}
+
+.health-details li {
+    margin-bottom: 0.25rem;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
 .health-status.unhealthy {
     background: #f8d7da;
     color: #721c24;

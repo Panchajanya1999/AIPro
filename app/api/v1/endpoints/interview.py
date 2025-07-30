@@ -149,6 +149,7 @@ async def prepare_interview(
         return InterviewPrepareResponse(
             session_id=session.candidate_id,
             candidate_name=session.candidate_name,
+            candidate_email=getattr(session, 'candidate_email', ''),
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),
@@ -216,6 +217,7 @@ async def prepare_interview_with_files(
         return InterviewPrepareResponse(
             session_id=session.candidate_id,
             candidate_name=session.candidate_name,
+            candidate_email=getattr(session, 'candidate_email', ''),
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),

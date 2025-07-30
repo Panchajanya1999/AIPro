@@ -56,6 +56,7 @@ def create_candidate(
     resume_file_path: Optional[str] = None,
     meta_data: Optional[dict] = None,
     organization_id: Optional[uuid.UUID] = None,
+    unique_id: Optional[str] = None,
 ) -> Candidate:
     """Create a new candidate or return existing one"""
     # Check if candidate already exists
@@ -74,6 +75,9 @@ def create_candidate(
             existing.meta_data = meta_data
         if organization_id:
             existing.organization_id = organization_id
+        if unique_id:
+            existing.unique_id = unique_id
+        session.flush()
         return existing
 
     # Create new candidate
@@ -85,6 +89,7 @@ def create_candidate(
         resume_file_path=resume_file_path,
         meta_data=meta_data or {},
         organization_id=organization_id,
+        unique_id=unique_id if unique_id else str(uuid.uuid4()),
     )
     session.add(candidate)
     session.flush()
@@ -101,6 +106,13 @@ def get_candidate_by_id(
 ) -> Optional[Candidate]:
     """Get candidate by ID"""
     return session.query(Candidate).filter(Candidate.id == candidate_id).first()
+
+
+def get_candidate_by_unique_id(
+    session: Session, unique_id: str
+) -> Optional[Candidate]:
+    """Get candidate by unique ID"""
+    return session.query(Candidate).filter(Candidate.unique_id == unique_id).first()
 
 
 # Job Description CRUD

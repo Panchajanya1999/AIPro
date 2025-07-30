@@ -108,6 +108,7 @@ class DatabaseIntegration:
         resume_path: Optional[str] = None,
         session_mode: str = "standard",
         config: Optional[dict[str, Any]] = None,
+        candidate_unique_id: Optional[str] = None,
     ) -> Optional[str]:
         """Start a new interview session in the database
 
@@ -150,6 +151,7 @@ class DatabaseIntegration:
                     resume_text=resume_text,
                     resume_file_path=resume_path,
                     organization_id=org_id_to_pass,
+                    unique_id=candidate_unique_id,
                 )
                 self.current_candidate_id = candidate.id
 

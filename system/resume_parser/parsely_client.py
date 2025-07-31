@@ -86,7 +86,9 @@ class ParselyClient:
             Parsed resume data as dictionary
         """
         try:
-            self.logger.info(f"Parsing resume from: {file_path}")
+            # Sanitize file path for logging (only show filename)
+            safe_filename = os.path.basename(file_path)
+            self.logger.info(f"Parsing resume: {safe_filename}")
 
             # Prepare the request
             url = f"{self.base_url}/api/v1/extract"
@@ -140,7 +142,9 @@ class ParselyClient:
             Parsed resume data as dictionary
         """
         try:
-            self.logger.info(f"Parsing resume from: {file_path}")
+            # Sanitize file path for logging (only show filename)
+            safe_filename = os.path.basename(file_path)
+            self.logger.info(f"Parsing resume: {safe_filename}")
 
             # Prepare the request
             url = f"{self.base_url}/api/v1/extract"

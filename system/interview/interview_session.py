@@ -220,7 +220,9 @@ class InterviewSession:
             self.candidate_dir = create_candidate_directory(
                 self.candidate_id, self.candidate_name
             )
-            self.logger.info(f"Created candidate directory: {self.candidate_dir}")
+            # Log only the directory name, not the full path
+            safe_dir_name = os.path.basename(self.candidate_dir)
+            self.logger.info(f"Created candidate directory: {safe_dir_name}")
 
             # Parse resume if we have the file path
             if hasattr(self, "_temp_resume_path"):
@@ -253,8 +255,10 @@ class InterviewSession:
                     parsed_resume_path = save_interview_data(
                         self.candidate_dir, "parsed_resume", self.parsed_resume_data
                     )
+                    # Log only filename, not full path
+                    safe_filename = os.path.basename(parsed_resume_path)
                     self.logger.info(
-                        f"Saved parsed resume data to: {parsed_resume_path}"
+                        f"Saved parsed resume data: {safe_filename}"
                     )
 
                 except Exception as e:

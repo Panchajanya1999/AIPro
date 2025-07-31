@@ -12,6 +12,7 @@ class HealthCheckResponse(BaseModel):
     database: bool = Field(..., description="Database connectivity status")
     audio: bool = Field(..., description="Audio system status")
     tts: bool = Field(..., description="Text-to-speech status")
+    parsely: bool = Field(..., description="Parsely service status")
     llm_provider: str = Field(..., description="Current LLM provider")
     whisper_model: str = Field(..., description="Current Whisper model")
     timestamp: str = Field(..., description="Health check timestamp")

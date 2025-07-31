@@ -38,6 +38,9 @@ from app.schemas.system import (
     TTSRequest,
 )
 
+# Constants
+HEALTH_CHECK_TIMEOUT_SECONDS = 5
+
 # Create router
 router = APIRouter(tags=["System"])
 
@@ -73,14 +76,61 @@ async def health_check(
         # Check TTS (Edge TTS is usually available)
         tts_ok = True  # Assume TTS is working
 
+        # Check Parsely service
+        parsely_ok = False
+        parsely_details = {}
+        try:
+            import requests
+
+            # Check Parsely health
+            parsely_base_url = os.getenv(
+                "PARSELY_BASE_URL", "https://parsely.panchajanya.dev"
+            )
+            parsely_timeout = int(os.getenv("PARSELY_API_TIMEOUT", "120"))
+            # Use shorter timeout for health checks
+            health_check_timeout = min(HEALTH_CHECK_TIMEOUT_SECONDS, parsely_timeout)
+
+            health_response = requests.get(
+                f"{parsely_base_url}/api/v1/health", timeout=health_check_timeout
+            )
+            if health_response.status_code == 200:
+                parsely_ok = True
+                parsely_details["status"] = "healthy"
+
+                # Get available parsers
+                try:
+                    parsers_response = requests.get(
+                        f"{parsely_base_url}/api/v1/parsers",
+                        timeout=health_check_timeout,
+                    )
+                    if parsers_response.status_code == 200:
+                        parsers_data = parsers_response.json()
+                        if "parsers" in parsers_data:
+                            parsely_details["available_parsers"] = parsers_data[
+                                "parsers"
+                            ]
+                        else:
+                            parsely_details["available_parsers"] = parsers_data
+                except Exception:
+                    parsely_details["available_parsers"] = "Unable to fetch"
+            else:
+                parsely_details["status"] = (
+                    f"unhealthy (status code: {health_response.status_code})"
+                )
+        except requests.exceptions.Timeout:
+            parsely_details["status"] = "timeout"
+        except Exception as e:
+            parsely_details["status"] = f"error: {e!s}"
+
         # Overall status
-        all_ok = database_ok and audio_ok and tts_ok
+        all_ok = database_ok and audio_ok and tts_ok and parsely_ok
 
         return HealthCheckResponse(
             status="healthy" if all_ok else "degraded",
             database=database_ok,
             audio=audio_ok,
             tts=tts_ok,
+            parsely=parsely_ok,
             llm_provider=config.llm_provider,
             whisper_model=config.whisper_model,
             timestamp=datetime.now().isoformat(),
@@ -91,6 +141,7 @@ async def health_check(
                 )
                 if audio_ok
                 else 0,
+                "parsely": parsely_details,
             },
         )
 
@@ -101,6 +152,7 @@ async def health_check(
             database=False,
             audio=False,
             tts=False,
+            parsely=False,
             llm_provider=config.llm_provider,
             whisper_model=config.whisper_model,
             timestamp=datetime.now().isoformat(),

@@ -193,6 +193,11 @@ async function prepareInterview(jobDescription, resume) {
     try {
         LoadingOverlay.show('Preparing interview...');
         
+        // Show parsing message after initial preparation
+        setTimeout(() => {
+            LoadingOverlay.updateMessage('Parsing student details, will take a minute...');
+        }, 1000);
+        
         const response = await api.prepareInterview(jobDescription, resume);
         
         AppState.currentSession = response.session_id;
@@ -214,6 +219,11 @@ async function prepareInterview(jobDescription, resume) {
 async function prepareInterviewFiles(jdFile, resumeFile) {
     try {
         LoadingOverlay.show('Processing files and preparing interview...');
+        
+        // Show parsing message after initial preparation
+        setTimeout(() => {
+            LoadingOverlay.updateMessage('Parsing student details, will take a minute...');
+        }, 1000);
         
         const response = await api.prepareInterviewFiles(jdFile, resumeFile);
         
@@ -242,11 +252,19 @@ function displayInterviewSession(sessionData) {
     
     // Update candidate info
     const candidateDetails = document.getElementById('candidate-details');
+    const candidateEmail = sessionData.candidate_email && sessionData.candidate_email.trim() !== '' 
+        ? sessionData.candidate_email 
+        : 'N/A';
+    
     candidateDetails.innerHTML = `
         <p><strong>Name:</strong> ${sessionData.candidate_name}</p>
-        <p><strong>Email:</strong> ${sessionData.candidate_email || 'N/A'}</p>
+        <p><strong>Email:</strong> ${candidateEmail}</p>
         <p><strong>Position:</strong> ${sessionData.job_title}</p>
     `;
+    
+    // Store candidate info in AppState for global access
+    AppState.candidateName = sessionData.candidate_name;
+    AppState.candidateEmail = candidateEmail;
     
     // Update progress
     const progressDiv = document.getElementById('question-progress');
@@ -767,7 +785,11 @@ async function handleFinishInterview() {
 
 function displayResults(results) {
     document.getElementById('overall-score').textContent = `${results.average_grade.toFixed(1)}/10`;
-    document.getElementById('interview-status-result').textContent = results.overall_comment ? 'Completed' : 'Completed';
+    document.getElementById('interview-status-result').innerHTML = `
+        <div>Status: Completed</div>
+        <div>Candidate: ${results.candidate_name}</div>
+        <div>Position: ${results.job_title}</div>
+    `;
 
     // Performance comment
     document.getElementById('performance-comment').innerHTML = results.overall_comment || 'No overall comment available';
@@ -857,7 +879,15 @@ function displaySessions(sessions) {
     
     const columns = [
         { key: 'session_id', title: 'Session ID' },
-        { key: 'candidate_name', title: 'Candidate' },
+        { 
+            key: 'candidate_name', 
+            title: 'Candidate',
+            render: (name, session) => `
+                <a href="#" onclick="viewCandidateInfo('${session.session_id}'); return false;" class="candidate-link">
+                    ${name}
+                </a>
+            `
+        },
         { key: 'candidate_email', title: 'Email' },
         { key: 'job_title', title: 'Position' },
         { 
@@ -941,6 +971,253 @@ async function viewSessionDetails(sessionId) {
     }
 }
 
+async function viewCandidateInfo(sessionId) {
+    try {
+        LoadingOverlay.show('Loading candidate information...');
+        
+        const response = await api.getCandidateInfo(sessionId);
+        
+        displayCandidateInfo(response);
+        showPage('candidate-info');
+        
+    } catch (error) {
+        ToastManager.error(`Failed to load candidate information: ${error.message}`);
+    } finally {
+        LoadingOverlay.hide();
+    }
+}
+
+function displayCandidateInfo(resumeData) {
+    const content = document.getElementById('candidate-info-content');
+    
+    // Handle both direct data and wrapped data
+    const data = resumeData.data || resumeData;
+    
+    const personalInfo = data.personal_info || {};
+    const education = data.education || [];
+    const experience = data.experience || [];
+    const projects = data.projects || [];
+    const skills = data.skills || {};
+    const achievements = data.achievements || [];
+    const languages = data.languages || [];
+    const certifications = data.certifications || [];
+    
+    content.innerHTML = `
+        <div class="candidate-profile">
+            <!-- Personal Information -->
+            <div class="profile-section">
+                <h3><i class="fas fa-user"></i> Personal Information</h3>
+                <div class="profile-grid">
+                    <div class="profile-item">
+                        <span class="profile-label">Name:</span>
+                        <span class="profile-value">${personalInfo.name || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Email:</span>
+                        <span class="profile-value">${personalInfo.email || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Phone:</span>
+                        <span class="profile-value">${personalInfo.phone || 'N/A'}</span>
+                    </div>
+                    <div class="profile-item">
+                        <span class="profile-label">Location:</span>
+                        <span class="profile-value">${personalInfo.location || 'N/A'}</span>
+                    </div>
+                    ${personalInfo.linkedin ? `
+                        <div class="profile-item">
+                            <span class="profile-label">LinkedIn:</span>
+                            <span class="profile-value"><a href="${personalInfo.linkedin}" target="_blank">${personalInfo.linkedin}</a></span>
+                        </div>
+                    ` : ''}
+                    ${personalInfo.github ? `
+                        <div class="profile-item">
+                            <span class="profile-label">GitHub:</span>
+                            <span class="profile-value"><a href="${personalInfo.github}" target="_blank">${personalInfo.github}</a></span>
+                        </div>
+                    ` : ''}
+                    ${personalInfo.portfolio ? `
+                        <div class="profile-item">
+                            <span class="profile-label">Portfolio:</span>
+                            <span class="profile-value"><a href="${personalInfo.portfolio}" target="_blank">${personalInfo.portfolio}</a></span>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Summary -->
+            ${data.summary ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-align-left"></i> Professional Summary</h3>
+                    <p class="profile-summary">${data.summary}</p>
+                </div>
+            ` : ''}
+
+            <!-- Education -->
+            ${education.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-graduation-cap"></i> Education</h3>
+                    ${education.map(edu => `
+                        <div class="education-item">
+                            <h4>${edu.degree || ''} ${edu.field ? `in ${edu.field}` : ''}</h4>
+                            <p class="institution">${edu.institution || ''}</p>
+                            <p class="edu-details">
+                                ${edu.duration || ''} 
+                                ${edu.location ? `• ${edu.location}` : ''}
+                                ${edu.gpa ? `• GPA: ${edu.gpa}` : ''}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Experience -->
+            ${experience.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-briefcase"></i> Work Experience</h3>
+                    ${experience.map(exp => `
+                        <div class="experience-item">
+                            <h4>${exp.position || ''}</h4>
+                            <p class="company">${exp.company || ''} ${exp.location ? `• ${exp.location}` : ''}</p>
+                            <p class="duration">${exp.duration || ''}</p>
+                            ${exp.description ? `<div class="description">${exp.description.replace(/\n/g, '<br>')}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Projects -->
+            ${projects.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-project-diagram"></i> Projects</h3>
+                    ${projects.map(project => `
+                        <div class="project-item">
+                            <h4>${project.name || ''}</h4>
+                            <p class="technologies">${project.technologies || ''}</p>
+                            ${project.description ? `<div class="description">${project.description.replace(/\n/g, '<br>')}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+
+            <!-- Skills -->
+            <div class="profile-section">
+                <h3><i class="fas fa-tools"></i> Technical Skills</h3>
+                <div class="skills-container">
+                    ${skills.programming_languages ? `
+                        <div class="skill-category">
+                            <h4>Programming Languages</h4>
+                            <div class="skill-tags">
+                                ${skills.programming_languages.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.frameworks ? `
+                        <div class="skill-category">
+                            <h4>Frameworks & Libraries</h4>
+                            <div class="skill-tags">
+                                ${skills.frameworks.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.databases ? `
+                        <div class="skill-category">
+                            <h4>Databases</h4>
+                            <div class="skill-tags">
+                                ${skills.databases.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.cloud_platforms ? `
+                        <div class="skill-category">
+                            <h4>Cloud Platforms</h4>
+                            <div class="skill-tags">
+                                ${skills.cloud_platforms.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.tools ? `
+                        <div class="skill-category">
+                            <h4>Tools</h4>
+                            <div class="skill-tags">
+                                ${skills.tools.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${skills.other_technical ? `
+                        <div class="skill-category">
+                            <h4>Other Skills</h4>
+                            <div class="skill-tags">
+                                ${skills.other_technical.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Achievements -->
+            ${achievements.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-trophy"></i> Achievements</h3>
+                    <ul class="achievements-list">
+                        ${achievements.map(achievement => `<li>${achievement}</li>`).join('')}
+                    </ul>
+                </div>
+            ` : ''}
+
+            <!-- Languages -->
+            ${languages.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-language"></i> Languages</h3>
+                    <div class="languages-grid">
+                        ${languages.map(lang => `
+                            <div class="language-item">
+                                <span class="language-name">${lang.language || ''}</span>
+                                <span class="language-proficiency">${lang.proficiency || ''}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            <!-- Certifications -->
+            ${certifications && certifications.length > 0 ? `
+                <div class="profile-section">
+                    <h3><i class="fas fa-certificate"></i> Certifications</h3>
+                    <div class="certifications-container">
+                        ${certifications.map(cert => {
+                            if (typeof cert === 'string') {
+                                return `<div class="certification-item"><p>${cert}</p></div>`;
+                            } else if (typeof cert === 'object' && cert !== null) {
+                                // Handle object certification
+                                const certName = cert.name || 'Unknown Certification';
+                                const certIssuer = cert.issuer || '';
+                                const certDate = cert.date || '';
+                                const certExpiry = cert.expiry || '';
+                                const certId = cert.credential_id || '';
+                                const certUrl = cert.url || '';
+                                
+                                return `
+                                    <div class="certification-item">
+                                        <h4>${certName}</h4>
+                                        ${certIssuer ? `<p class="cert-issuer">${certIssuer}</p>` : ''}
+                                        ${certDate ? `<p class="cert-date">${certDate}${certExpiry ? ` - ${certExpiry}` : ''}</p>` : ''}
+                                        ${certId ? `<p class="cert-id">Credential ID: ${certId}</p>` : ''}
+                                        ${certUrl ? `<p class="cert-link"><a href="${certUrl}" target="_blank">View Certificate</a></p>` : ''}
+                                    </div>
+                                `;
+                            } else {
+                                // Fallback for unexpected format
+                                return `<div class="certification-item"><p>${String(cert)}</p></div>`;
+                            }
+                        }).join('')}
+                    </div>
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
 // Database Management
 async function loadDatabaseStats() {
     try {
@@ -985,7 +1262,7 @@ async function loadSystemHealth() {
         displaySystemHealth(response);
         
         // Also load system info when system page loads
-        loadSystemInfo();
+        loadSystemInfo(response);
         
     } catch (error) {
         ToastManager.error(`Failed to load system health: ${error.message}`);
@@ -994,7 +1271,7 @@ async function loadSystemHealth() {
     }
 }
 
-async function loadSystemInfo() {
+async function loadSystemInfo(healthData) {
     try {
         // Load both system info and system config
         const [infoResponse, configResponse] = await Promise.all([
@@ -1002,7 +1279,7 @@ async function loadSystemInfo() {
             api.getSystemConfig()
         ]);
         
-        displaySystemInfo(infoResponse, configResponse);
+        displaySystemInfo(infoResponse, configResponse, healthData);
     } catch (error) {
         ToastManager.error(`Failed to load system info: ${error.message}`);
     }
@@ -1015,6 +1292,7 @@ function displaySystemHealth(health) {
         { name: 'Database', status: health.database },
         { name: 'Audio System', status: health.audio },
         { name: 'TTS Service', status: health.tts },
+        { name: 'Parsely Service', status: health.parsely },
         { name: 'LLM Provider', status: health.llm_provider }
     ];
     
@@ -1038,12 +1316,27 @@ function displaySystemHealth(health) {
     }).join('');
 }
 
-function displaySystemInfo(info, config) {
+function displaySystemInfo(info, config, healthData) {
     const infoContent = document.getElementById('system-info-content');
     
     if (!info && !config) {
         infoContent.innerHTML = '<p>No system information available</p>';
         return;
+    }
+    
+    // Get Parsely provider from health data
+    let parselyProvider = 'Unknown';
+    if (healthData?.details?.parsely?.available_parsers) {
+        const parsers = healthData.details.parsely.available_parsers;
+        if (Array.isArray(parsers) && parsers.length > 0) {
+            // Extract parser types that are available
+            const availableParsers = parsers
+                .filter(parser => parser.available === true)
+                .map(parser => parser.type);
+            parselyProvider = availableParsers.length > 0 ? availableParsers.join(', ') : 'None available';
+        } else if (typeof parsers === 'string') {
+            parselyProvider = parsers;
+        }
     }
     
     const infoItems = [
@@ -1056,6 +1349,7 @@ function displaySystemInfo(info, config) {
         { name: 'LLM Model', value: config?.models?.llm_model || 'Unknown' },
         { name: 'Whisper Model', value: config?.models?.whisper || 'Unknown' },
         { name: 'Embedding Model', value: config?.models?.embedding || 'Unknown' },
+        { name: 'Parsely Provider', value: parselyProvider },
         { name: 'Audio Sample Rate', value: config?.audio?.sample_rate ? `${config.audio.sample_rate}Hz` : 'Unknown' },
         { name: 'Audio Temp File', value: config?.audio?.temp_file || 'Unknown' },
         { name: 'Default Questions', value: config?.interview?.questions || 'Unknown' },
@@ -1427,6 +1721,7 @@ window.loadDatabaseStats = loadDatabaseStats;
 window.loadSystemHealth = loadSystemHealth;
 window.goToPage = goToPage;
 window.viewSessionDetails = viewSessionDetails;
+window.viewCandidateInfo = viewCandidateInfo;
 window.showQuestionBank = showQuestionBank;
 window.showAddQuestions = showAddQuestions;
 window.showSimilarResponses = showSimilarResponses;

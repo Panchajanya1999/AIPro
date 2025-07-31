@@ -149,6 +149,7 @@ async def prepare_interview(
         return InterviewPrepareResponse(
             session_id=session.candidate_id,
             candidate_name=session.candidate_name,
+            candidate_email=getattr(session, "candidate_email", ""),
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),
@@ -216,6 +217,7 @@ async def prepare_interview_with_files(
         return InterviewPrepareResponse(
             session_id=session.candidate_id,
             candidate_name=session.candidate_name,
+            candidate_email=getattr(session, "candidate_email", ""),
             job_title=session.job_title,
             questions=session.questions,
             num_questions=len(session.questions),
@@ -378,8 +380,8 @@ async def submit_answer(
             ]
             latest_qr_pair["final_grade"] = round(sum(all_grades) / len(all_grades), 2)
 
-            print(
-                f"[DEBUG] Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}"
+            logger.debug(
+                f"Added follow-up to parent question. Follow-ups count: {len(latest_qr_pair['follow_ups'])}"
             )
         else:
             # This is a parent question
@@ -395,8 +397,8 @@ async def submit_answer(
             session.current_parent_question = question
             session.expected_question_number = question_number + 1
 
-            print(
-                f"[DEBUG] Added new parent question. Total parent questions: {len(session.question_response_pairs)}"
+            logger.debug(
+                f"Added new parent question. Total parent questions: {len(session.question_response_pairs)}"
             )
 
         # Update the last follow-up question for next iteration
@@ -816,3 +818,133 @@ async def download_transcript(
         media_type="text/plain",
         filename=f"{session.candidate_name}_transcript.txt",
     )
+
+
+@router.get("/{session_id}/candidate-info")
+async def get_candidate_info(
+    session_id: str, logger: logging.Logger = Depends(get_logger)
+):
+    """
+    Get parsed candidate information from resume.
+    Uses the same logic as get_interview_results to find the correct files.
+    """
+    # First try to get from active session
+    session = get_interview_session(session_id)
+
+    if session and session.parsed_resume_data:
+        # Return from active session
+        return session.parsed_resume_data
+
+    # Use the same lookup logic as get_interview_results
+    import glob
+    import json
+
+    # Try to parse as integer for database session ID
+    try:
+        with get_db_session() as db:
+            db_session = None
+
+            # Try to parse as integer for database session ID
+            try:
+                db_session_id = int(session_id)
+                db_session = get_session_by_id(db, db_session_id)
+            except ValueError:
+                # Not a numeric ID, try other methods
+                if hasattr(InterviewSession, "interview_session_id"):
+                    db_session = (
+                        db.query(InterviewSession)
+                        .filter(InterviewSession.interview_session_id == session_id)
+                        .first()
+                    )
+
+                if not db_session:
+                    # Try to find by candidate unique_id
+                    candidate = get_candidate_by_unique_id(db, session_id)
+                    if candidate and candidate.sessions:
+                        db_session = max(candidate.sessions, key=lambda s: s.started_at)
+
+            if db_session:
+                # Found session in database
+                candidate_unique_id = db_session.candidate.unique_id or str(
+                    db_session.candidate_id
+                )
+                interview_session_id = None
+
+                # Try to find the actual interview session ID from directory names
+                # Look for directories that match the candidate name
+                import re
+
+                candidate_name_pattern = db_session.candidate.name.replace(" ", "_")
+                all_dirs = glob.glob(f"out/*_{candidate_name_pattern}")
+
+                if all_dirs:
+                    # Extract the session ID from the directory name
+                    for dir_path in all_dirs:
+                        dir_name = os.path.basename(dir_path)
+                        match = re.match(r"^([a-f0-9]{8})_", dir_name)
+                        if match:
+                            interview_session_id = match.group(1)
+                            # Check if this directory has the parsed resume data
+                            test_metadata = glob.glob(
+                                os.path.join(dir_path, "*_metadata.json")
+                            )
+                            if test_metadata:
+                                candidate_dir = dir_path
+                                break
+
+                # Try to find metadata file
+                if interview_session_id:
+                    candidate_dir = f"out/{interview_session_id}_{db_session.candidate.name.replace(' ', '_')}"
+                    if os.path.exists(candidate_dir):
+                        # Find the latest metadata file
+                        metadata_files = glob.glob(
+                            os.path.join(candidate_dir, "*_metadata.json")
+                        )
+                        if metadata_files:
+                            latest_metadata = max(metadata_files, key=os.path.getmtime)
+                            try:
+                                with open(latest_metadata) as f:
+                                    metadata = json.load(f)
+                                    # Return the parsed resume data from metadata
+                                    if "parsed_resume_data" in metadata:
+                                        return metadata["parsed_resume_data"]
+                            except Exception as e:
+                                logger.warning(f"Failed to load metadata: {e}")
+
+                # Try to find parsed resume file directly
+                candidate_dirs = glob.glob(f"out/{candidate_unique_id}_*")
+                if not candidate_dirs and interview_session_id:
+                    candidate_dirs = glob.glob(f"out/{interview_session_id}_*")
+
+                for candidate_dir in candidate_dirs:
+                    # First try parsed_resume.json
+                    parsed_resume_files = glob.glob(
+                        os.path.join(candidate_dir, "*_parsed_resume.json")
+                    )
+                    if parsed_resume_files:
+                        latest_file = max(parsed_resume_files, key=os.path.getmtime)
+                        try:
+                            with open(latest_file) as f:
+                                data = json.load(f)
+                                return data
+                        except Exception as e:
+                            logger.error(f"Error reading parsed resume file: {e}")
+
+                    # Then try metadata files
+                    metadata_files = glob.glob(
+                        os.path.join(candidate_dir, "*_metadata.json")
+                    )
+                    if metadata_files:
+                        latest_metadata = max(metadata_files, key=os.path.getmtime)
+                        try:
+                            with open(latest_metadata) as f:
+                                metadata = json.load(f)
+                                if "parsed_resume_data" in metadata:
+                                    return metadata["parsed_resume_data"]
+                        except Exception as e:
+                            logger.warning(f"Failed to load metadata: {e}")
+
+    except Exception as e:
+        logger.error(f"Error finding candidate info: {e}")
+
+    raise HTTPException(status_code=404, detail="Candidate information not found")

@@ -44,6 +44,7 @@ class InterviewPrepareResponse(BaseModel):
 
     session_id: str
     candidate_name: str
+    candidate_email: Optional[str] = ""
     job_title: str
     questions: list[str]
     num_questions: int

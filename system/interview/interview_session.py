@@ -18,6 +18,7 @@ from system.database.chromaDB import (
 )
 from system.file_handling.file_handlers import FileHandler
 from system.interview.interview_engine import InterviewEngine
+from system.resume_parser.parsely_client import ParselyClient
 from system.tts.tts_handler import TTSHandler
 from system.utils.unique_identifier import (
     create_candidate_directory,
@@ -69,10 +70,12 @@ class InterviewSession:
         # Session state
         self.candidate_id = None
         self.candidate_name = None
+        self.candidate_email = None
         self.candidate_dir = None
         self.job_title = None
         self.jd = None
         self.resume = None
+        self.parsed_resume_data = None
         self.questions = []
         self.question_response_pairs = []
         self.grades = []
@@ -217,13 +220,58 @@ class InterviewSession:
             self.candidate_dir = create_candidate_directory(
                 self.candidate_id, self.candidate_name
             )
-            self.logger.info(f"Created candidate directory: {self.candidate_dir}")
+            # Log only the directory name, not the full path
+            safe_dir_name = os.path.basename(self.candidate_dir)
+            self.logger.info(f"Created candidate directory: {safe_dir_name}")
+
+            # Parse resume if we have the file path
+            if hasattr(self, "_temp_resume_path"):
+                try:
+                    self.logger.info("Parsing resume details...")
+                    parsely_client = ParselyClient(logger=self.logger)
+                    self.parsed_resume_data = parsely_client.parse_resume(
+                        self._temp_resume_path
+                    )
+
+                    # Extract email from parsed data
+                    # Check if data is wrapped in a response object
+                    if "data" in self.parsed_resume_data:
+                        resume_data = self.parsed_resume_data["data"]
+                    else:
+                        resume_data = self.parsed_resume_data
+
+                    personal_info = resume_data.get("personal_info", {})
+                    self.candidate_email = personal_info.get("email", "")
+
+                    # Update candidate name from parsed data if available
+                    parsed_name = personal_info.get("name", "")
+                    if parsed_name:
+                        self.candidate_name = parsed_name
+                        self.logger.info(
+                            f"Updated candidate name from parsed resume: {self.candidate_name}"
+                        )
+
+                    # Save parsed resume data to candidate directory
+                    parsed_resume_path = save_interview_data(
+                        self.candidate_dir, "parsed_resume", self.parsed_resume_data
+                    )
+                    # Log only filename, not full path
+                    safe_filename = os.path.basename(parsed_resume_path)
+                    self.logger.info(f"Saved parsed resume data: {safe_filename}")
+
+                except Exception as e:
+                    self.logger.warning(f"Failed to parse resume: {e}")
+                    self.parsed_resume_data = None
+                    self.candidate_email = ""
 
             # Start database session if available (now that we have candidate_id)
             if self.db_integration:
                 try:
-                    # Extract email from resume or use placeholder
-                    candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
+                    # Use parsed email or generate placeholder
+                    if not self.candidate_email:
+                        candidate_email = f"{self.candidate_name.lower().replace(' ', '.')}@{DEFAULT_EMAIL_DOMAIN}"
+                    else:
+                        candidate_email = self.candidate_email
 
                     session_id = self.db_integration.start_interview_session(
                         candidate_name=self.candidate_name,
@@ -644,9 +692,11 @@ class InterviewSession:
             )
 
             # Save session data
-            response_time_data = {
+            extra_metadata = {
                 "response_times": self.response_times,
                 "average_response_time": round(average_response_time, 2),
+                "candidate_email": self.candidate_email,
+                "parsed_resume_data": self.parsed_resume_data,
             }
 
             saved_paths = save_interview_session(
@@ -657,7 +707,7 @@ class InterviewSession:
                 self.grades,
                 average_grade,
                 candidate_comment,
-                extra_metadata=response_time_data,
+                extra_metadata=extra_metadata,
             )
 
             # Store questions for future use - need to extract just the questions

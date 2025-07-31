@@ -131,6 +131,10 @@ AIPPro leverages state-of-the-art AI technologies to create a comprehensive inte
 
 ## Installation & Setup
 
+### Requirements
+
+**Python 3.10 is required.** This project uses features that require Python 3.10 or higher.
+
 1. Clone the repository:
 ```bash
 git clone https://github.com/yourusername/aippro.git
@@ -139,20 +143,14 @@ cd aippro
 
 2. Create a virtual environment:
 ```bash
-python -m venv venv
+python3.10 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
 3. Install all dependencies:
 ```bash
-# Install core dependencies
+# Install all dependencies from the unified requirements file
 pip install -r requirements.txt
-
-# Install API dependencies  
-pip install -r requirements_api.txt
-
-# Install database dependencies
-pip install -r requirements_db.txt
 ```
 
 4. Set up the database (PostgreSQL):
@@ -220,7 +218,7 @@ echo "DB_PASSWORD=your_secure_password" >> .env
 echo "DB_NAME=aippro" >> .env
 
 # 2. Install all dependencies
-pip install -r requirements.txt -r requirements_api.txt -r requirements_db.txt
+pip install -r requirements.txt
 
 # 3. Set up database (auto-creates PostgreSQL database if it doesn't exist)
 python setup_db.py

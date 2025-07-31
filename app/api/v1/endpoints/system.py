@@ -11,6 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException
 # Import version info
 from app.core.config import api_settings
 
+# Constants
+HEALTH_CHECK_TIMEOUT_SECONDS = 5
+
 # Import dependencies
 from app.core.dependencies import (
     cleanup_all_sessions,
@@ -80,8 +83,15 @@ async def health_check(
             import requests
 
             # Check Parsely health
+            parsely_base_url = os.getenv(
+                "PARSELY_BASE_URL", "https://parsely.panchajanya.dev"
+            )
+            parsely_timeout = int(os.getenv("PARSELY_API_TIMEOUT", "120"))
+            # Use shorter timeout for health checks
+            health_check_timeout = min(HEALTH_CHECK_TIMEOUT_SECONDS, parsely_timeout)
+
             health_response = requests.get(
-                "https://parsely.panchajanya.dev/api/v1/health", timeout=5
+                f"{parsely_base_url}/api/v1/health", timeout=health_check_timeout
             )
             if health_response.status_code == 200:
                 parsely_ok = True
@@ -90,7 +100,8 @@ async def health_check(
                 # Get available parsers
                 try:
                     parsers_response = requests.get(
-                        "https://parsely.panchajanya.dev/api/v1/parsers", timeout=5
+                        f"{parsely_base_url}/api/v1/parsers",
+                        timeout=health_check_timeout,
                     )
                     if parsers_response.status_code == 200:
                         parsers_data = parsers_response.json()

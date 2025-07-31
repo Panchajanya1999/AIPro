@@ -19,6 +19,6 @@ opencv-python
 dlib
 fastapi
 uvicorn
-requests==2.32.4
-aiohttp==3.10.5
+requests==2.32.3
+aiohttp==3.12.14
 sentence_transformers

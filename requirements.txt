@@ -21,3 +21,4 @@ fastapi
 uvicorn
 requests==2.32.3
 aiohttp==3.10.5
+sentence_transformers

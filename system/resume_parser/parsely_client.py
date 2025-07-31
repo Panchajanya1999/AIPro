@@ -85,6 +85,13 @@ class ParselyClient:
         Returns:
             Parsed resume data as dictionary
         """
+        # Validate input parameters
+        if not file_path or not os.path.exists(file_path):
+            raise ValueError(f"Invalid file path: {file_path}")
+
+        if not os.path.isfile(file_path):
+            raise ValueError(f"Path is not a file: {file_path}")
+
         try:
             # Sanitize file path for logging (only show filename)
             safe_filename = os.path.basename(file_path)
@@ -105,6 +112,22 @@ class ParselyClient:
             # Check response
             if response.status_code == 200:
                 result = response.json()
+
+                # Validate response structure
+                if not isinstance(result, dict):
+                    raise ParselyAPIError(
+                        "Invalid response format: expected dictionary"
+                    )
+
+                # Check for required fields in response
+                if "success" in result and not result["success"]:
+                    error_msg = result.get("message", "Unknown error")
+                    raise ParselyAPIError(f"Resume parsing failed: {error_msg}")
+
+                # Validate that we have data
+                if "data" not in result and "personal_info" not in result:
+                    self.logger.warning("Response missing expected data fields")
+
                 self.logger.info("Resume parsed successfully")
                 return result
             else:
@@ -141,6 +164,13 @@ class ParselyClient:
         Returns:
             Parsed resume data as dictionary
         """
+        # Validate input parameters
+        if not file_path or not os.path.exists(file_path):
+            raise ValueError(f"Invalid file path: {file_path}")
+
+        if not os.path.isfile(file_path):
+            raise ValueError(f"Path is not a file: {file_path}")
+
         try:
             # Sanitize file path for logging (only show filename)
             safe_filename = os.path.basename(file_path)
@@ -164,6 +194,26 @@ class ParselyClient:
                     ) as response:
                         if response.status == 200:
                             result = await response.json()
+
+                            # Validate response structure
+                            if not isinstance(result, dict):
+                                raise ParselyAPIError(
+                                    "Invalid response format: expected dictionary"
+                                )
+
+                            # Check for required fields in response
+                            if "success" in result and not result["success"]:
+                                error_msg = result.get("message", "Unknown error")
+                                raise ParselyAPIError(
+                                    f"Resume parsing failed: {error_msg}"
+                                )
+
+                            # Validate that we have data
+                            if "data" not in result and "personal_info" not in result:
+                                self.logger.warning(
+                                    "Response missing expected data fields"
+                                )
+
                             self.logger.info("Resume parsed successfully")
                             return result
                         else:

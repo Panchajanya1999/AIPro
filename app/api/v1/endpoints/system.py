@@ -11,9 +11,6 @@ from fastapi import APIRouter, Depends, HTTPException
 # Import version info
 from app.core.config import api_settings
 
-# Constants
-HEALTH_CHECK_TIMEOUT_SECONDS = 5
-
 # Import dependencies
 from app.core.dependencies import (
     cleanup_all_sessions,
@@ -40,6 +37,9 @@ from app.schemas.system import (
     TestAudioResponse,
     TTSRequest,
 )
+
+# Constants
+HEALTH_CHECK_TIMEOUT_SECONDS = 5
 
 # Create router
 router = APIRouter(tags=["System"])

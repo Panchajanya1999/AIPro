@@ -257,9 +257,7 @@ class InterviewSession:
                     )
                     # Log only filename, not full path
                     safe_filename = os.path.basename(parsed_resume_path)
-                    self.logger.info(
-                        f"Saved parsed resume data: {safe_filename}"
-                    )
+                    self.logger.info(f"Saved parsed resume data: {safe_filename}")
 
                 except Exception as e:
                     self.logger.warning(f"Failed to parse resume: {e}")

@@ -51,6 +51,9 @@ class ParselyClient:
         self.timeout = timeout or int(os.getenv("PARSELY_API_TIMEOUT", "120"))
         self.logger = logger or logging.getLogger(__name__)
 
+        # TODO: Add API authentication when Parsely service implements it
+        # self.api_key = os.getenv("PARSELY_API_KEY", "")
+
         # Configurable retry settings
         retry_total = retry_total or int(os.getenv("PARSELY_RETRY_TOTAL", "3"))
         retry_backoff_factor = retry_backoff_factor or float(

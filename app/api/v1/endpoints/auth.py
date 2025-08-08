@@ -42,23 +42,17 @@ async def signup(request: UserSignupRequest) -> AuthResponse:
         existing_user = await d1_client.get_user_by_email(request.email)
         if existing_user:
             return AuthResponse(
-                success=False,
-                message="Email already registered",
-                user=None
+                success=False, message="Email already registered", user=None
             )
 
         # Create new user
         user_data = await d1_client.create_user(
-            email=request.email,
-            password=request.password,
-            full_name=request.full_name
+            email=request.email, password=request.password, full_name=request.full_name
         )
 
         if not user_data:
             return AuthResponse(
-                success=False,
-                message="Failed to create user account",
-                user=None
+                success=False, message="Failed to create user account", user=None
             )
 
         # Convert to UserResponse
@@ -68,28 +62,22 @@ async def signup(request: UserSignupRequest) -> AuthResponse:
             full_name=user_data["full_name"],
             created_at=user_data["created_at"],
             updated_at=user_data.get("updated_at"),
-            is_active=user_data.get("is_active", True)
+            is_active=user_data.get("is_active", True),
         )
 
         logger.info(f"User signup successful: {request.email}")
         return AuthResponse(
-            success=True,
-            message="Account created successfully",
-            user=user_response
+            success=True, message="Account created successfully", user=user_response
         )
 
     except ValueError as e:
         logger.warning(f"Signup validation error: {e}")
-        return AuthResponse(
-            success=False,
-            message=str(e),
-            user=None
-        )
+        return AuthResponse(success=False, message=str(e), user=None)
     except Exception as e:
         logger.error(f"Signup error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Internal server error",
         ) from e
 
 
@@ -109,15 +97,12 @@ async def login(request: UserLoginRequest) -> AuthResponse:
 
         # Authenticate user
         user_data = await d1_client.authenticate_user(
-            email=request.email,
-            password=request.password
+            email=request.email, password=request.password
         )
 
         if not user_data:
             return AuthResponse(
-                success=False,
-                message="Invalid email or password",
-                user=None
+                success=False, message="Invalid email or password", user=None
             )
 
         # Update user activity
@@ -130,21 +115,19 @@ async def login(request: UserLoginRequest) -> AuthResponse:
             full_name=user_data["full_name"],
             created_at=user_data["created_at"],
             updated_at=user_data.get("updated_at"),
-            is_active=user_data.get("is_active", True)
+            is_active=user_data.get("is_active", True),
         )
 
         logger.info(f"User login successful: {request.email}")
         return AuthResponse(
-            success=True,
-            message="Login successful",
-            user=user_response
+            success=True, message="Login successful", user=user_response
         )
 
     except Exception as e:
         logger.error(f"Login error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Internal server error",
         ) from e
 
 
@@ -165,14 +148,16 @@ async def check_email_availability(request: EmailCheckRequest) -> EmailCheckResp
 
         return EmailCheckResponse(
             available=not email_exists,
-            message="Email available" if not email_exists else "Email already registered"
+            message="Email available"
+            if not email_exists
+            else "Email already registered",
         )
 
     except Exception as e:
         logger.error(f"Email check error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Internal server error",
         ) from e
 
 
@@ -195,7 +180,7 @@ async def auth_health_check() -> dict[str, Any]:
             "status": "healthy" if db_healthy else "unhealthy",
             "service": "authentication",
             "database": "healthy" if db_healthy else "unhealthy",
-            "timestamp": "now"
+            "timestamp": "now",
         }
 
     except Exception as e:
@@ -205,5 +190,5 @@ async def auth_health_check() -> dict[str, Any]:
             "service": "authentication",
             "database": "unhealthy",
             "error": str(e),
-            "timestamp": "now"
+            "timestamp": "now",
         }

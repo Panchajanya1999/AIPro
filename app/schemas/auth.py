@@ -12,27 +12,31 @@ class UserSignupRequest(BaseModel):
     """Schema for user signup request."""
 
     email: EmailStr = Field(..., description="User email address")
-    password: str = Field(..., min_length=8, max_length=100, description="User password")
-    full_name: str = Field(..., min_length=2, max_length=100, description="User's full name")
+    password: str = Field(
+        ..., min_length=8, max_length=100, description="User password"
+    )
+    full_name: str = Field(
+        ..., min_length=2, max_length=100, description="User's full name"
+    )
 
-    @validator('password')
+    @validator("password")
     def validate_password(self, v):
         """Validate password strength."""
         if len(v) < 8:
-            raise ValueError('Password must be at least 8 characters long')
+            raise ValueError("Password must be at least 8 characters long")
         if not any(c.isupper() for c in v):
-            raise ValueError('Password must contain at least one uppercase letter')
+            raise ValueError("Password must contain at least one uppercase letter")
         if not any(c.islower() for c in v):
-            raise ValueError('Password must contain at least one lowercase letter')
+            raise ValueError("Password must contain at least one lowercase letter")
         if not any(c.isdigit() for c in v):
-            raise ValueError('Password must contain at least one digit')
+            raise ValueError("Password must contain at least one digit")
         return v
 
-    @validator('full_name')
+    @validator("full_name")
     def validate_full_name(self, v):
         """Validate full name."""
         if not v.strip():
-            raise ValueError('Full name cannot be empty')
+            raise ValueError("Full name cannot be empty")
         return v.strip()
 
 

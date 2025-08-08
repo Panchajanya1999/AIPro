@@ -24,9 +24,9 @@ class CloudflareD1Client:
     """Cloudflare D1 database client for user authentication."""
 
     def __init__(self):
-        self.account_id = os.getenv('CLOUDFLARE_ACCOUNT_ID')
-        self.api_token = os.getenv('CLOUDFLARE_API_TOKEN')
-        self.database_id = os.getenv('CLOUDFLARE_D1_DATABASE_ID')
+        self.account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+        self.api_token = os.getenv("CLOUDFLARE_API_TOKEN")
+        self.database_id = os.getenv("CLOUDFLARE_D1_DATABASE_ID")
 
         if not all([self.account_id, self.api_token, self.database_id]):
             raise ValueError("Missing Cloudflare D1 configuration")
@@ -34,10 +34,12 @@ class CloudflareD1Client:
         self.base_url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/d1/database/{self.database_id}"
         self.headers = {
             "Authorization": f"Bearer {self.api_token}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
 
-    async def execute_query(self, sql: str, params: Optional[list[Any]] = None) -> dict[str, Any]:
+    async def execute_query(
+        self, sql: str, params: Optional[list[Any]] = None
+    ) -> dict[str, Any]:
         """
         Execute a SQL query on Cloudflare D1.
 
@@ -53,11 +55,12 @@ class CloudflareD1Client:
             query_data["params"] = params
 
         try:
-            async with aiohttp.ClientSession() as session, session.post(
-                f"{self.base_url}/query",
-                headers=self.headers,
-                json=query_data
-            ) as response:
+            async with (
+                aiohttp.ClientSession() as session,
+                session.post(
+                    f"{self.base_url}/query", headers=self.headers, json=query_data
+                ) as response,
+            ):
                 result = await response.json()
 
                 if not result.get("success", False):
@@ -78,7 +81,9 @@ class CloudflareD1Client:
         """Verify password against hash."""
         return hmac.compare_digest(self.hash_password(password), password_hash)
 
-    async def create_user(self, email: str, password: str, full_name: str) -> Optional[dict[str, Any]]:
+    async def create_user(
+        self, email: str, password: str, full_name: str
+    ) -> Optional[dict[str, Any]]:
         """
         Create a new user.
 
@@ -136,7 +141,9 @@ class CloudflareD1Client:
             logger.error(f"Failed to get user {email}: {e}")
             return None
 
-    async def authenticate_user(self, email: str, password: str) -> Optional[dict[str, Any]]:
+    async def authenticate_user(
+        self, email: str, password: str
+    ) -> Optional[dict[str, Any]]:
         """
         Authenticate user with email and password.
 
@@ -209,6 +216,7 @@ class CloudflareD1Client:
 
 # Singleton instance
 _d1_client = None
+
 
 def get_d1_client() -> CloudflareD1Client:
     """Get singleton D1 client instance."""

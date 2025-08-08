@@ -13,6 +13,13 @@ function initializeApp() {
     
     // Check system health on startup
     checkSystemHealth();
+    
+    // Show auth modal if user is not logged in
+    setTimeout(() => {
+        if (!authManager.getIsLoggedIn()) {
+            showAuthModal('login');
+        }
+    }, 1000);
 }
 
 // Event Listeners Setup

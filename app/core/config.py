@@ -28,6 +28,7 @@ class APISettings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:8080",
         "http://127.0.0.1:3000",
+        "*"
     ]
     cors_allow_credentials: bool = True
     cors_allow_methods: list[str] = ["*"]

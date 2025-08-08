@@ -16,7 +16,7 @@ class UserSignupRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100, description="User's full name")
 
     @validator('password')
-    def validate_password(cls, v):
+    def validate_password(self, v):
         """Validate password strength."""
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters long')
@@ -29,7 +29,7 @@ class UserSignupRequest(BaseModel):
         return v
 
     @validator('full_name')
-    def validate_full_name(cls, v):
+    def validate_full_name(self, v):
         """Validate full name."""
         if not v.strip():
             raise ValueError('Full name cannot be empty')

@@ -6,16 +6,16 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 import aiohttp
 from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +37,14 @@ class CloudflareD1Client:
             "Content-Type": "application/json"
         }
 
-    async def execute_query(self, sql: str, params: Optional[List[Any]] = None) -> Dict[str, Any]:
+    async def execute_query(self, sql: str, params: Optional[list[Any]] = None) -> dict[str, Any]:
         """
         Execute a SQL query on Cloudflare D1.
-        
+
         Args:
             sql: SQL query string
             params: Optional parameters for prepared statements
-            
+
         Returns:
             Query result dictionary
         """
@@ -53,20 +53,19 @@ class CloudflareD1Client:
             query_data["params"] = params
 
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    f"{self.base_url}/query",
-                    headers=self.headers,
-                    json=query_data
-                ) as response:
-                    result = await response.json()
+            async with aiohttp.ClientSession() as session, session.post(
+                f"{self.base_url}/query",
+                headers=self.headers,
+                json=query_data
+            ) as response:
+                result = await response.json()
 
-                    if not result.get("success", False):
-                        errors = result.get("errors", [])
-                        logger.error(f"D1 query failed: {errors}")
-                        raise Exception(f"D1 query failed: {errors}")
+                if not result.get("success", False):
+                    errors = result.get("errors", [])
+                    logger.error(f"D1 query failed: {errors}")
+                    raise Exception(f"D1 query failed: {errors}")
 
-                    return result
+                return result
         except Exception as e:
             logger.error(f"Failed to execute D1 query: {e}")
             raise
@@ -79,15 +78,15 @@ class CloudflareD1Client:
         """Verify password against hash."""
         return hmac.compare_digest(self.hash_password(password), password_hash)
 
-    async def create_user(self, email: str, password: str, full_name: str) -> Optional[Dict[str, Any]]:
+    async def create_user(self, email: str, password: str, full_name: str) -> Optional[dict[str, Any]]:
         """
         Create a new user.
-        
+
         Args:
             email: User email
             password: Plain text password
             full_name: User's full name
-            
+
         Returns:
             User data if successful, None otherwise
         """
@@ -113,13 +112,13 @@ class CloudflareD1Client:
             logger.error(f"Failed to create user {email}: {e}")
             return None
 
-    async def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+    async def get_user_by_email(self, email: str) -> Optional[dict[str, Any]]:
         """
         Get user by email.
-        
+
         Args:
             email: User email
-            
+
         Returns:
             User data if found, None otherwise
         """
@@ -137,14 +136,14 @@ class CloudflareD1Client:
             logger.error(f"Failed to get user {email}: {e}")
             return None
 
-    async def authenticate_user(self, email: str, password: str) -> Optional[Dict[str, Any]]:
+    async def authenticate_user(self, email: str, password: str) -> Optional[dict[str, Any]]:
         """
         Authenticate user with email and password.
-        
+
         Args:
             email: User email
             password: Plain text password
-            
+
         Returns:
             User data (without password_hash) if authenticated, None otherwise
         """
@@ -175,10 +174,10 @@ class CloudflareD1Client:
     async def update_user_activity(self, user_id: int) -> bool:
         """
         Update user's last activity timestamp.
-        
+
         Args:
             user_id: User ID
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -193,10 +192,10 @@ class CloudflareD1Client:
     async def check_email_exists(self, email: str) -> bool:
         """
         Check if email already exists in database.
-        
+
         Args:
             email: Email to check
-            
+
         Returns:
             True if email exists, False otherwise
         """

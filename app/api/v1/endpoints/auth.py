@@ -3,7 +3,7 @@ Authentication API endpoints.
 """
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 
@@ -27,11 +27,11 @@ router = APIRouter()
 async def signup(request: UserSignupRequest) -> AuthResponse:
     """
     Register a new user account.
-    
+
     - **email**: Valid email address (must be unique)
     - **password**: Password (min 8 chars, must contain uppercase, lowercase, digit)
     - **full_name**: User's full name
-    
+
     Returns:
         AuthResponse with user data if successful
     """
@@ -90,17 +90,17 @@ async def signup(request: UserSignupRequest) -> AuthResponse:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"
-        )
+        ) from e
 
 
 @router.post("/login", response_model=AuthResponse)
 async def login(request: UserLoginRequest) -> AuthResponse:
     """
     Authenticate user with email and password.
-    
+
     - **email**: User's email address
     - **password**: User's password
-    
+
     Returns:
         AuthResponse with user data if successful
     """
@@ -145,16 +145,16 @@ async def login(request: UserLoginRequest) -> AuthResponse:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"
-        )
+        ) from e
 
 
 @router.post("/check-email", response_model=EmailCheckResponse)
 async def check_email_availability(request: EmailCheckRequest) -> EmailCheckResponse:
     """
     Check if an email address is available for registration.
-    
+
     - **email**: Email address to check
-    
+
     Returns:
         EmailCheckResponse indicating availability
     """
@@ -173,14 +173,14 @@ async def check_email_availability(request: EmailCheckRequest) -> EmailCheckResp
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"
-        )
+        ) from e
 
 
 @router.get("/health")
-async def auth_health_check() -> Dict[str, Any]:
+async def auth_health_check() -> dict[str, Any]:
     """
     Health check endpoint for authentication service.
-    
+
     Returns:
         Service status information
     """

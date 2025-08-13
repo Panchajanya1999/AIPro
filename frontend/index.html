@@ -21,6 +21,38 @@
                     <a href="#sessions" class="nav-link">Sessions</a>
                     <a href="#database" class="nav-link">Database</a>
                     <a href="#system" class="nav-link">System</a>
+                    
+                    <!-- Authentication section -->
+                    <div id="auth-section">
+                        <!-- Login button (shown when not logged in) -->
+                        <button id="login-btn" class="btn btn-primary" onclick="showAuthModal('login')">
+                            <i class="fas fa-sign-in-alt"></i> Login
+                        </button>
+                        
+                        <!-- User menu (shown when logged in) -->
+                        <div id="user-menu" class="user-menu" style="display: none;">
+                            <button class="user-menu-toggle" onclick="toggleUserMenu()">
+                                <i class="fas fa-user-circle"></i>
+                                <span id="user-name">User</span>
+                                <i class="fas fa-chevron-down"></i>
+                            </button>
+                            <div id="user-menu-dropdown" class="user-menu-dropdown">
+                                <div class="user-info">
+                                    <div id="user-info-name" class="user-info-name">User Name</div>
+                                    <div id="user-info-email" class="user-info-email">user@email.com</div>
+                                </div>
+                                <a href="#profile" class="user-menu-item">
+                                    <i class="fas fa-user"></i> Profile
+                                </a>
+                                <a href="#settings" class="user-menu-item">
+                                    <i class="fas fa-cog"></i> Settings
+                                </a>
+                                <div class="user-menu-item logout" onclick="logout()">
+                                    <i class="fas fa-sign-out-alt"></i> Logout
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </nav>
             </div>
         </header>
@@ -442,11 +474,76 @@
             </div>
         </div>
 
+        <!-- Authentication Modal -->
+        <div id="auth-modal" class="modal">
+            <div class="modal-content">
+                <span class="close" onclick="closeAuthModal()">&times;</span>
+                
+                <div class="auth-tabs">
+                    <button id="login-tab" class="auth-tab-btn active" onclick="showAuthTab('login')">Login</button>
+                    <button id="signup-tab" class="auth-tab-btn" onclick="showAuthTab('signup')">Sign Up</button>
+                </div>
+
+                <!-- Login Form -->
+                <div id="login-form" class="auth-form active">
+                    <h2>Login</h2>
+                    <form id="login-form-element">
+                        <div class="form-group">
+                            <label for="login-email">Email</label>
+                            <input type="email" id="login-email" name="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="login-password">Password</label>
+                            <input type="password" id="login-password" name="password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fas fa-sign-in-alt"></i> Login
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Signup Form -->
+                <div id="signup-form" class="auth-form">
+                    <h2>Sign Up</h2>
+                    <form id="signup-form-element">
+                        <div class="form-group">
+                            <label for="signup-fullname">Full Name</label>
+                            <input type="text" id="signup-fullname" name="full_name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-email">Email</label>
+                            <input type="email" id="signup-email" name="email" required>
+                            <div id="email-check-status" class="form-help"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-password">Password</label>
+                            <input type="password" id="signup-password" name="password" required>
+                            <div class="form-help">
+                                Password must be at least 8 characters with uppercase, lowercase, and number
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fas fa-user-plus"></i> Sign Up
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Loading state -->
+                <div id="auth-loading" class="auth-loading" style="display: none;">
+                    <div class="loading-spinner">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <p>Please wait...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Toast Notifications -->
         <div id="toast-container" class="toast-container"></div>
     </div>
 
     <script src="assets/js/api.js?v=1.0"></script>
+    <script src="assets/js/auth.js?v=1.0"></script>
     <script src="assets/js/components.js?v=1.0"></script>
     <script src="assets/js/app.js?v=1.0"></script>
 </body>

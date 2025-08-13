@@ -329,6 +329,32 @@ class APIClient {
         });
     }
 
+    // Authentication endpoints
+    async signup(fullName, email, password) {
+        return this.post('/auth/signup', {
+            full_name: fullName,
+            email: email,
+            password: password
+        });
+    }
+
+    async login(email, password) {
+        return this.post('/auth/login', {
+            email: email,
+            password: password
+        });
+    }
+
+    async checkEmailAvailability(email) {
+        return this.post('/auth/check-email', {
+            email: email
+        });
+    }
+
+    async getAuthHealth() {
+        return this.get('/auth/health');
+    }
+
     // Utility methods
     formatError(error) {
         if (error.response && error.response.data) {

@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 # Import all endpoint routers
-from app.api.v1.endpoints import database, grading, interview, questions, system
+from app.api.v1.endpoints import auth, database, grading, interview, questions, system
 from app.api.verification import endpoints as verification_endpoints
 
 # Create main API router
@@ -21,6 +21,8 @@ api_router.include_router(database.router, prefix="/database")
 api_router.include_router(system.router, prefix="/system")
 
 api_router.include_router(verification_endpoints.router, prefix="/verification")
+
+api_router.include_router(auth.router, prefix="/auth")
 
 
 # Root endpoint for API v1
@@ -40,6 +42,8 @@ async def root():
             "grading": "/api/v1/grading",
             "database": "/api/v1/database",
             "system": "/api/v1/system",
+            "verification": "/api/v1/verification",
+            "auth": "/api/v1/auth",
             "docs": "/docs",
             "redoc": "/redoc",
         },

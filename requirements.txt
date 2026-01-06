@@ -1,4 +1,4 @@
-aiohttp==3.12.4
+aiohttp==3.13.3
 alembic==1.16.1
 anthropic==0.52.2
 asyncpg

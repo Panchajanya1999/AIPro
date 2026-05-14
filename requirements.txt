@@ -19,7 +19,7 @@ psycopg2-binary
 pydantic
 pydantic-settings
 pygame==2.6.1
-python-dotenv==1.1.0
+python-dotenv==1.2.2
 python-multipart
 requests==2.32.3
 scipy==1.15.3

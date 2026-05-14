@@ -27,5 +27,5 @@ sentence_transformers
 slowapi
 sounddevice==0.5.1
 SQLAlchemy==2.0.41
-urllib3==2.6.0
+urllib3==2.7.0
 uvicorn[standard]
